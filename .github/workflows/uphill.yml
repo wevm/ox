@@ -1,0 +1,56 @@
+name: Uphill
+on:
+  push:
+    branches: [main]
+
+# Runs one at a time, so two runs never push notes at once. A newer push replaces a pending run.
+concurrency:
+  group: uphill-main
+  cancel-in-progress: false
+
+jobs:
+  # Scores each push to main and keeps the run as a Git note on its commit, which the trends in
+  # report.html and `uphill log` read. The job summary holds the report.
+  uphill:
+    name: Uphill
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          submodules: 'recursive'
+
+      # Foundry supplies the anvil that the speed script's recording of ox's tests starts.
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+
+      # The metric scripts are TypeScript run by Bun.
+      - name: Install Bun
+        uses: wevm/actions/vendor/oven-sh/setup-bun/v2.2.0@b518cf981b50a4c745a8b7335fc693f34b108a75
+        with:
+          bun-version: 1.4.4
+
+      - name: Build
+        run: pnpm build && bun install --cwd .agents/uphill
+
+      # The pattern matches refs/notes/uphill and refs/notes/uphill-report.
+      - name: Fetch notes
+        run: |
+          git fetch origin 'refs/notes/uphill*:refs/notes/uphill*' || true
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+
+      - name: Run Uphill
+        uses: wevm/uphill@f71fba4d199409cbc8bf00d713dab4b24d91b980 # main
+        env:
+          VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
+        with:
+          args: --note
+          version: 0.0.11
+
+      - name: Push notes
+        run: git push origin 'refs/notes/uphill*:refs/notes/uphill*'

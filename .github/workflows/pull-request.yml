@@ -19,7 +19,12 @@ jobs:
       - name: Clone repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           submodules: 'recursive'
+
+      # The notes that the Uphill workflow keeps on main give the report its trends.
+      - name: Fetch notes
+        run: git fetch origin refs/notes/uphill:refs/notes/uphill || true
 
       # Foundry supplies the anvil that the speed script's recording of ox's tests starts.
       - name: Install dependencies
