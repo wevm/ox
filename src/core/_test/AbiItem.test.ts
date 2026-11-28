@@ -1828,6 +1828,24 @@ describe('getSelector', () => {
     expect(AbiItem.getSelector('function claimed()')).toEqual('0xe834a834')
   })
 
+  test('behavior: expands `uint` and `int` aliases', () => {
+    expect(
+      AbiItem.getSelector('function transfer(address to, uint amount)'),
+    ).toMatchInlineSnapshot(`"0xa9059cbb"`)
+    expect(
+      AbiItem.getSelector({
+        inputs: [
+          { name: 'to', type: 'address' },
+          { name: 'amount', type: 'uint' },
+        ],
+        name: 'transfer',
+        outputs: [],
+        stateMutability: 'nonpayable',
+        type: 'function',
+      }),
+    ).toMatchInlineSnapshot(`"0xa9059cbb"`)
+  })
+
   test('creates function signature from `AbiFunction`', () => {
     expect(
       AbiItem.getSelector({
@@ -2438,7 +2456,7 @@ describe('getSignature', () => {
     })
 
     test('bar(uint foo)', () => {
-      expect(normalizeSignature('bar(uint foo)')).toBe('bar(uint)')
+      expect(normalizeSignature('bar(uint foo)')).toBe('bar(uint256)')
     })
 
     test('processAccount(uint256 , address )', () => {
@@ -2480,26 +2498,28 @@ describe('getSignature', () => {
     })
 
     test('function bar(uint foo)', () => {
-      expect(normalizeSignature('function bar(uint foo)')).toBe('bar(uint)')
+      expect(normalizeSignature('function bar(uint foo)')).toBe('bar(uint256)')
     })
 
     test('function bar(uint foo, address baz)', () => {
       expect(normalizeSignature('function bar(uint foo, address baz)')).toBe(
-        'bar(uint,address)',
+        'bar(uint256,address)',
       )
     })
 
     test('event Barry(uint foo)', () => {
-      expect(normalizeSignature('event Barry(uint foo)')).toBe('Barry(uint)')
+      expect(normalizeSignature('event Barry(uint foo)')).toBe('Barry(uint256)')
     })
 
     test('Barry(uint indexed foo)', () => {
-      expect(normalizeSignature('Barry(uint indexed foo)')).toBe('Barry(uint)')
+      expect(normalizeSignature('Barry(uint indexed foo)')).toBe(
+        'Barry(uint256)',
+      )
     })
 
     test('event Barry(uint indexed foo)', () => {
       expect(normalizeSignature('event Barry(uint indexed foo)')).toBe(
-        'Barry(uint)',
+        'Barry(uint256)',
       )
     })
 
@@ -2513,37 +2533,37 @@ describe('getSignature', () => {
 
     test('bar(uint foo, (uint baz))', () => {
       expect(normalizeSignature('bar(uint foo, (uint baz))')).toBe(
-        'bar(uint,(uint))',
+        'bar(uint256,(uint256))',
       )
     })
 
     test('bar(uint foo, (uint baz, bool x))', () => {
       expect(normalizeSignature('bar(uint foo, (uint baz, bool x))')).toBe(
-        'bar(uint,(uint,bool))',
+        'bar(uint256,(uint256,bool))',
       )
     })
 
     test('bar(uint foo, (uint baz, bool x) foo)', () => {
       expect(normalizeSignature('bar(uint foo, (uint baz, bool x) foo)')).toBe(
-        'bar(uint,(uint,bool))',
+        'bar(uint256,(uint256,bool))',
       )
     })
 
     test('bar(uint[] foo, (uint baz, bool x))', () => {
       expect(normalizeSignature('bar(uint[] foo, (uint baz, bool x))')).toBe(
-        'bar(uint[],(uint,bool))',
+        'bar(uint256[],(uint256,bool))',
       )
     })
 
     test('bar(uint[] foo, (uint baz, bool x)[])', () => {
       expect(normalizeSignature('bar(uint[] foo, (uint baz, bool x)[])')).toBe(
-        'bar(uint[],(uint,bool)[])',
+        'bar(uint256[],(uint256,bool)[])',
       )
     })
 
     test('foo(uint bar)', () => {
       expect(normalizeSignature('foo(uint bar) payable returns (uint)')).toBe(
-        'foo(uint)',
+        'foo(uint256)',
       )
     })
 
@@ -2577,6 +2597,27 @@ describe('getSignature', () => {
       )
     })
 
+    test('expands `uint` and `int` aliases', () => {
+      expect(
+        normalizeSignature('function transfer(address to, uint amount)'),
+      ).toMatchInlineSnapshot(`"transfer(address,uint256)"`)
+      expect(
+        normalizeSignature(
+          'function foo(int a, uint[] b, (uint c, int[2] d)[] e)',
+        ),
+      ).toMatchInlineSnapshot(`"foo(int256,uint256[],(uint256,int256[2])[])"`)
+      expect(
+        normalizeSignature('function foo(uint8 a, int128 b, uint256 c)'),
+      ).toMatchInlineSnapshot(`"foo(uint8,int128,uint256)"`)
+      expect(
+        normalizeSignature(
+          'event uint(uint indexed int, int[2][] indexed uints, ((uint a, int[] b)[] c) d)',
+        ),
+      ).toMatchInlineSnapshot(
+        `"uint(uint256,int256[2][],((uint256,int256[])[]))"`,
+      )
+    })
+
     test('error: invalid signatures', () => {
       expect(() =>
         normalizeSignature('bar'),
@@ -2606,6 +2647,16 @@ describe('getSignature', () => {
 })
 
 describe('getSignatureHash', () => {
+  test('behavior: expands `uint` and `int` aliases', () => {
+    expect(
+      AbiItem.getSignatureHash(
+        'event Transfer(address indexed from, address indexed to, uint value)',
+      ),
+    ).toMatchInlineSnapshot(
+      `"0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef"`,
+    )
+  })
+
   test('behavior: caches by normalized signature', () => {
     Caches.clear()
     const hash = AbiItem.getSignatureHash('function ownerOf(uint256 tokenId)')
