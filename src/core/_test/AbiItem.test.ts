@@ -1831,7 +1831,7 @@ describe('getSelector', () => {
   test('behavior: expands `uint` and `int` aliases', () => {
     expect(
       AbiItem.getSelector('function transfer(address to, uint amount)'),
-    ).toMatchInlineSnapshot(`"0xa9059cbb"`)
+    ).toEqual('0xa9059cbb')
     expect(
       AbiItem.getSelector({
         inputs: [
@@ -1843,7 +1843,7 @@ describe('getSelector', () => {
         stateMutability: 'nonpayable',
         type: 'function',
       }),
-    ).toMatchInlineSnapshot(`"0xa9059cbb"`)
+    ).toEqual('0xa9059cbb')
   })
 
   test('creates function signature from `AbiFunction`', () => {
@@ -2600,22 +2600,20 @@ describe('getSignature', () => {
     test('expands `uint` and `int` aliases', () => {
       expect(
         normalizeSignature('function transfer(address to, uint amount)'),
-      ).toMatchInlineSnapshot(`"transfer(address,uint256)"`)
+      ).toBe('transfer(address,uint256)')
       expect(
         normalizeSignature(
           'function foo(int a, uint[] b, (uint c, int[2] d)[] e)',
         ),
-      ).toMatchInlineSnapshot(`"foo(int256,uint256[],(uint256,int256[2])[])"`)
+      ).toBe('foo(int256,uint256[],(uint256,int256[2])[])')
       expect(
         normalizeSignature('function foo(uint8 a, int128 b, uint256 c)'),
-      ).toMatchInlineSnapshot(`"foo(uint8,int128,uint256)"`)
+      ).toBe('foo(uint8,int128,uint256)')
       expect(
         normalizeSignature(
           'event uint(uint indexed int, int[2][] indexed uints, ((uint a, int[] b)[] c) d)',
         ),
-      ).toMatchInlineSnapshot(
-        `"uint(uint256,int256[2][],((uint256,int256[])[]))"`,
-      )
+      ).toBe('uint(uint256,int256[2][],((uint256,int256[])[]))')
     })
 
     test('error: invalid signatures', () => {
