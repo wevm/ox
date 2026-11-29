@@ -779,7 +779,7 @@ fuzz:
 # have none, since their per-item targets would fill the rules file.
 packs:
   - {
-      pack: wevm/uphill/packs/typescript@f71fba4d199409cbc8bf00d713dab4b24d91b980,
+      pack: wevm/uphill/packs/typescript@394c8764428b77bfe54b064ba80881cc2fffc4e6,
       categories:
         [
           correctness,
@@ -792,6 +792,6 @@ packs:
       install: true,
     } # main
   - {
-      pack: wevm/uphill/packs/git@f71fba4d199409cbc8bf00d713dab4b24d91b980,
+      pack: wevm/uphill/packs/git@394c8764428b77bfe54b064ba80881cc2fffc4e6,
       install: true,
     } # main

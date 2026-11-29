@@ -45,12 +45,12 @@ jobs:
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
 
       - name: Run Uphill
-        uses: wevm/uphill@f71fba4d199409cbc8bf00d713dab4b24d91b980 # main
+        uses: wevm/uphill@394c8764428b77bfe54b064ba80881cc2fffc4e6 # v0.0.12
         env:
           VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
         with:
           args: --note
-          version: 0.0.11
+          version: 0.0.12
 
       - name: Push notes
         run: git push origin 'refs/notes/uphill*:refs/notes/uphill*'
