@@ -48,3 +48,5 @@ bench/native/target
 
 # Uphill reports (`.agents/uphill.yaml`).
 .uphill
+.stryker-tmp/
+proofs/mutation/reports/
