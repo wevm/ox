@@ -224,11 +224,11 @@ describe('deserialize', () => {
   describe('raw', () => {
     test('default', () => {
       const serialized = Rlp.fromHex([
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // gasPrice
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
       ])
       expect(TxEnvelopeLegacy.deserialize(serialized)).toMatchInlineSnapshot(`
@@ -238,18 +238,17 @@ describe('deserialize', () => {
           "nonce": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "legacy",
-          "value": 0n,
         }
       `)
     })
 
     test('empty sig', () => {
       const serialized = Rlp.fromHex([
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // gasPrice
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // v
         '0x', // r
@@ -262,18 +261,17 @@ describe('deserialize', () => {
           "nonce": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "legacy",
-          "value": 0n,
         }
       `)
     })
 
     test('low sig coords', () => {
       const serialized = Rlp.fromHex([
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // gasPrice
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x1b', // v
         Hex.fromNumber(69), // r
@@ -289,7 +287,6 @@ describe('deserialize', () => {
           "to": "0x0000000000000000000000000000000000000000",
           "type": "legacy",
           "v": 27,
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -386,11 +383,11 @@ describe('deserialize', () => {
       expect(() =>
         TxEnvelopeLegacy.deserialize(
           Rlp.fromHex([
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // gasPrice
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             '0x', // v
             Hex.fromNumber(69), // r
@@ -404,11 +401,11 @@ describe('deserialize', () => {
       expect(() =>
         TxEnvelopeLegacy.deserialize(
           Rlp.fromHex([
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // gasPrice
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             Hex.fromNumber(35), // v
             Hex.fromNumber(69), // r

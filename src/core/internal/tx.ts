@@ -1,5 +1,6 @@
-import type * as Bytes from '../Bytes.js'
+import * as Bytes from '../Bytes.js'
 import * as Hex from '../Hex.js'
+import * as Rlp from '../Rlp.js'
 import type { RecursiveArray } from './types.js'
 
 const hexes = /*#__PURE__*/ Array.from({ length: 256 }, (_v, i) =>
@@ -92,23 +93,31 @@ export function hexToHexOrUndefined(
  * skipping the per-leaf hex-string allocation that `Bytes.toBigInt` (which
  * round-trips through `Hex.fromBytes`) performs.
  *
+ * Throws when the scalar is not canonical (see {@link assertScalar}).
+ *
  * @internal
  */
 export function bytesToBigIntOrUndefined(
   value: Bytes.Bytes | undefined,
+  size?: number,
 ): bigint | undefined {
   if (value === undefined || value.length === 0) return undefined
+  assertScalar(value, size)
   return bytesToBigInt(value)
 }
 
 /**
  * Decodes a `Bytes` scalar into `bigint`, defaulting to `0n` when the field
- * is empty.
+ * is empty. Throws when the scalar is not canonical (see {@link assertScalar}).
  *
  * @internal
  */
-export function bytesToBigIntOrZero(value: Bytes.Bytes | undefined): bigint {
+export function bytesToBigIntOrZero(
+  value: Bytes.Bytes | undefined,
+  size?: number,
+): bigint {
   if (value === undefined || value.length === 0) return 0n
+  assertScalar(value, size)
   return bytesToBigInt(value)
 }
 
@@ -123,6 +132,7 @@ export function bytesToNumberOrUndefined(
   value: Bytes.Bytes | undefined,
 ): number | undefined {
   if (value === undefined || value.length === 0) return undefined
+  assertScalar(value)
   return Number(bytesToBigInt(value))
 }
 
@@ -137,6 +147,84 @@ export function bytesToHexOrUndefined(
   value: Bytes.Bytes | undefined,
 ): Hex.Hex | undefined {
   if (value === undefined || value.length === 0) return undefined
+  return bytesToHex(value)
+}
+
+/**
+ * Asserts that an RLP-decoded integer field is canonical: no leading zero
+ * byte, and at most `size` bytes for a fixed-width field (`32` for `uint256`,
+ * `8` for `uint64`). The execution specs reject both when decoding, and
+ * accepting them would let two different byte strings decode to the same
+ * transaction, so that re-serializing (and hashing) would not reproduce the
+ * input.
+ *
+ * @internal
+ */
+export function assertScalar(value: Bytes.Bytes, size?: number): void {
+  if (value.length > 0 && value[0] === 0)
+    throw new Rlp.NonCanonicalError({
+      reason: `integer \`${bytesToHex(value)}\` has a leading zero byte`,
+    })
+  if (size !== undefined && value.length > size)
+    throw new Bytes.SizeOverflowError({
+      givenSize: value.length,
+      maxSize: size,
+    })
+}
+
+/**
+ * Whether the RLP-decoded fields of a typed envelope have the shapes the
+ * envelope defines. Every field is a byte string, except those named in
+ * `lists`: an `accessList` is a list of `[address, [storageKey, ...]]` pairs,
+ * a `bytesList` is a list of byte strings, and a `list` is any list (checked
+ * by its own decoder). A list field may also be the empty string, which is
+ * read as an empty list.
+ *
+ * @internal
+ */
+export function hasFieldShapes(
+  fields: unknown,
+  lists: Readonly<Record<number, 'accessList' | 'bytesList' | 'list'>>,
+): boolean {
+  if (!Array.isArray(fields)) return false
+  for (let i = 0; i < fields.length; i++) {
+    const field = fields[i]
+    const shape = lists[i]
+    if (shape === undefined) {
+      if (!(field instanceof Uint8Array)) return false
+    } else if (field instanceof Uint8Array) {
+      if (field.length !== 0) return false
+    } else if (shape === 'accessList') {
+      if (!(field as readonly unknown[]).every(isAccessListEntry)) return false
+    } else if (shape === 'bytesList') {
+      if (!(field as readonly unknown[]).every(isBytes)) return false
+    }
+  }
+  return true
+}
+
+function isBytes(value: unknown): boolean {
+  return value instanceof Uint8Array
+}
+
+function isAccessListEntry(value: unknown): boolean {
+  return (
+    Array.isArray(value) &&
+    value.length === 2 &&
+    value[0] instanceof Uint8Array &&
+    Array.isArray(value[1]) &&
+    value[1].every(isBytes)
+  )
+}
+
+/**
+ * Encodes a canonical `Bytes` integer scalar (see {@link assertScalar}) to
+ * `Hex`. Used for signature fields that flow into `Signature.fromTuple`.
+ *
+ * @internal
+ */
+export function scalarToHex(value: Bytes.Bytes): Hex.Hex {
+  assertScalar(value)
   return bytesToHex(value)
 }
 
