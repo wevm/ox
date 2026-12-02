@@ -2,6 +2,8 @@ import { fc } from '@fast-check/vitest'
 import { RpcTransport } from 'ox'
 import { describe, expect, test, vi } from 'vp/test'
 
+import { numRuns } from '../../../test/fuzz/numRuns.js'
+
 /**
  * Concurrent `request` calls under many promise interleavings, chosen by
  * fast-check's scheduler, against a hostile node: per call it may answer, fail, or
@@ -226,7 +228,7 @@ describe('fromHttp', () => {
           }
         },
       ),
-      { numRuns: 300 },
+      { numRuns },
     )
   })
 })

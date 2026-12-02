@@ -351,7 +351,14 @@ export default defineConfig({
               },
             },
           },
-          include: process.env.FUZZ ? ['src/**/*.fuzz.ts', '!src/node/**'] : [],
+          include: process.env.FUZZ
+            ? [
+                'src/**/*.fuzz.ts',
+                '!src/node/**',
+                // Compares against `node:events`.
+                '!src/core/_test/Provider.fuzz.ts',
+              ]
+            : [],
           setupFiles: [join(root, 'test/fuzz/setup.ts')],
           testTimeout: fuzzTimeout,
           browser: {
