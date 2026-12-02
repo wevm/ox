@@ -221,12 +221,12 @@ describe('deserialize', () => {
         TxEnvelopeEip4844.deserialize(
           `0x03${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [
               [
@@ -250,12 +250,12 @@ describe('deserialize', () => {
         TxEnvelopeEip4844.deserialize(
           `0x03${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [['0x123456', ['0x0']]], // accessList
             '0x', // maxFeePerBlobGas,

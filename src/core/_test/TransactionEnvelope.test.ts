@@ -1,6 +1,7 @@
 import {
   Frame,
   FrameSignature,
+  Rlp,
   TransactionEnvelope,
   TxEnvelopeEip1559,
   TxEnvelopeEip2930,
@@ -275,6 +276,26 @@ describe('deserialize', () => {
 
     expect(TransactionEnvelope.deserialize(serialized)).toEqual(
       TxEnvelopeEip1559.deserialize(serialized),
+    )
+  })
+  test('behavior: rejects non-canonical integer fields', () => {
+    // `nonce` is written `0x0001`: re-serializing would write `0x01`, so the
+    // hash would not be the hash of the input.
+    const serialized = `0x02${Rlp.fromHex([
+      '0x01', // chainId
+      '0x0001', // nonce
+      '0x01', // maxPriorityFeePerGas
+      '0x01', // maxFeePerGas
+      '0x5208', // gas
+      '0x', // to
+      '0x', // value
+      '0x', // data
+      [], // accessList
+    ]).slice(2)}` as const
+    expect(() =>
+      TransactionEnvelope.deserialize(serialized),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Rlp.NonCanonicalError: RLP payload is not canonically encoded: integer \`0x0001\` has a leading zero byte.]`,
     )
   })
 })
