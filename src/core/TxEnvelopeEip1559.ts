@@ -142,7 +142,11 @@ export function deserialize(
     s,
   ] = transactionArray as readonly Bytes.Bytes[]
 
-  if (!(transactionArray.length === 9 || transactionArray.length === 12))
+  if (
+    !(transactionArray.length === 9 || transactionArray.length === 12) ||
+    // Fields are byte strings, except the lists the envelope defines.
+    !Tx.hasFieldShapes(transactionArray, { 8: 'accessList' })
+  )
     throw new TransactionEnvelope.InvalidSerializedError({
       attributes: {
         chainId,
@@ -176,8 +180,8 @@ export function deserialize(
   if (gas_ !== undefined) transaction.gas = gas_
   const data_ = Tx.bytesToHexOrUndefined(data)
   if (data_) transaction.data = data_
-  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce)
-  const value_ = Tx.bytesToBigIntOrUndefined(value)
+  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce, 32)
+  const value_ = Tx.bytesToBigIntOrUndefined(value, 32)
   if (value_ !== undefined) transaction.value = value_
   const maxFeePerGas_ = Tx.bytesToBigIntOrUndefined(maxFeePerGas)
   if (maxFeePerGas_ !== undefined) transaction.maxFeePerGas = maxFeePerGas_
@@ -199,9 +203,9 @@ export function deserialize(
   const signature =
     r && s && yParity
       ? Signature.fromTuple([
-          Tx.bytesToHex(yParity),
-          Tx.bytesToHex(r),
-          Tx.bytesToHex(s),
+          Tx.scalarToHex(yParity),
+          Tx.scalarToHex(r),
+          Tx.scalarToHex(s),
         ])
       : undefined
   if (signature)

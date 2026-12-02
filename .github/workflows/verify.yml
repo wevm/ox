@@ -185,6 +185,44 @@ jobs:
         shell: bash
         run: pnpm vectors
 
+  proofs-lean:
+    name: Proofs (Lean)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Restore Lean toolchain
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.elan
+          key: elan-${{ runner.os }}-${{ hashFiles('proofs/lean/lean-toolchain') }}
+
+      - name: Restore Lake build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: proofs/lean/.lake
+          key: lake-${{ runner.os }}-${{ hashFiles('proofs/lean/lean-toolchain', 'proofs/lean/lake-manifest.json') }}-${{ hashFiles('proofs/lean/**/*.lean') }}
+          restore-keys: lake-${{ runner.os }}-${{ hashFiles('proofs/lean/lean-toolchain', 'proofs/lean/lake-manifest.json') }}-
+
+      - name: Install elan
+        run: |
+          if [ ! -x "$HOME/.elan/bin/lake" ]; then
+            curl -sSfL https://raw.githubusercontent.com/leanprover/elan/v4.5.0/elan-init.sh | sh -s -- -y --default-toolchain none
+          fi
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+
+      # Builds every proof, fails on any theorem that depends on `sorryAx` or a
+      # non-standard axiom, and regenerates the model vectors.
+      - name: Check proofs
+        working-directory: proofs/lean
+        run: lake build && lake env lean Audit.lean && lake exe vectors
+
+      - name: Verify committed vectors match the models
+        run: git diff --exit-code -- test/vectors/lean
+
   wasm:
     name: WASM Artifacts
     runs-on: ubuntu-latest

@@ -149,8 +149,8 @@ export function deserialize(serialized: Hex.Hex): Compute<TxEnvelopeLegacy> {
   if (gas_ !== undefined) transaction.gas = gas_
   const data_ = Tx.bytesToHexOrUndefined(data)
   if (data_) transaction.data = data_
-  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce)
-  const value_ = Tx.bytesToBigIntOrUndefined(value)
+  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce, 32)
+  const value_ = Tx.bytesToBigIntOrUndefined(value, 32)
   if (value_ !== undefined) transaction.value = value_
   // `gasPrice`, `r` and `s` are bounded by byte length, so that an oversized
   // value is rejected before it is converted.
