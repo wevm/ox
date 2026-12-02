@@ -42,8 +42,9 @@ export default defineConfig({
       'test/vectors/lean/**',
       'test/vectors/rlp-tests/**',
       'test/vectors/transaction-tests/**',
-      // `uphill --update` writes it.
-      '.agents/uphill.baseline.yaml',
+      // `uphill --update` writes the baseline, and `uphill rules --write` the rules.
+      '.agents/uphill/uphill.baseline.yaml',
+      '.agents/uphill/rules.md',
       '**/tsconfig.json',
       '**/tsconfig.*.json',
       '**/package.json',
