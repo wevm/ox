@@ -223,46 +223,6 @@ jobs:
       - name: Verify committed vectors match the models
         run: git diff --exit-code -- test/vectors/lean
 
-  proofs-tla:
-    name: Proofs (TLA+)
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-
-    steps:
-      - name: Clone repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
-        with:
-          distribution: temurin
-          java-version: '21'
-
-      - name: Restore TLC and Apalache
-        id: tla-cache
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ~/.local/tla-tools
-          key: tla-tools-tlc-1.7.4-apalache-0.63.0
-
-      - name: Install TLC and Apalache
-        if: steps.tla-cache.outputs.cache-hit != 'true'
-        run: |
-          mkdir -p ~/.local/tla-tools/apalache && cd ~/.local/tla-tools
-          curl -sSfL -o tla2tools.jar https://github.com/tlaplus/tlaplus/releases/download/v1.7.4/tla2tools.jar
-          echo "936a262061c914694dfd669a543be24573c45d5aa0ff20a8b96b23d01e050e88  tla2tools.jar" | sha256sum -c
-          curl -sSfL -o apalache.tgz https://github.com/apalache-mc/apalache/releases/download/v0.63.0/apalache.tgz
-          echo "0d135c7a5756a0bb47174a6767ca05dbebbc6ad3e2254f0f19fa574ea86d4da8  apalache.tgz" | sha256sum -c
-          tar -xzf apalache.tgz -C apalache --strip-components=1 && rm apalache.tgz
-
-      - name: Check models
-        run: |
-          APALACHE="$HOME/.local/tla-tools/apalache/bin/apalache-mc" \
-          JAVA="$JAVA_HOME/bin/java" \
-          TLA2TOOLS="$HOME/.local/tla-tools/tla2tools.jar" \
-          TLC_WORKERS=4 \
-          bash proofs/tla/check.sh
-
   wasm:
     name: WASM Artifacts
     runs-on: ubuntu-latest

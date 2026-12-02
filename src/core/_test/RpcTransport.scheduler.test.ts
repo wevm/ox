@@ -4,13 +4,12 @@ import { describe, expect, test, vi } from 'vp/test'
 
 /**
  * Concurrent `request` calls under many promise interleavings, chosen by
- * fast-check's scheduler, against the hostile node of the TLA+ model
- * `proofs/tla/RpcTransportHttp.tla`: per call the node may answer, fail, or
+ * fast-check's scheduler, against a hostile node: per call it may answer, fail, or
  * never answer the fetch and the body read, honour the abort signal or
  * ignore it, and send any status and body, including a well-formed response
  * carrying another call's id or `null`. Timers are scheduled tasks too, so a
- * timeout can land anywhere in the interleaving. Checks the model's
- * properties on the real transport: every call settles exactly once, resolves
+ * timeout can land anywhere in the interleaving. Checks that every call
+ * settles exactly once, resolves
  * only with its own exchange's result and id, and otherwise rejects with the
  * error the node's behaviour calls for.
  */

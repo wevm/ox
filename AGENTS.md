@@ -104,10 +104,10 @@
 
 ## Proof Conventions
 
-- **Modelled modules carry their proofs** -- `proofs/lean/README.md` and `proofs/tla/README.md` list every Ox module with a Lean or TLA+ model. Changing the behaviour of a modelled module means updating its model in the same change, then running `pnpm proofs:lean` (builds every proof, runs the axiom audit, regenerates `test/vectors/lean/`) or `pnpm proofs:tla`, and committing the regenerated vectors. A refactor that keeps behaviour must still pass the model's vector suite (`*.lean.vectors.test.ts`) unchanged.
+- **Modelled modules carry their proofs** -- `proofs/lean/README.md` lists every Ox module with a Lean model. Changing the behaviour of a modelled module means updating its model in the same change, then running `pnpm proofs:lean` (builds every proof, runs the axiom audit, regenerates `test/vectors/lean/`), and committing the regenerated vectors. A refactor that keeps behaviour must still pass the model's vector suite (`*.lean.vectors.test.ts`) unchanged.
 - **Models transcribe the standard, not Ox** -- write the spec side from the EIP, Yellow Paper, execution-specs, Solidity ABI spec, or FIPS text and cite it; model Ox's own algorithm separately and prove the two agree. A theorem that only restates Ox's code checks nothing.
 - **No trust holes** -- no `sorry`, no `native_decide`, no new axioms; `Audit.lean` fails otherwise. `bv_decide` is allowed only for fixed-width equivalences, and the audit lists those theorems. Do not add Mathlib.
-- **Toolchains live under `$HOME`** -- Lean through elan (`proofs/lean/lean-toolchain` pins it) and TLC/Apalache under `~/.local`; both READMEs give the install steps.
+- **Toolchains live under `$HOME`** -- Lean through elan (`proofs/lean/lean-toolchain` pins it); `proofs/lean/README.md` gives the install steps.
 
 ## Workflow Conventions
 
