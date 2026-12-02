@@ -49,7 +49,7 @@ const call = fc.record({
 })
 
 function drain() {
-  return new Promise((resolve) => setImmediate(resolve))
+  return new Promise((resolve) => setTimeout(resolve, 0))
 }
 
 function abortError() {
