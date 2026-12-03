@@ -1733,6 +1733,8 @@ export function verify(
       metadata: envelope.metadata,
       publicKey: envelope.publicKey,
       signature: envelope.signature,
+      // Tempo accepts assertions without user verification.
+      userVerification: 'discouraged',
     })
   }
 
