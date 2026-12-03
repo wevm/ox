@@ -593,9 +593,16 @@ export class SignFailedError extends Errors.BaseError<Error> {
  * @returns Whether the signature is valid.
  */
 export function verify(options: verify.Options): boolean {
-  const { challenge, metadata, origin, publicKey, rpId, signature } = options
-  const { authenticatorData, clientDataJSON, userVerificationRequired } =
-    metadata
+  const {
+    challenge,
+    metadata,
+    origin,
+    publicKey,
+    rpId,
+    signature,
+    userVerification = 'required',
+  } = options
+  const { authenticatorData, clientDataJSON } = metadata
 
   const authenticatorDataBytes = Bytes.fromHex(authenticatorData)
 
@@ -614,10 +621,10 @@ export function verify(options: verify.Options): boolean {
   // Verify that the UP bit of the flags in authData is set.
   if ((flag & 0x01) !== 0x01) return false
 
-  // If user verification was determined to be required, verify that
-  // the UV bit of the flags in authData is set. Otherwise, ignore the
-  // value of the UV flag.
-  if (userVerificationRequired && (flag & 0x04) !== 0x04) return false
+  // If the verifier requires user verification, verify that the UV bit of
+  // the flags in authData is set. Otherwise, ignore the value of the UV flag.
+  // The requirement comes from the verifier, never from client metadata.
+  if (userVerification === 'required' && (flag & 0x04) !== 0x04) return false
 
   // If the BE bit of the flags in authData is not set, verify that
   // the BS bit is not set.
@@ -669,6 +676,12 @@ export declare namespace verify {
     origin?: string | string[] | undefined
     /** Expected relying party ID. If provided, the `rpIdHash` in `authenticatorData` will be validated. */
     rpId?: string | undefined
+    /**
+     * Whether the authenticator must have verified the user (UV flag).
+     * `metadata.userVerificationRequired` is ignored, as the client controls it.
+     * @default 'required'
+     */
+    userVerification?: Types.UserVerificationRequirement | undefined
   }
 
   type ErrorType =

@@ -2349,6 +2349,28 @@ describe('verify', () => {
   })
 
   describe('webAuthn', () => {
+    test('behavior: verifies assertion without user verification', () => {
+      // Tempo accepts assertions with the UP flag only (no UV).
+      const privateKey = P256.randomPrivateKey()
+      const publicKey = P256.getPublicKey({ privateKey })
+      const payload = '0xdeadbeef' as const
+      const { metadata, payload: signPayload } = WebAuthnP256.getSignPayload({
+        challenge: payload,
+        flag: 0x01,
+        origin: 'http://localhost',
+        rpId: 'localhost',
+      })
+      const signature = SignatureEnvelope.from({
+        metadata,
+        publicKey,
+        signature: P256.sign({ hash: true, payload: signPayload, privateKey }),
+      })
+
+      expect(SignatureEnvelope.verify(signature, { payload, publicKey })).toBe(
+        true,
+      )
+    })
+
     test('behavior: returns false for mismatched publicKey', () => {
       const wrongPrivateKey = P256.randomPrivateKey()
       const wrongPublicKey = P256.getPublicKey({ privateKey: wrongPrivateKey })

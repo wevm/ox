@@ -1658,4 +1658,37 @@ describe('verify', () => {
       }),
     ).toBeFalsy()
   })
+
+  test('options: userVerification', () => {
+    const { privateKey, publicKey } = P256.createKeyPair()
+    const challenge =
+      '0xf631058a3ba1116acce12396fad0a125b5041c43f8e15723709f81aa8d5f4ccf' as const
+
+    // User present (UP), not verified (UV).
+    const { metadata, payload } = Authentication.getSignPayload({
+      challenge,
+      flag: 0x01,
+      origin: 'http://localhost:5173',
+      rpId: 'localhost',
+    })
+    const signature = P256.sign({ hash: true, payload, privateKey })
+    const options = {
+      challenge,
+      // Client metadata cannot waive user verification.
+      metadata: { ...metadata, userVerificationRequired: false },
+      publicKey,
+      signature,
+    }
+
+    expect(Authentication.verify(options)).toBe(false)
+    expect(
+      Authentication.verify({ ...options, userVerification: 'required' }),
+    ).toBe(false)
+    expect(
+      Authentication.verify({ ...options, userVerification: 'preferred' }),
+    ).toBe(true)
+    expect(
+      Authentication.verify({ ...options, userVerification: 'discouraged' }),
+    ).toBe(true)
+  })
 })
