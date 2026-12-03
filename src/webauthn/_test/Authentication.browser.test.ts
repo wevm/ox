@@ -456,7 +456,7 @@ describe('behavior: UV flag', () => {
     expect(verified).toBe(false)
   })
 
-  test('accepts when UV not set and userVerificationRequired is false', () => {
+  test('accepts when UV not set and userVerification is preferred', () => {
     // flag 0x01 = UP only
     const { metadata, signature, publicKey, challenge } = buildSignedMetadata({
       flag: 0x01,
@@ -468,6 +468,7 @@ describe('behavior: UV flag', () => {
       challenge,
       publicKey,
       signature,
+      userVerification: 'preferred',
     })
 
     expect(verified).toBe(true)
