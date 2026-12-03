@@ -1,4 +1,4 @@
-import { AbiFunction, AbiParameters } from 'ox'
+import { AbiFunction, AbiParameters, Hex } from 'ox'
 import { Calls, Execute } from 'ox/erc7821'
 import { describe, expect, test } from 'vp/test'
 
@@ -375,6 +375,18 @@ describe('decodeData', () => {
       Function: function execute(bytes32 mode, bytes executionData) payable
       Selector: 0xe9ae5c53]
     `)
+  })
+
+  test('behavior: opData mode without opData', () => {
+    // ERC7821.sol reads opData only when the first head word is >= 0x40.
+    expect(
+      Execute.decodeData(
+        AbiFunction.encodeData(Execute.abiFunction, [
+          Execute.mode.opData,
+          Calls.encode([]),
+        ]),
+      ),
+    ).toEqual({ calls: [] })
   })
 })
 
@@ -760,5 +772,38 @@ describe('decodeBatchOfBatchesData', () => {
       Function: function execute(bytes32 mode, bytes executionData) payable
       Selector: 0xe9ae5c53]
     `)
+  })
+
+  test('behavior: opData behind a non-canonical head', () => {
+    const calls = [
+      {
+        data: '0xdeadbeef',
+        to: '0xCafEBAbECAFEbAbEcaFEbabECAfebAbEcAFEBaBe',
+        value: 1n,
+      },
+    ] as const
+    const opData = '0x1234567890abcdef' as const
+
+    // Same batch with its head words moved one word further (0x60), which
+    // ERC7821.sol still executes with opData.
+    const canonical = Calls.encode(calls, { opData })
+    const batch = Hex.concat(
+      Hex.padLeft(Hex.fromNumber(0x60), 32),
+      Hex.padLeft(
+        Hex.fromNumber(Hex.toBigInt(Hex.slice(canonical, 32, 64)) + 32n),
+        32,
+      ),
+      Hex.padLeft('0x', 32),
+      Hex.slice(canonical, 64),
+    )
+
+    expect(
+      Execute.decodeBatchOfBatchesData(
+        AbiFunction.encodeData(Execute.abiFunction, [
+          Execute.mode.batchOfBatches,
+          AbiParameters.encode(AbiParameters.from('bytes[]'), [[batch]]),
+        ]),
+      ),
+    ).toEqual([{ calls, opData }])
   })
 })
