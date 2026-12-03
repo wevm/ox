@@ -9,7 +9,7 @@ import {
 import { p256N } from './internal/curves.js'
 import type { Compute } from './internal/types.js'
 import * as PublicKey from './PublicKey.js'
-import type * as Signature from './Signature.js'
+import * as Signature from './Signature.js'
 
 /** secp256r1 / P-256 curve order. */
 const N = p256N
@@ -342,10 +342,8 @@ export async function verify(options: verify.Options): Promise<boolean> {
       hash: 'SHA-256',
     },
     publicKey,
-    Bytes.concat(
-      Bytes.fromHex(signature.r, { size: 32 }),
-      Bytes.fromHex(signature.s, { size: 32 }),
-    ),
+    // Scalars are big-endian, so a shorter `r` or `s` is left-padded.
+    Signature.toCompactBytes(signature),
     Bytes.from(payload),
   )
 }
