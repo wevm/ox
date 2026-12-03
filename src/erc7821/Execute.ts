@@ -68,7 +68,13 @@ export function decodeData(data: Hex.Hex): decodeData.ReturnType {
       mode: m,
       supported: ['default', 'opData'],
     })
-  return Calls.decode(executionData, { opData: name === 'opData' })
+  // Like ERC7821.sol, opData is present only when the first head word (the
+  // offset to `calls`) leaves room for a second head word: `>= 0x40`.
+  const withOpData =
+    name === 'opData' &&
+    Hex.size(executionData) >= 32 &&
+    Hex.toBigInt(Hex.slice(executionData, 0, 32)) >= 64n
+  return Calls.decode(executionData, { opData: withOpData })
 }
 
 export declare namespace decodeData {
