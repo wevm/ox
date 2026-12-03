@@ -42,6 +42,8 @@ export default defineConfig({
       'test/vectors/lean/**',
       'test/vectors/rlp-tests/**',
       'test/vectors/transaction-tests/**',
+      // Written by `test/vectors/slh-dsa/extract.ts`.
+      'test/vectors/slh-dsa/acvp.json',
       // `uphill --update` writes the baseline, and `uphill rules --write` the rules.
       '.agents/uphill/uphill.baseline.yaml',
       '.agents/uphill/rules.md',

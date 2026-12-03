@@ -243,6 +243,10 @@ export default defineConfig({
                 link: '/guides/crypto/ml-dsa',
               },
               {
+                text: 'Hash-Based Signatures (SLH-DSA)',
+                link: '/guides/crypto/slh-dsa',
+              },
+              {
                 text: 'Work with AES-GCM',
                 link: '/guides/crypto/encryption',
               },

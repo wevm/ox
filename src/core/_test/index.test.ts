@@ -69,6 +69,7 @@ test('exports', () => {
       "Secp256k1",
       "Signature",
       "Siwe",
+      "SlhDsa",
       "Solidity",
       "StateOverrides",
       "Transaction",

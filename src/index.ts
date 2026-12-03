@@ -2729,6 +2729,58 @@ export * as Signature from './core/Signature.js'
  */
 export * as Siwe from './core/Siwe.js'
 
+/**
+ * Utilities for working with SLH-DSA signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * SLH-DSA (the standardized SPHINCS+) is a stateless hash-based post-quantum
+ * signature scheme: its security rests only on the hash functions. All twelve
+ * pure parameter sets are supported, with SHA-2 or SHAKE256, at the 128-, 192-
+ * and 256-bit security categories, each with small (`s`) or fast-signing (`f`)
+ * signatures.
+ *
+ * Private keys are 4n bytes and public keys 2n bytes, where n is 16, 24 or 32.
+ * Signatures range from 7,856 bytes (`SHA2-128s`) to 49,856 bytes (`SHA2-256f`).
+ *
+ * @example
+ * ### Creating Key Pairs
+ *
+ * ```ts twoslash
+ * import { SlhDsa } from 'ox'
+ *
+ * const { privateKey, publicKey } = SlhDsa.createKeyPair({
+ *   parameterSet: 'SHA2-128f'
+ * })
+ * ```
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { SlhDsa } from 'ox'
+ *
+ * const parameterSet = 'SHA2-128f'
+ * const { privateKey, publicKey } = SlhDsa.createKeyPair({
+ *   parameterSet
+ * })
+ * const payload = '0xdeadbeef'
+ *
+ * const signature = SlhDsa.sign({
+ *   parameterSet,
+ *   payload,
+ *   privateKey
+ * })
+ * const isValid = SlhDsa.verify({
+ *   parameterSet,
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsa from './core/SlhDsa.js'
+
 export * as Solidity from './core/Solidity.js'
 
 /**

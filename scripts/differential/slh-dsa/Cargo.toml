@@ -1,0 +1,16 @@
+[package]
+name = "slh-dsa-differential"
+version = "0.0.0"
+edition = "2021"
+publish = false
+description = "Line protocol over rust-pq's SLH-DSA, the reference for scripts/differential/slhDsa.ts"
+
+[dependencies]
+# danrobinson/rust-pq: Lean proofs tie these functions to FIPS 205. Default features only, the
+# configuration the proofs cover.
+slhdsa = { git = "https://github.com/danrobinson/rust-pq", rev = "ebe4aef4789e23ea22d8b6973c1e678a6778929d" }
+
+[profile.release]
+debug = false
+
+[workspace]

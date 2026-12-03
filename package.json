@@ -24,6 +24,7 @@
     "preinstall": "pnpx only-allow pnpm",
     "prepare": "pnpm simple-git-hooks",
     "proofs:differential": "node --import tsx scripts/differential/rlp.ts",
+    "proofs:differential:slh-dsa": "node --import tsx scripts/differential/slhDsa.ts",
     "proofs:lean": "cd proofs/lean && lake build && lake env lean Audit.lean && lake exe vectors",
     "proofs:mutation": "pnpm dlx --package @stryker-mutator/core@10.1.1 --package typescript@5.5.4 stryker run proofs/mutation/stryker.config.json",
     "size": "size-limit",
@@ -554,6 +555,11 @@
       "src": "./src/core/Siwe.ts",
       "types": "./dist/core/Siwe.d.ts",
       "default": "./dist/core/Siwe.js"
+    },
+    "./SlhDsa": {
+      "src": "./src/core/SlhDsa.ts",
+      "types": "./dist/core/SlhDsa.d.ts",
+      "default": "./dist/core/SlhDsa.js"
     },
     "./Solidity": {
       "src": "./src/core/Solidity.ts",

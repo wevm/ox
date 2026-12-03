@@ -185,6 +185,35 @@ jobs:
         shell: bash
         run: pnpm vectors
 
+  differential-slh-dsa:
+    name: Differential (SLH-DSA against rust-pq)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: 'recursive'
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Restore Cargo build
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/git
+            ~/.cargo/registry
+            scripts/differential/slh-dsa/target
+          key: cargo-${{ runner.os }}-${{ hashFiles('scripts/differential/slh-dsa/Cargo.lock') }}
+
+      # The seed changes every run, so the cases accumulate across runs; the
+      # report prints it to reproduce a failure locally. The first twelve cases
+      # cover every parameter set once, then the fast sets are drawn more often.
+      - name: Compare with rust-pq
+        run: pnpm proofs:differential:slh-dsa 60 ${{ github.run_id }}
+
   proofs-lean:
     name: Proofs (Lean)
     runs-on: ubuntu-latest

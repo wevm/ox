@@ -1,0 +1,124 @@
+---
+description: Generate keys, sign, and verify with post-quantum, hash-based SLH-DSA.
+---
+
+import { Card, Cards } from 'vocs'
+
+# Hash-Based Signatures (SLH-DSA)
+
+## Overview
+
+[`SlhDsa`](/api/SlhDsa) implements SLH-DSA (FIPS 205, the standardized SPHINCS+), a stateless
+hash-based signature scheme. Its security rests only on the hash function, which makes it the
+most conservative post-quantum choice, at the cost of large signatures and slow signing.
+
+Every call names one of the twelve pure parameter sets: SHA-2 or SHAKE, at the 128-, 192- or
+256-bit security category, with small (`s`) or fast-signing (`f`) signatures.
+
+| Parameter set             | Public key | Private key | Signature |
+| ------------------------- | ---------- | ----------- | --------- |
+| `SHA2-128s`, `SHAKE-128s` | 32 B       | 64 B        | 7,856 B   |
+| `SHA2-128f`, `SHAKE-128f` | 32 B       | 64 B        | 17,088 B  |
+| `SHA2-192s`, `SHAKE-192s` | 48 B       | 96 B        | 16,224 B  |
+| `SHA2-192f`, `SHAKE-192f` | 48 B       | 96 B        | 35,664 B  |
+| `SHA2-256s`, `SHAKE-256s` | 64 B       | 128 B       | 29,792 B  |
+| `SHA2-256f`, `SHAKE-256f` | 64 B       | 128 B       | 49,856 B  |
+
+## Recipes
+
+### Generate Keys, Sign, and Verify
+
+[`SlhDsa.createKeyPair`](/api/SlhDsa/createKeyPair) generates a key pair;
+[`SlhDsa.sign`](/api/SlhDsa/sign) and [`SlhDsa.verify`](/api/SlhDsa/verify) take the same
+`parameterSet`.
+
+```ts twoslash
+import { SlhDsa } from 'ox'
+
+const parameterSet = 'SHA2-128f'
+const { privateKey, publicKey } = SlhDsa.createKeyPair({ parameterSet })
+
+const signature = SlhDsa.sign({
+  parameterSet,
+  payload: '0xdeadbeef',
+  privateKey,
+}) // [!code hl]
+
+const verified = SlhDsa.verify({
+  parameterSet,
+  payload: '0xdeadbeef',
+  publicKey,
+  signature,
+})
+// @log: true
+```
+
+The private key ends with the public key, so
+[`SlhDsa.getPublicKey`](/api/SlhDsa/getPublicKey) reads it without hashing.
+
+### Domain-Separate with a Context String
+
+FIPS 205 supports a context string (up to 255 bytes) so signatures from one protocol cannot be
+replayed in another. Pass the same `context` to both `sign` and `verify`.
+
+```ts twoslash
+import { Hex, SlhDsa } from 'ox'
+
+const parameterSet = 'SHAKE-128f'
+const { privateKey, publicKey } = SlhDsa.createKeyPair({ parameterSet })
+
+const context = Hex.fromString('my-app:login:v1')
+
+const signature = SlhDsa.sign({
+  context, // [!code hl]
+  parameterSet,
+  payload: '0xdeadbeef',
+  privateKey,
+})
+
+const verified = SlhDsa.verify({
+  context, // [!code hl]
+  parameterSet,
+  payload: '0xdeadbeef',
+  publicKey,
+  signature,
+})
+// @log: true
+```
+
+## Best Practices
+
+### Choose `f` Sets for Signing, `s` Sets for Size
+
+Signing with an `s` set rebuilds a taller tree on each of its layers and takes seconds in
+JavaScript; an `f` set signs in tens to hundreds of milliseconds, with signatures about twice
+as large. Verification is fast for every set.
+
+### Enable Hedged Signing
+
+Signing is deterministic by default. Pass `extraEntropy: true` to `sign` for the hedged
+variant, which FIPS 205 recommends where a random source is available.
+
+### How It Is Tested
+
+`SlhDsa` is checked against the NIST ACVP vectors for every parameter set, fuzzed against
+`@noble/post-quantum`, and compared byte for byte with
+[rust-pq](https://github.com/danrobinson/rust-pq), whose SLH-DSA is proven against FIPS 205 in
+Lean.
+
+## See More
+
+<Cards>
+  <Card
+    icon="lucide:shield-check"
+    title="Post-Quantum Signatures (ML-DSA)"
+    description="Lattice-based signatures with smaller keys and signatures."
+    to="/guides/crypto/ml-dsa"
+  />
+  <Card
+    icon="lucide:hash"
+    title="Hash Data"
+    description="SHA-2, Keccak and the other hashes SLH-DSA builds on."
+    to="/guides/crypto/hashing"
+  />
+</Cards>

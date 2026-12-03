@@ -67,6 +67,7 @@ footprint:
       '*:Ed25519*': 20kB
       '*:X25519*': 20kB
       '*:MlDsa44*': 20kB
+      '*:SlhDsa*': 20kB
       '*:Signature*': 22kB
       '*:TransactionEnvelope*': 22kB
       '*:TxEnvelope*': 22kB
@@ -191,6 +192,9 @@ speed:
       '*:Bls.*': 45ms
       '*:BlsPoint.*': 1.5ms
       '*:MlDsa44.*': 8ms
+      # SLH-DSA hashes hundreds of thousands of times per key or signature: the recorded calls use the
+      # fast (`f`) sets, and the 128-bit small sets of the ACVP vectors.
+      '*:SlhDsa.*': 2s
       # Ordering approvals recovers each signer once.
       'ox/tempo:SignatureEnvelope.sortApprovals': 7ms
       'ox/tempo:AccountOperation.selectApprovals': 7ms
@@ -225,6 +229,7 @@ speed:
       '*:Bls.*': 36MB
       '*:BlsPoint.*': 1.5MB
       '*:MlDsa44.*': 4MB
+      '*:SlhDsa.*': 1MB
       'ox/tempo:SignatureEnvelope.sortApprovals': 4.5MB
       'ox/tempo:AccountOperation.selectApprovals': 4.5MB
       '*:*.recover*': 2.3MB
