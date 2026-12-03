@@ -376,6 +376,18 @@ describe('decodeData', () => {
       Selector: 0xe9ae5c53]
     `)
   })
+
+  test('behavior: opData mode without opData', () => {
+    // ERC7821.sol reads opData only when the first head word is >= 0x40.
+    expect(
+      Execute.decodeData(
+        AbiFunction.encodeData(Execute.abiFunction, [
+          Execute.mode.opData,
+          Calls.encode([]),
+        ]),
+      ),
+    ).toEqual({ calls: [] })
+  })
 })
 
 describe('encodeBatchOfBatchesData', () => {
