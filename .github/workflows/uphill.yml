@@ -37,6 +37,12 @@ jobs:
       - name: Build
         run: pnpm build && bun install --cwd .agents/uphill
 
+      # The install's postinstall rebuilds the contracts and rewrites their committed artifacts.
+      # Restoring them measures the commit as it is, as the base worktree's `setup` does, and lets
+      # `--note` describe HEAD.
+      - name: Restore tracked files
+        run: git diff --stat && git checkout -- .
+
       # The pattern matches refs/notes/uphill and refs/notes/uphill-report.
       - name: Fetch notes
         run: |
