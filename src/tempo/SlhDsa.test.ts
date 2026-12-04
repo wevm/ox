@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   Bytes,
   Hash,
@@ -220,48 +222,41 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
     },
   )
 
-  test(
-    '0x07 serialize, deserialize, RPC, extractOwnerId, and HashSLH-DSA verify',
-    { timeout: 300_000 },
-    () => {
-      const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
-        role: 'message',
-        hash,
-      })
-      const sig = SlhDsaShake256s.sign({
-        context,
-        payload,
-        prehash: 'shake256',
-        privateKey: sk256,
-      })
-      const envelope = SignatureEnvelope.from({
-        publicKey: pk256,
-        signature: sig,
-        type: 'slhDsa256',
-      })
-      const serialized = SignatureEnvelope.serialize(envelope)
-      expect(Hex.size(serialized)).toBe(AccountConfig.slhDsa256SignatureBytes)
-      expect(Hex.slice(serialized, 0, 1)).toBe('0x07')
+  test('0x07 serialize, deserialize, RPC, extractOwnerId, and HashSLH-DSA verify', () => {
+    const fixture = JSON.parse(
+      readFileSync(
+        resolve(__dirname, '../../test/tempo/slhDsa256Signature.json'),
+        'utf8',
+      ),
+    ) as { signature: Hex.Hex }
+    const sig = fixture.signature
+    const envelope = SignatureEnvelope.from({
+      publicKey: pk256,
+      signature: sig,
+      type: 'slhDsa256',
+    })
+    const serialized = SignatureEnvelope.serialize(envelope)
+    expect(Hex.size(serialized)).toBe(AccountConfig.slhDsa256SignatureBytes)
+    expect(Hex.slice(serialized, 0, 1)).toBe('0x07')
 
-      const decoded = SignatureEnvelope.deserialize(serialized)
-      expect(decoded).toEqual(envelope)
-      expect(() =>
-        SignatureEnvelope.extractAddress({ payload: hash, signature: decoded }),
-      ).toThrow(SignatureEnvelope.CoercionError)
-      expect(
-        SignatureEnvelope.extractOwnerId({ payload: hash, signature: decoded }),
-      ).toBe(ownerId256)
-      expect(
-        SignatureEnvelope.verify(decoded, {
-          ownerId: ownerId256,
-          payload: hash,
-        }),
-      ).toBe(true)
+    const decoded = SignatureEnvelope.deserialize(serialized)
+    expect(decoded).toEqual(envelope)
+    expect(() =>
+      SignatureEnvelope.extractAddress({ payload: hash, signature: decoded }),
+    ).toThrow(SignatureEnvelope.CoercionError)
+    expect(
+      SignatureEnvelope.extractOwnerId({ payload: hash, signature: decoded }),
+    ).toBe(ownerId256)
+    expect(
+      SignatureEnvelope.verify(decoded, {
+        ownerId: ownerId256,
+        payload: hash,
+      }),
+    ).toBe(true)
 
-      const rpc = SignatureEnvelope.toRpc(envelope)
-      expect(SignatureEnvelope.fromRpc(rpc)).toEqual(envelope)
-    },
-  )
+    const rpc = SignatureEnvelope.toRpc(envelope)
+    expect(SignatureEnvelope.fromRpc(rpc)).toEqual(envelope)
+  })
 
   test('mixed classical + 0x06 + 0x07 configV1 configurable envelope round trips & sorts by 32-byte ownerId', () => {
     const configV1 = AccountConfig.from({
