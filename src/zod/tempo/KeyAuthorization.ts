@@ -65,7 +65,10 @@ export const Rpc = z.object({
     ),
   ),
   signature: /* @__PURE__ */ z.union([
-    z_SignatureEnvelope.PrimitiveRpc,
+    z_SignatureEnvelope.Secp256k1Rpc,
+    z_SignatureEnvelope.P256Rpc,
+    z_SignatureEnvelope.WebAuthnRpc,
+    z_SignatureEnvelope.SlhDsa128Rpc,
     z_SignatureEnvelope.ConfigurableRpc,
   ]),
   witness: /* @__PURE__ */ z.optional(/* @__PURE__ */ z.nullable(z_Hex.Hex)),
@@ -114,7 +117,10 @@ const domainShape = {
     /* @__PURE__ */ z.readonly(/* @__PURE__ */ z.array(Scope)),
   ),
   signature: /* @__PURE__ */ z.union([
-    z_SignatureEnvelope.Primitive,
+    z_SignatureEnvelope.Secp256k1,
+    z_SignatureEnvelope.P256,
+    z_SignatureEnvelope.WebAuthn,
+    z_SignatureEnvelope.SlhDsa128,
     z_SignatureEnvelope.Configurable,
   ]),
   type: /* @__PURE__ */ z.union([

@@ -88,26 +88,21 @@ export type KeyAuthorization<
   witness?: Hex.Hex | undefined
 } & (signed extends true
   ? {
-      signature:
-        | SignatureEnvelope.Primitive<numberType>
-        | SignatureEnvelope.Configurable<numberType>
+      signature: Signature<numberType>
     }
   : {
-      signature?:
-        | SignatureEnvelope.Primitive<numberType>
-        | SignatureEnvelope.Configurable<numberType>
-        | undefined
+      signature?: Signature<numberType> | undefined
     })
 
 /** Signature that can authorize an access key. */
 export type Signature<numberType = number> =
-  | SignatureEnvelope.Primitive<numberType>
+  | Exclude<SignatureEnvelope.Primitive<numberType>, { type: 'slhDsa256' }>
   | SignatureEnvelope.Configurable<numberType>
 
 /** RPC-formatted signature that can authorize an access key. */
 export type SignatureRpc =
   | SignatureEnvelope.ConfigurableRpc
-  | SignatureEnvelope.PrimitiveRpc
+  | Exclude<SignatureEnvelope.PrimitiveRpc, { type: 'slhDsa256' }>
 
 /** Input type for a Key Authorization. */
 export type Input = KeyAuthorization<false, bigint, number>
@@ -136,7 +131,7 @@ export type Rpc = {
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
   limits?: readonly RpcTokenLimit[] | null | undefined
   /** Primitive or configurable account signature authorizing this key. */
-  signature: SignatureEnvelope.PrimitiveRpc | SignatureEnvelope.ConfigurableRpc
+  signature: SignatureRpc
   /** Optional 32-byte witness (hex). */
   witness?: Hex.Hex | null | undefined
 }
@@ -169,7 +164,10 @@ export type Signed<bigintType = bigint, numberType = number> = KeyAuthorization<
 
 type SignatureValue =
   | SignatureEnvelope.from.ConfigurableFromConfig
-  | UnionPartialBy<SignatureEnvelope.Primitive, 'prehash' | 'type'>
+  | UnionPartialBy<
+      Exclude<SignatureEnvelope.Primitive, { type: 'slhDsa256' }>,
+      'prehash' | 'type'
+    >
   | PartialBy<SignatureEnvelope.Configurable, 'type'>
   | SignatureEnvelope.Secp256k1Flat
   | SignatureEnvelope.Serialized
@@ -501,11 +499,7 @@ export declare namespace from {
     signature extends SignatureValue | undefined = SignatureValue | undefined,
   > = {
     /** The primitive or configurable account signature to attach to the Key Authorization. */
-    signature?:
-      | signature
-      | SignatureEnvelope.Primitive
-      | SignatureEnvelope.Configurable
-      | undefined
+    signature?: signature | Signature | undefined
   }
 
   type ReturnType<
@@ -519,7 +513,7 @@ export declare namespace from {
             ? {
                 signature: Extract<
                   SignatureEnvelope.from.ReturnValue<signature>,
-                  SignatureEnvelope.Primitive | SignatureEnvelope.Configurable
+                  Signature
                 >
               }
             : {})
@@ -1077,9 +1071,7 @@ export function toRpc(authorization: toRpc.Input): Rpc {
       limit: Quantity.fromNumberish(limit),
       ...(period ? { period: Quantity.fromNumberish(period) } : {}),
     })),
-    signature: SignatureEnvelope.toRpc(signature) as
-      | SignatureEnvelope.PrimitiveRpc
-      | SignatureEnvelope.ConfigurableRpc,
+    signature: SignatureEnvelope.toRpc(signature) as SignatureRpc,
     ...(allowedCalls ? { allowedCalls } : {}),
     ...(witness !== undefined ? { witness } : {}),
     ...(isAdmin ? { isAdmin: true } : {}),
@@ -1293,9 +1285,7 @@ function assertScopes(scopes: readonly Scope[]): void {
 
 function assertSignature<numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<numberType>,
-): asserts signature is
-  | SignatureEnvelope.Primitive<numberType>
-  | SignatureEnvelope.Configurable<numberType> {
+): asserts signature is Signature<numberType> {
   if (signature.type === 'keychain' || signature.type === 'slhDsa256')
     throw new InvalidSignatureTypeError(signature.type)
 }
