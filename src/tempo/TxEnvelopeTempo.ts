@@ -767,11 +767,6 @@ export function serialize(
     // - keychain: use the explicit `userAddress` on the signature.
     if (options.format === 'feePayer' && signature) {
       if (signature.type === 'keychain') return signature.userAddress
-      if (
-        signature.type === 'configurable' &&
-        !(options.feePayerSignature ?? envelope.feePayerSignature)
-      )
-        return signature.account
       if (signature.type === 'slhDsa128')
         return SignatureEnvelope.deriveSlhDsa128Address(signature.publicKey)
       if (signature.type === 'p256' || signature.type === 'webAuthn')
