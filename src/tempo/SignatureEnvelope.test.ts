@@ -1359,6 +1359,32 @@ describe('getType', () => {
     })
   })
 
+  describe('slhDsa', () => {
+    test('behavior: infers slhDsa128 from publicKey and signature sizes', () => {
+      const untagged = {
+        publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
+        signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
+      }
+      expect(SignatureEnvelope.getType(untagged)).toBe('slhDsa128')
+      expect(SignatureEnvelope.from(untagged)).toEqual({
+        ...untagged,
+        type: 'slhDsa128',
+      })
+    })
+
+    test('behavior: infers slhDsa256 from publicKey and signature sizes', () => {
+      const untagged = {
+        publicKey: ('0x' + '33'.repeat(64)) as `0x${string}`,
+        signature: ('0x' + '44'.repeat(29792)) as `0x${string}`,
+      }
+      expect(SignatureEnvelope.getType(untagged)).toBe('slhDsa256')
+      expect(SignatureEnvelope.from(untagged)).toEqual({
+        ...untagged,
+        type: 'slhDsa256',
+      })
+    })
+  })
+
   describe('webAuthn', () => {
     test('behavior: returns explicit type', () => {
       expect(SignatureEnvelope.getType(signature_webauthn)).toBe('webAuthn')

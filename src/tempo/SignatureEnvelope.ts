@@ -112,16 +112,21 @@ export type GetType<
               }
             ? 'secp256k1'
             : envelope extends {
-                  userAddress: Address.Address
+                  publicKey: Hex.Hex
+                  signature: Hex.Hex
                 }
-              ? 'keychain'
+              ? 'slhDsa128' | 'slhDsa256'
               : envelope extends {
-                    account: Address.Address
-                    config: AccountConfig.Input
-                    signatures: any
+                    userAddress: Address.Address
                   }
-                ? 'configurable'
-                : never
+                ? 'keychain'
+                : envelope extends {
+                      account: Address.Address
+                      config: AccountConfig.Input
+                      signatures: any
+                    }
+                  ? 'configurable'
+                  : never
 
 /**
  * Represents a signature envelope that can contain different signature types.
@@ -1709,6 +1714,23 @@ export function getType<
     'publicKey' in envelope
   )
     return 'webAuthn' as never
+
+  // Detect SLH-DSA signature
+  if (
+    'signature' in envelope &&
+    'publicKey' in envelope &&
+    typeof envelope.publicKey === 'string' &&
+    typeof envelope.signature === 'string' &&
+    Hex.validate(envelope.publicKey) &&
+    Hex.validate(envelope.signature)
+  ) {
+    const publicKeySize = Hex.size(envelope.publicKey)
+    const signatureSize = Hex.size(envelope.signature)
+    if (publicKeySize === 32 && signatureSize === 7856)
+      return 'slhDsa128' as never
+    if (publicKeySize === 64 && signatureSize === 29792)
+      return 'slhDsa256' as never
+  }
 
   // Detect Keychain signature
   if ('userAddress' in envelope && 'inner' in envelope)

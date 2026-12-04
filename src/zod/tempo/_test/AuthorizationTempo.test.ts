@@ -71,4 +71,44 @@ describe('AuthorizationTempo', () => {
         .success,
     ).toBe(false)
   })
+
+  test('rejects SLH-DSA signatures in EIP-7702 authorizations', () => {
+    const slh128Sig = {
+      publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
+      signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
+      type: 'slhDsa128' as const,
+    }
+    const slh256Sig = {
+      publicKey: ('0x' + '33'.repeat(64)) as `0x${string}`,
+      signature: ('0x' + '44'.repeat(29792)) as `0x${string}`,
+      type: 'slhDsa256' as const,
+    }
+    for (const signature of [slh128Sig, slh256Sig]) {
+      const rpcAuth = {
+        address: signedRpc.address,
+        chainId: signedRpc.chainId,
+        nonce: signedRpc.nonce,
+        signature,
+      }
+      const domainAuth = {
+        address: signedRpc.address,
+        chainId: 1,
+        nonce: 42n,
+        signature,
+      }
+      expect(z.safeDecode(z_AuthorizationTempo.Signed, rpcAuth).success).toBe(
+        false,
+      )
+      expect(
+        z.safeEncode(z_AuthorizationTempo.Signed, domainAuth).success,
+      ).toBe(false)
+      expect(
+        z.safeEncode(z_AuthorizationTempo.SignedToRpc, domainAuth).success,
+      ).toBe(false)
+      expect(z.safeParse(z_AuthorizationTempo.Rpc, rpcAuth).success).toBe(false)
+      expect(z.safeParse(z_AuthorizationTempo.Domain, domainAuth).success).toBe(
+        false,
+      )
+    }
+  })
 })
