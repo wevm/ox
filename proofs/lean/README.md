@@ -43,7 +43,7 @@ the rest.
 ## Trusted base
 
 - **The Lean 4 kernel.** Every theorem is kernel-checked. `Audit.lean` fails
-  the build unless each theorem under `OxProofs` depends only on `propext`,
+  the build unless each theorem under `OxProofs` and the vendored `EthLib` depends only on `propext`,
   `Classical.choice` and `Quot.sound`. That rules out `sorry`, `native_decide`
   and user axioms.
 - **`bv_decide`'s LRAT checker.** Seven fixed-width theorems are proved by
@@ -228,35 +228,33 @@ The theorem names below are relative to `OxProofs.`.
 - It matches the repo's `DeploylessVerifySig` byte for byte (solc 0.8.26, 200 runs, `paris`, no metadata).
 - It is not the ERC's reference `ValidateSigOffchain`. The shipped contract decodes the whole signature, adds a zero-address `ecrecover` check, and drops the try-prepare path.
 
-### leanSPHINCS: `OxProofs/LeanSphincs/`
+### leanSPHINCS: `vendor/ethlib/`, `OxProofs/LeanSphincs/`
 
-**Source:** sphincs.art's Lean library (<https://github.com/TomWambsgans/sphincs.art> at `8fdce4c`, `formal/sphincs/FORS/Scheme.lean`), which defines leanSPHINCS as programs over a random oracle and proves 127-bit SUF-CMA security in the random-oracle model for 59 configurations.
+**Source:** EIP-8504 specifies leanSPHINCS as EthLib's `Cryptography/Sphincs` module at `c4474ed` (SLH-DSA of FIPS 205 on Keccak-256, with WOTS+C and a hypertree of heights 8, 8 and 10). That specification is itself Lean and needs no Mathlib.
 
 **Ox code:** `src/core/LeanSphincs.ts`, `src/core/internal/leanSphincs.ts`.
 
-Upstream's library builds on Mathlib and VCVio, so it cannot be imported here. Unlike the other areas, the spec here is already Lean, so `Scheme.lean` transcribes it rather than a prose standard. It copies `Concrete` (the verifier) and `Seeded` (key generation and signing) definition for definition, under the same names, with four mechanical changes: a `HashQuery` class instead of VCVio's `HasQuery`, `finSum` instead of Mathlib's `∑`, core lemmas and `omega` instead of `ring` in index bounds, and `abbrev` bit widths. `Layout.lean` adds the byte layout that upstream specifies in prose and in its Rust crate: the 32-byte public key, the signature serialization, and the Rust crate's `configured_seed`, which binds a seed to its configuration.
+Unlike the other areas, nothing here is transcribed. `vendor/ethlib` holds EthLib's own files, unchanged, at their module names: the specification and the proofs about it that need no Mathlib (`vendor/ethlib/README.md` lists them and the one truncated file). `lake build` builds them, and `Audit.lean` checks their theorems with this project's. They include:
 
-| Theorem | Property |
+| Theorem (`EthLib.Cryptography.Sphincs.`) | Property |
 | --- | --- |
-| `LeanSphincs.signature_size` | Every signature serializes to `signatureSize` bytes (upstream `Layout.signature_size`). |
-| `LeanSphincs.deserializeSignature_isSome`, `verifyBytes_length` | The reader accepts exactly the inputs of that length, so a signature of another length never verifies. |
-| `LeanSphincs.sum_layerHeight` | The layer heights add up to the tree height. |
-| `LeanSphincs.seedHashInput_length`, `randomizerHashInput_length`, `messageDigestInput_length`, `tweakableHashInput_length`, `keygenHashInput_length` | The hash inputs of each role have fixed lengths (44, 93, 48 + payload, 84 and 80 bytes), so the inputs without an address never collide with a tweakable input. |
+| `verify_keyGen_sign` | A key from `keyGen` verifies every signature `sign` makes with it. |
+| `verify_iff` | `verify` accepts exactly when the three layers, from the recovered FORS public key up, lead to the key's root. |
+| `forsRecover_forsSign`, `treeRecover_treeOpen` | Honest FORS openings recover the instance's FORS public key. |
+| `fold_path_root`, `OtsKey.ofIndex_child` | An honest path leads from a one-time key's leaf to its tree's root, and each higher key signs the root of the tree its index names below it. |
+| `digest_fields`, `digest_fields_inj` | The 34-byte digest splits into the 24 FORS leaves and the 26-bit index as FIPS 205 Algorithm 19 splits it, and the bits it reads determine them. |
+| `sign_error` | Signing fails only when a one-time key finds no codeword. |
 
-**Vectors** (`lean-sphincs.json`):
-- the 59 configurations, with their limits, layer heights and signature sizes;
-- four keys signed in full (signer pruned `2^24` and `2^26` with kept height 8, signer layered `2^24`, compact layered `2^24`), each with 22 tampered cases (a bit flipped in each signature region, another payload or public key, one byte short or long) and the model's verdicts;
-- the model's verdict on each of the 90 signatures of sphincs.art's EVM tests (`test/vectors/lean-sphincs`), which matches the verdict those tests expect;
-- the generator also checks each key generation's hash count against upstream's formula `c · 2^k + 2 (t − k) + 1`.
+**Vectors** (`lean-sphincs.json`), computed by EthLib's `keyGen`, `sign` and `verify`:
+- the public keys of 4 seeds;
+- 3 signatures, one of them EthLib's known answer, each with 27 tampered cases (a bit flipped in each signature region, in the payload, in `PK.seed` and in `PK.root`, and one byte short or long) and EthLib's verdicts;
+- before writing, the generator checks EthLib's Keccak-256 against this project's FIPS 202 sponge on every input length the scheme hashes.
 
-**Cross-checks** (run once while porting, not in CI):
-- Upstream's own definitions, unchanged apart from the same `@[csimp]` lemma (below), built with Mathlib and run with this project's Keccak-256, compute the same public keys and signatures for all four signed keys, and the same verdicts on all 90 EVM signatures and all 88 tampered cases.
-- The transcription and the TypeScript match the Rust crate's `SignerP24` and `SignerU24` vectors byte for byte.
+`LeanSphincs.lean.vectors.test.ts` checks Ox against these and against EthLib's own 35 test cases (`test/vectors/lean-sphincs`), whose known answer comes from an independent implementation, leanVM's `lean_sphincs` crate.
 
-**Abstraction gaps:**
-- The security theorems are not transcribed: they are statements about the random oracle, not about the functions Ox computes.
-- The equality with upstream's definitions is checked by running both, not proved.
-- `Scheme.lean` adds one `@[csimp]` lemma, `finCases_eq_fast`, which makes the compiled `Fin.cases` run in constant time (core's goes through `Fin.induction` and is exponential when nested). The lemma is kernel-checked; it changes only what `lake exe vectors` runs.
+**Not covered:**
+- The security proofs (`Proofs/Sphincs/Security`, `CodewordSearch`, `CodeSize`) need Mathlib and VCVio and are not vendored. EthLib states that no theorem links its module to the model sphincs.art proves secure.
+- The TypeScript is tied to the specification by vectors, not by a proof.
 
 ## Evidence that does not rely on the models
 

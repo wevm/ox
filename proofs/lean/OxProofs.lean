@@ -5,5 +5,12 @@ import OxProofs.Rlp.Vectors
 import OxProofs.Tx.All
 import OxProofs.Primitives
 import OxProofs.Abi
-import OxProofs.LeanSphincs.Properties
 import OxProofs.LeanSphincs.Vectors
+import EthLib.Cryptography.Proofs.Sphincs.Address
+import EthLib.Cryptography.Proofs.Sphincs.Constants
+import EthLib.Cryptography.Proofs.Sphincs.Correctness
+import EthLib.Cryptography.Proofs.Sphincs.Digest
+import EthLib.Cryptography.Proofs.Sphincs.Errors
+import EthLib.Cryptography.Proofs.Sphincs.Fors
+import EthLib.Cryptography.Proofs.Sphincs.Tree
+import EthLib.Cryptography.Proofs.Sphincs.Verify

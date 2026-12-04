@@ -1932,14 +1932,13 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
- * Utilities for leanSPHINCS, a stateless hash-based signature scheme for post-quantum Ethereum
- * ([sphincs.art](https://sphincs.art)): FORS few-time signatures under a hypertree of WOTS+C
- * one-time keys, over Keccak-256, with FIPS 205's address layout.
+ * Utilities for leanSPHINCS, the stateless hash-based signature scheme of
+ * [EIP-8504](https://eips.ethereum.org/EIPS/eip-8504): SLH-DSA (FIPS 205) on Keccak-256, with
+ * WOTS+C one-time keys and a hypertree of heights 8, 8 and 10, as specified by EthLib's
+ * `Cryptography/Sphincs` module.
  *
- * Only the configurations whose lifetimes are proved in sphincs.art's Lean library are offered
- * (127-bit SUF-CMA security in the random-oracle model, up to each configuration's
- * `signatureLimit`). Private keys are 32-byte seeds, public keys are 32 bytes (`P ‖ root`), and a
- * signature signs a 32-byte payload.
+ * Private keys are 32-byte seeds, public keys are 32 bytes (`PK.seed ‖ PK.root`), a signature
+ * signs a 32-byte payload and is 7740 bytes, and one key signs at most `2^30` payloads.
  *
  * @example
  * ### Signing & Verifying
@@ -1947,24 +1946,13 @@ export * as Kzg from './core/Kzg.js'
  * ```ts twoslash
  * import { LeanSphincs } from 'ox'
  *
- * const parameters = LeanSphincs.parameters({
- *   keptHeight: 8,
- *   lifetime: 24,
- *   shape: 'pruned'
- * })
- * const { privateKey, publicKey } = LeanSphincs.createKeyPair(
- *   { parameters }
- * )
+ * const { privateKey, publicKey } =
+ *   LeanSphincs.createKeyPair()
  * const payload =
  *   '0x0000000000000000000000000000000000000000000000000000000000000001'
  *
- * const signature = LeanSphincs.sign({
- *   parameters,
- *   payload,
- *   privateKey
- * })
+ * const signature = LeanSphincs.sign({ payload, privateKey })
  * const isValid = LeanSphincs.verify({
- *   parameters,
  *   payload,
  *   publicKey,
  *   signature

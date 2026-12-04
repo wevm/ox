@@ -3,99 +3,26 @@ import { describe, expect, test } from 'vp/test'
 
 const privateKey = Hex.fromBytes(new Uint8Array(32).fill(7))
 const payload = Hex.fromBytes(new Uint8Array(32).fill(1))
-const parameters = LeanSphincs.parameters({
-  keptHeight: 8,
-  lifetime: 24,
-  shape: 'pruned',
-})
+const publicKey = LeanSphincs.getPublicKey({ privateKey })
+const signature = LeanSphincs.sign({ payload, privateKey })
 
-describe('parameters', () => {
+describe('constants', () => {
   test('default', () => {
-    expect(parameters).toMatchInlineSnapshot(`
+    expect({
+      payloadSize: LeanSphincs.payloadSize,
+      privateKeySize: LeanSphincs.privateKeySize,
+      publicKeySize: LeanSphincs.publicKeySize,
+      signatureLimit: LeanSphincs.signatureLimit,
+      signatureSize: LeanSphincs.signatureSize,
+    }).toMatchInlineSnapshot(`
       {
-        "code": "signer",
-        "forsHeight": 10,
-        "forsTrees": 24,
-        "height": 20,
-        "keptHeight": 8,
-        "layerHeights": [
-          20,
-        ],
-        "lifetime": 24,
-        "shape": "pruned",
-        "signatureLimit": 6036,
-        "signatureSize": 5588,
+        "payloadSize": 32,
+        "privateKeySize": 32,
+        "publicKeySize": 32,
+        "signatureLimit": 1073741824,
+        "signatureSize": 7740,
       }
     `)
-  })
-
-  test('options: layered', () => {
-    expect(LeanSphincs.parameters({ lifetime: 32, shape: 'layered' }))
-      .toMatchInlineSnapshot(`
-      {
-        "code": "signer",
-        "forsHeight": 10,
-        "forsTrees": 24,
-        "height": 28,
-        "keptHeight": 28,
-        "layerHeights": [
-          10,
-          9,
-          9,
-        ],
-        "lifetime": 32,
-        "shape": "layered",
-        "signatureLimit": 4731000000,
-        "signatureSize": 7772,
-      }
-    `)
-  })
-
-  test('options: code', () => {
-    expect(
-      LeanSphincs.parameters({
-        code: 'compact',
-        keptHeight: 12,
-        lifetime: 32,
-        shape: 'pruned',
-      }),
-    ).toMatchInlineSnapshot(`
-      {
-        "code": "compact",
-        "forsHeight": 13,
-        "forsTrees": 16,
-        "height": 28,
-        "keptHeight": 12,
-        "layerHeights": [
-          28,
-        ],
-        "lifetime": 32,
-        "shape": "pruned",
-        "signatureLimit": 179200,
-        "signatureSize": 4564,
-      }
-    `)
-  })
-
-  test('error: kept height without a proof', () => {
-    expect(() =>
-      LeanSphincs.parameters({ keptHeight: 9, lifetime: 24, shape: 'pruned' }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[LeanSphincs.InvalidParametersError: No proven leanSPHINCS configuration for code "signer", lifetime 2^24, shape "pruned", kept height 9.]`,
-    )
-  })
-
-  test('error: compact kept height without a proof', () => {
-    expect(() =>
-      LeanSphincs.parameters({
-        code: 'compact',
-        keptHeight: 8,
-        lifetime: 24,
-        shape: 'pruned',
-      }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[LeanSphincs.InvalidParametersError: No proven leanSPHINCS configuration for code "compact", lifetime 2^24, shape "pruned", kept height 8.]`,
-    )
   })
 })
 
@@ -113,110 +40,71 @@ describe('randomPrivateKey', () => {
 
 describe('createKeyPair', () => {
   test('default', () => {
-    const { privateKey, publicKey } = LeanSphincs.createKeyPair({
-      parameters,
-    })
+    const { privateKey, publicKey } = LeanSphincs.createKeyPair()
     expect(privateKey).toMatch(/^0x[0-9a-f]{64}$/)
-    expect(LeanSphincs.getPublicKey({ parameters, privateKey })).toBe(publicKey)
+    expect(LeanSphincs.getPublicKey({ privateKey })).toBe(publicKey)
   })
 })
 
 describe('getPublicKey', () => {
   test('default', () => {
-    expect(
-      LeanSphincs.getPublicKey({ parameters, privateKey }),
-    ).toMatchInlineSnapshot(
-      `"0xc91282b27e2c49d00601f8aea8a59ca7542e03308a866bf72c346d5c2dbb2bfe"`,
+    expect(publicKey).toMatchInlineSnapshot(
+      `"0x94432d993a41e34326a119a6694f1700689dd0c5434a4cfec0da0cc01501e5ca"`,
     )
   })
 
   test('options: as', () => {
-    expect(
-      LeanSphincs.getPublicKey({ as: 'Bytes', parameters, privateKey }),
-    ).toHaveLength(LeanSphincs.publicKeySize)
-  })
-
-  test('behavior: the seed is bound to the configuration', () => {
-    const other = LeanSphincs.parameters({
-      keptHeight: 8,
-      lifetime: 26,
-      shape: 'pruned',
-    })
-    expect(
-      LeanSphincs.getPublicKey({ parameters: other, privateKey }),
-    ).not.toBe(LeanSphincs.getPublicKey({ parameters, privateKey }))
+    expect(LeanSphincs.getPublicKey({ as: 'Bytes', privateKey })).toStrictEqual(
+      Bytes.fromHex(publicKey),
+    )
   })
 
   test('error: private key size', () => {
     expect(() =>
-      LeanSphincs.getPublicKey({ parameters, privateKey: '0x01' }),
+      LeanSphincs.getPublicKey({ privateKey: '0x01' }),
     ).toThrowErrorMatchingInlineSnapshot(
       `[LeanSphincs.InvalidPrivateKeySizeError: Private key must be exactly 32 bytes. Received 1 bytes.]`,
-    )
-  })
-
-  test('error: parameters without a proof', () => {
-    expect(() =>
-      LeanSphincs.getPublicKey({
-        parameters: { ...parameters, forsTrees: 23 },
-        privateKey,
-      }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[LeanSphincs.InvalidParametersError: No proven leanSPHINCS configuration for code "signer", lifetime 2^24, shape "pruned", kept height 8.]`,
     )
   })
 })
 
 describe('sign', () => {
-  const publicKey = LeanSphincs.getPublicKey({ parameters, privateKey })
-  const signature = LeanSphincs.sign({ parameters, payload, privateKey })
-
   test('default', () => {
-    expect(Hex.size(signature)).toBe(parameters.signatureSize)
-    expect(
-      LeanSphincs.verify({ parameters, payload, publicKey, signature }),
-    ).toBe(true)
+    expect(Hex.size(signature)).toBe(LeanSphincs.signatureSize)
+    expect(LeanSphincs.verify({ payload, publicKey, signature })).toBe(true)
   })
 
   test('behavior: deterministic', () => {
     expect(
       LeanSphincs.sign({
         as: 'Bytes',
-        parameters,
         payload: Bytes.fromHex(payload),
         privateKey: Bytes.fromHex(privateKey),
       }),
-    ).toEqual(Bytes.fromHex(signature))
-  })
-
-  test('behavior: the verifier does not read the kept height', () => {
-    const full = LeanSphincs.parameters({
-      keptHeight: 20,
-      lifetime: 24,
-      shape: 'pruned',
-    })
-    expect(
-      LeanSphincs.verify({ parameters: full, payload, publicKey, signature }),
-    ).toBe(true)
+    ).toStrictEqual(Bytes.fromHex(signature))
   })
 
   test('error: payload size', () => {
     expect(() =>
-      LeanSphincs.sign({ parameters, payload: '0xdeadbeef', privateKey }),
+      LeanSphincs.sign({ payload: '0xdeadbeef', privateKey }),
     ).toThrowErrorMatchingInlineSnapshot(
       `[LeanSphincs.InvalidPayloadSizeError: Payload must be exactly 32 bytes. Received 4 bytes.]`,
+    )
+  })
+
+  test('error: private key size', () => {
+    expect(() =>
+      LeanSphincs.sign({ payload, privateKey: '0x01' }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[LeanSphincs.InvalidPrivateKeySizeError: Private key must be exactly 32 bytes. Received 1 bytes.]`,
     )
   })
 })
 
 describe('verify', () => {
-  const publicKey = LeanSphincs.getPublicKey({ parameters, privateKey })
-  const signature = LeanSphincs.sign({ parameters, payload, privateKey })
-
   test('behavior: another payload', () => {
     expect(
       LeanSphincs.verify({
-        parameters,
         payload: Hex.fromBytes(new Uint8Array(32).fill(2)),
         publicKey,
         signature,
@@ -225,34 +113,17 @@ describe('verify', () => {
   })
 
   test('behavior: sizes', () => {
+    expect(LeanSphincs.verify({ payload: '0x01', publicKey, signature })).toBe(
+      false,
+    )
+    expect(LeanSphincs.verify({ payload, publicKey: '0x01', signature })).toBe(
+      false,
+    )
     expect(
       LeanSphincs.verify({
-        parameters,
-        payload: '0x01',
-        publicKey,
-        signature,
-      }),
-    ).toBe(false)
-    expect(
-      LeanSphincs.verify({ parameters, payload, publicKey: '0x01', signature }),
-    ).toBe(false)
-    expect(
-      LeanSphincs.verify({
-        parameters,
         payload,
         publicKey,
         signature: Hex.concat(signature, '0x00'),
-      }),
-    ).toBe(false)
-  })
-
-  test('behavior: another configuration', () => {
-    expect(
-      LeanSphincs.verify({
-        parameters: LeanSphincs.parameters({ lifetime: 24, shape: 'layered' }),
-        payload,
-        publicKey,
-        signature,
       }),
     ).toBe(false)
   })

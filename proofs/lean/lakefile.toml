@@ -13,6 +13,13 @@ rev = "v4.36.0"
 [[lean_lib]]
 name = "OxProofs"
 
+# EthLib's leanSPHINCS specification and its Mathlib-free proofs, vendored from
+# ethereum/EthLib at the commit EIP-8504 pins; see `vendor/ethlib/README.md`.
+[[lean_lib]]
+name = "EthLib"
+srcDir = "vendor/ethlib"
+globs = ["EthLib.+"]
+
 # Writes the model-generated conformance vectors to `test/vectors/lean/`.
 [[lean_exe]]
 name = "vectors"
