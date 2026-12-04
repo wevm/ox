@@ -1,4 +1,5 @@
 import * as Address from '../core/Address.js'
+import type * as Bytes from '../core/Bytes.js'
 import * as Errors from '../core/Errors.js'
 import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
@@ -175,7 +176,15 @@ export declare namespace getHash {
 export async function selectApprovals(
   options: selectApprovals.Options,
 ): Promise<selectApprovals.ReturnValue> {
-  const { account, approvals, hash } = options
+  const {
+    account,
+    approvals,
+    hash,
+    keyAuthorization,
+    slhDsa,
+    transaction,
+    userAddress,
+  } = options
   if (!Address.validate(account) || Hex.toBigInt(account) === 0n)
     throw new InvalidApprovalError({ reason: 'account is invalid' })
   if (!Hash.validate(hash))
@@ -186,6 +195,10 @@ export async function selectApprovals(
     approvals,
     config,
     hash,
+    keyAuthorization,
+    slhDsa,
+    transaction,
+    userAddress,
   })
 }
 
@@ -200,6 +213,14 @@ export declare namespace selectApprovals {
     config: AccountConfig.Config
     /** Deterministic operation hash approved by root owners. */
     hash: Hex.Hex
+    /** Optional serialized unsigned key authorization for SLH-DSA approval verification. */
+    keyAuthorization?: Hex.Hex | undefined
+    /** Explicit TIP-1190 HashSLH-DSA payload and context for SLH-DSA owner approvals. */
+    slhDsa?: { context: Bytes.Bytes | Hex.Hex; payload: Hex.Hex } | undefined
+    /** Optional serialized unsigned Tempo transaction for SLH-DSA approval verification. */
+    transaction?: Hex.Hex | undefined
+    /** Parent account when the configurable account signs as its access key. */
+    userAddress?: Address.Address | undefined
   }
 
   /** Result of validating and selecting approvals. */
@@ -565,16 +586,82 @@ async function selectApprovals_internal(
       })
   }
 
+  const slhDsaSign = (() => {
+    if (options.slhDsa) return options.slhDsa
+    if (options.transaction) {
+      const expectedHash = getHash({
+        account: options.account,
+        config: options.config,
+        transaction: options.transaction,
+        type: 'transaction',
+        userAddress: options.userAddress,
+      })
+      if (expectedHash.toLowerCase() !== options.hash.toLowerCase())
+        throw new InvalidApprovalError({
+          reason: 'transaction does not match the operation hash',
+        })
+      const envelope = TxEnvelopeTempo.deserialize(
+        options.transaction as TxEnvelopeTempo.Serialized,
+      )
+      const txBytes = TxEnvelopeTempo.getSignBytes(envelope)
+      return options.userAddress
+        ? SignatureEnvelope.getSlhDsaSignPayload({
+            delegateAccount: options.account,
+            role: 'configurableKeychainTx',
+            transaction: txBytes,
+            userAddress: options.userAddress,
+            version: options.config.version,
+          })
+        : SignatureEnvelope.getSlhDsaSignPayload({
+            account: options.account,
+            role: 'configurableTx',
+            transaction: txBytes,
+            version: options.config.version,
+          })
+    }
+    if (options.keyAuthorization) {
+      const expectedHash = getHash({
+        account: options.account,
+        config: options.config,
+        keyAuthorization: options.keyAuthorization,
+        type: 'keyAuthorization',
+      })
+      if (expectedHash.toLowerCase() !== options.hash.toLowerCase())
+        throw new InvalidApprovalError({
+          reason: 'keyAuthorization does not match the operation hash',
+        })
+      const authorization = KeyAuthorization_.deserialize(
+        options.keyAuthorization,
+      )
+      return SignatureEnvelope.getSlhDsaSignPayload({
+        account: options.account,
+        keyAuthorization: KeyAuthorization_.getSignBytes(authorization),
+        role: 'configurableKeyAuthorization',
+        version: options.config.version,
+      })
+    }
+    return undefined
+  })()
+
   const valid: SelectedApproval[] = []
   const retained: RetainedApproval[] = []
   for (const group of groups.values()) {
     const signatures = group.signatures.map((signature) => {
+      const isSlhDsa =
+        signature.type === 'slhDsa128' || signature.type === 'slhDsa256'
+      if (isSlhDsa && !slhDsaSign)
+        throw new InvalidApprovalError({
+          reason:
+            'SLH-DSA approvals require operation signing bytes (transaction, keyAuthorization, or slhDsa)',
+        })
       if (
         !SignatureEnvelope.verify(signature, {
           ...(AccountConfig.isV1(options.config)
             ? { ownerId: AccountConfig.toOwnerId(group.address) }
             : { address: group.address }),
-          payload: options.hash,
+          ...(isSlhDsa
+            ? { context: slhDsaSign!.context, payload: slhDsaSign!.payload }
+            : { payload: options.hash }),
         })
       )
         throw new InvalidApprovalError({
@@ -710,7 +797,7 @@ function assertBase(operation: Operation, config: AccountConfig.Config): void {
     })
   const owners = new Map(
     config.owners.map((owner) => [
-      owner.owner.toLowerCase(),
+      AccountConfig.toOwnerId(owner.owner).toLowerCase(),
       Number(owner.weight),
     ]),
   )
@@ -727,11 +814,11 @@ function assertBase(operation: Operation, config: AccountConfig.Config): void {
       approval as SignatureEnvelope.Serialized,
       config,
     )
-    const address = SignatureEnvelope.extractAddress({
+    const ownerId = SignatureEnvelope.extractOwnerId({
       payload: operation.hash,
       signature,
     })
-    const key = address.toLowerCase()
+    const key = ownerId.toLowerCase()
     const weight = owners.get(key)
     if (weight === undefined)
       throw new InvalidOperationError({
@@ -1039,7 +1126,7 @@ function assertSelectedApprovals(
     payload: KeyAuthorization_.getSignPayload(authorization),
   })
   const addresses = selected.map((signature) =>
-    SignatureEnvelope.extractAddress({ payload: digest, signature }),
+    SignatureEnvelope.extractOwnerId({ payload: digest, signature }),
   )
   for (let index = 1; index < addresses.length; index++) {
     const previous = Hex.toBigInt(addresses[index - 1]!)
@@ -1121,12 +1208,12 @@ function sameConfig(a: AccountConfig.Config, b: AccountConfig.Config): boolean {
     ) &&
     configA.threshold === configB.threshold &&
     configA.version === configB.version &&
+    AccountConfig.isV1(configA) === AccountConfig.isV1(configB) &&
     configA.owners.length === configB.owners.length &&
     configA.owners.every((owner, index) => {
       const other = configB.owners[index]!
       return (
-        Address.isEqual(owner.owner, other.owner) &&
-        owner.weight === other.weight
+        Hex.isEqual(owner.owner, other.owner) && owner.weight === other.weight
       )
     })
   )

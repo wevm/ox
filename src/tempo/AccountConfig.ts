@@ -151,8 +151,13 @@ export type Tuple = TupleV0 | TupleV1
  *
  * AccountConfig.isV1({
  *   format: 1,
- *   owners: [{ owner: '0x0000000000000000000000001111111111111111111111111111111111111111', weight: 1 }],
- *   threshold: 1,
+ *   owners: [
+ *     {
+ *       owner:
+ *         '0x0000000000000000000000001111111111111111111111111111111111111111',
+ *       weight: 1,
+ *     },
+ *   ],
  * })
  * // @log: true
  * ```
@@ -362,6 +367,8 @@ export function from<numberType = number>(
 ): Config<bigint, numberType> {
   const version = config.version ?? 0n
   assertVersion(version)
+  if (config.format !== undefined && config.format !== 0 && config.format !== 1)
+    throw new InvalidConfigError({ reason: 'format must be 0 or 1' })
   const v1 = isV1(config)
   const mappedOwners = v1
     ? config.owners.map((owner) => ({
@@ -379,7 +386,7 @@ export function from<numberType = number>(
     threshold: config.threshold,
     version: BigInt(version),
   } as Config<bigint, numberType>
-  assert(normalized)
+  assert(config.format === 0 ? { ...normalized, format: 0 } : normalized)
   return normalized
 }
 
