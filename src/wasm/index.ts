@@ -5,9 +5,10 @@
  * @example
  * ```ts twoslash
  * // @noErrors
- * import { SlhDsaSha2_128s } from 'ox/wasm'
+ * import { SlhDsaSha2_128s } from 'ox'
+ * import { SlhDsaSha2_128s as Wasm } from 'ox/wasm'
  *
- * await SlhDsaSha2_128s.install()
+ * await Wasm.install()
  *
  * SlhDsaSha2_128s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
  * ```
@@ -23,9 +24,10 @@ export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
  * @example
  * ```ts twoslash
  * // @noErrors
- * import { SlhDsaShake256s } from 'ox/wasm'
+ * import { SlhDsaShake256s } from 'ox'
+ * import { SlhDsaShake256s as Wasm } from 'ox/wasm'
  *
- * await SlhDsaShake256s.install()
+ * await Wasm.install()
  *
  * SlhDsaShake256s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
  * ```
