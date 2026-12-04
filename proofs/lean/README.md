@@ -117,7 +117,6 @@ The theorem names below are relative to `OxProofs.`.
 **Abstraction gaps:**
 - Keccak, secp256k1 recovery and KZG are not modelled; the tests hash the Lean preimages with Ox's keccak.
 - Remaining deviations, listed in the tx vectors:
-  - Ox accepts 4844/7702 envelopes without `to`.
   - Ox reads an empty string as an empty list.
   - Ox rejects a typed `chainId` of 0 or ≥ 2^53.
   - Ox does not check blob sizes.

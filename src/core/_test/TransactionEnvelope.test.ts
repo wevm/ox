@@ -94,6 +94,7 @@ test('exports', () => {
       "InvalidSerializedError",
       "InvalidSerializedTypeError",
       "InvalidTypeError",
+      "MissingToError",
       "TipAboveFeeCapError",
     ]
   `)

@@ -339,11 +339,9 @@ def extraInvalid : List Json :=
    invalidVector "eip4844 31-byte blob versioned hash"
      (withType (some 0x03) (setAt x4 10 (.list [.bytes (bytesN 31 1)]))),
    invalidVector "eip4844 without to (blob transactions cannot create contracts)"
-     (withType (some 0x03) (setAt x4 5 (.bytes [])))
-     (some "deserialize does not require `to`; envelopes without `to` round-trip in repository tests"),
+     (withType (some 0x03) (setAt x4 5 (.bytes []))),
    invalidVector "eip7702 without to (set-code transactions cannot create contracts)"
-     (withType (some 0x04) (setAt x7 5 (.bytes [])))
-     (some "deserialize does not require `to`; envelopes without `to` round-trip in repository tests"),
+     (withType (some 0x04) (setAt x7 5 (.bytes []))),
    invalidVector "eip7702 9-byte nonce (uint64)" (withType (some 0x04) (setAt x7 1 (ofNat (2 ^ 64)))),
    invalidVector "eip7702 authorization with five items"
      (authWith (.list (match a.item with | .list ys => ys.dropLast | _ => []))),
