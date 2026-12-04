@@ -358,13 +358,13 @@ export async function wasm(): Promise<wasm.ReturnType> {
 
 export declare namespace wasm {
   type ReturnType = {
-    /** {@link ox#LeanSphincs.createKeyPair}, on WebAssembly. */
+    /** `LeanSphincs.createKeyPair`, on WebAssembly. */
     createKeyPair: typeof createKeyPair
-    /** {@link ox#LeanSphincs.getPublicKey}, on WebAssembly. */
+    /** `LeanSphincs.getPublicKey`, on WebAssembly. */
     getPublicKey: typeof getPublicKey
-    /** {@link ox#LeanSphincs.sign}, on WebAssembly. */
+    /** `LeanSphincs.sign`, on WebAssembly. */
     sign: typeof sign
-    /** {@link ox#LeanSphincs.verify}, on WebAssembly. */
+    /** `LeanSphincs.verify`, on WebAssembly. */
     verify: typeof verify
   }
 
@@ -381,7 +381,7 @@ export class InvalidPayloadSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPayloadSizeError {
-  /** Options for {@link ox#LeanSphincs.InvalidPayloadSizeError}. */
+  /** Options for `LeanSphincs.InvalidPayloadSizeError`. */
   type Options = {
     /** Received payload size. */
     size: number
@@ -400,7 +400,7 @@ export class InvalidPrivateKeySizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPrivateKeySizeError {
-  /** Options for {@link ox#LeanSphincs.InvalidPrivateKeySizeError}. */
+  /** Options for `LeanSphincs.InvalidPrivateKeySizeError`. */
   type Options = {
     /** Received private key size. */
     size: number
