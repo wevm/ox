@@ -104,6 +104,7 @@ describe('deserialize', () => {
         '0x01adbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef',
       ],
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip4844.serialize(transaction)
     const deserialized = TxEnvelopeEip4844.deserialize(serialized)
@@ -179,11 +180,24 @@ describe('deserialize', () => {
   })
 
   describe('errors', () => {
+    test('missing to', () => {
+      const serialized = TxEnvelopeEip4844.serialize({
+        blobVersionedHashes,
+        chainId: 1,
+      })
+      expect(() =>
+        TxEnvelopeEip4844.deserialize(serialized),
+      ).toThrowErrorMatchingInlineSnapshot(
+        `[TransactionEnvelope.MissingToError: Transaction of type "eip4844" requires a \`to\` address: it cannot create a contract.]`,
+      )
+    })
+
     test('tip above empty fee cap', () => {
       const serialized = TxEnvelopeEip4844.serialize({
         blobVersionedHashes,
         chainId: 1,
         maxPriorityFeePerGas: 1n,
+        to: '0x0000000000000000000000000000000000000000',
       })
       expect(() =>
         TxEnvelopeEip4844.deserialize(serialized),
@@ -306,6 +320,7 @@ describe('from', () => {
         ],
         chainId: 1,
         nonce: 0n,
+        to: '0x0000000000000000000000000000000000000000',
       })
       expect(envelope).toMatchInlineSnapshot(`
         {
@@ -314,6 +329,7 @@ describe('from', () => {
           ],
           "chainId": 1,
           "nonce": 0n,
+          "to": "0x0000000000000000000000000000000000000000",
           "type": "eip4844",
         }
       `)
@@ -331,6 +347,7 @@ describe('from', () => {
         nonce: 0n,
         r: 0n,
         s: 1n,
+        to: '0x0000000000000000000000000000000000000000',
         yParity: 0,
       })
       expect(envelope).toMatchInlineSnapshot(`
@@ -342,6 +359,7 @@ describe('from', () => {
           "nonce": 0n,
           "r": 0n,
           "s": 1n,
+          "to": "0x0000000000000000000000000000000000000000",
           "type": "eip4844",
           "yParity": 0,
         }
@@ -360,6 +378,7 @@ describe('from', () => {
         ],
         chainId: 1,
         nonce: 0n,
+        to: '0x0000000000000000000000000000000000000000',
       },
       {
         signature: {
@@ -378,6 +397,7 @@ describe('from', () => {
         "nonce": 0n,
         "r": 0n,
         "s": 1n,
+        "to": "0x0000000000000000000000000000000000000000",
         "type": "eip4844",
         "yParity": 0,
       }
@@ -486,10 +506,11 @@ describe('serialize', () => {
       blobVersionedHashes,
       chainId: 1,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip4844.serialize(transaction)
     expect(serialized).toMatchInlineSnapshot(
-      `"0x03ec0180808080808080c080e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
+      `"0x03f84001808080809400000000000000000000000000000000000000008080c080e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
     )
     expect(TxEnvelopeEip4844.deserialize(serialized)).toEqual(transaction)
   })
@@ -502,10 +523,11 @@ describe('serialize', () => {
       maxFeePerGas: Value.fromGwei('20'),
       maxPriorityFeePerGas: Value.fromGwei('1'),
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip4844.serialize(transaction)
     expect(serialized).toMatchInlineSnapshot(
-      `"0x03f83a0180843b9aca008504a817c80080808080c08504a817c800e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
+      `"0x03f84e0180843b9aca008504a817c800809400000000000000000000000000000000000000008080c08504a817c800e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
     )
     expect(TxEnvelopeEip4844.deserialize(serialized)).toEqual(transaction)
   })
@@ -516,10 +538,11 @@ describe('serialize', () => {
       blobVersionedHashes,
       gas: 69420n,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip4844.serialize(transaction)
     expect(serialized).toMatchInlineSnapshot(
-      `"0x03ef0180808083010f2c808080c080e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
+      `"0x03f8430180808083010f2c9400000000000000000000000000000000000000008080c080e1a001627c687261b0e7f8638af1112efa8a77e23656f6e7945275b19e9deed80261"`,
     )
     expect(TxEnvelopeEip4844.deserialize(serialized)).toEqual(transaction)
   })
