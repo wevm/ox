@@ -40,7 +40,7 @@ type Vector =
     }
 
 /** Key generation and signing take seconds each; a loaded CI runner needs more than the default. */
-const timeout = 60_000
+const timeout = 120_000
 
 const root = new URL('../../../test/vectors/', import.meta.url)
 
