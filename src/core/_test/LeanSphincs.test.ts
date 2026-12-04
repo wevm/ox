@@ -129,3 +129,57 @@ describe('verify', () => {
     ).toBe(false)
   })
 })
+
+describe('wasm', () => {
+  test(
+    'behavior: matches the TypeScript functions',
+    async () => {
+      const leanSphincs = await LeanSphincs.wasm()
+      expect(leanSphincs.getPublicKey({ privateKey })).toBe(publicKey)
+      expect(leanSphincs.sign({ payload, privateKey })).toBe(signature)
+      expect(leanSphincs.verify({ payload, publicKey, signature })).toBe(true)
+      expect(
+        leanSphincs.getPublicKey({ as: 'Bytes', privateKey }),
+      ).toStrictEqual(Bytes.fromHex(publicKey))
+    },
+    timeout,
+  )
+
+  test('behavior: signs and verifies a new key', async () => {
+    const leanSphincs = await LeanSphincs.wasm()
+    const keys = leanSphincs.createKeyPair({ as: 'Bytes' })
+    const signature = leanSphincs.sign({
+      as: 'Bytes',
+      payload,
+      privateKey: keys.privateKey,
+    })
+    expect(signature).toHaveLength(LeanSphincs.signatureSize)
+    expect(
+      leanSphincs.verify({ payload, publicKey: keys.publicKey, signature }),
+    ).toBe(true)
+    expect(
+      LeanSphincs.verify({ payload, publicKey: keys.publicKey, signature }),
+    ).toBe(true)
+    signature[100]! ^= 1
+    expect(
+      leanSphincs.verify({ payload, publicKey: keys.publicKey, signature }),
+    ).toBe(false)
+  })
+
+  test('error: sizes', async () => {
+    const leanSphincs = await LeanSphincs.wasm()
+    expect(() =>
+      leanSphincs.getPublicKey({ privateKey: '0x01' }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[LeanSphincs.InvalidPrivateKeySizeError: Private key must be exactly 32 bytes. Received 1 bytes.]`,
+    )
+    expect(() =>
+      leanSphincs.sign({ payload: '0x01', privateKey }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[LeanSphincs.InvalidPayloadSizeError: Payload must be exactly 32 bytes. Received 1 bytes.]`,
+    )
+    expect(leanSphincs.verify({ payload, publicKey: '0x01', signature })).toBe(
+      false,
+    )
+  })
+})

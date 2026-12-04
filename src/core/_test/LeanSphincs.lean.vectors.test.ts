@@ -15,6 +15,9 @@ import { describe, expect, test } from 'vitest'
  *   4 `key_gen`, 5 `sign` and 26 `verify`. The known-answer cases come from an
  *   independent implementation (leanVM's `lean_sphincs` crate).
  *
+ * Every vector runs twice: on the TypeScript functions, and on the
+ * WebAssembly ones `LeanSphincs.wasm` returns.
+ *
  * A `null` output is EthLib's rejection of an input of the wrong length:
  * `getPublicKey` and `sign` throw, and `verify` returns `false`.
  */
@@ -76,91 +79,102 @@ function flip(hex: Hex.Hex, offset: number, mask: number) {
   return Hex.fromBytes(bytes)
 }
 
-describe('lean model', () => {
-  for (const vector of vectors) {
-    if (vector.type === 'key_gen')
-      test(
-        `getPublicKey ${vector.privateKey}`,
-        () => {
-          expect(
-            LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
-          ).toBe(vector.publicKey)
-        },
-        timeout,
-      )
-    else
-      describe(`sign ${vector.privateKey}`, () => {
-        const { payload, privateKey, publicKey, signature } = vector
+/** Every vector runs on the TypeScript functions and on `LeanSphincs.wasm`. */
+const apis = {
+  typescript: LeanSphincs,
+  wasm: await LeanSphincs.wasm(),
+} as const
 
+for (const [name, api] of Object.entries(apis)) {
+  describe(`${name}: lean model`, () => {
+    for (const vector of vectors) {
+      if (vector.type === 'key_gen')
         test(
-          'sign',
+          `getPublicKey ${vector.privateKey}`,
           () => {
-            expect(LeanSphincs.sign({ payload, privateKey })).toBe(signature)
+            expect(api.getPublicKey({ privateKey: vector.privateKey })).toBe(
+              vector.publicKey,
+            )
           },
           timeout,
         )
+      else
+        describe(`sign ${vector.privateKey}`, () => {
+          const { payload, privateKey, publicKey, signature } = vector
 
-        for (const c of vector.cases)
-          test(`verify: ${c.name}`, () => {
-            const input = { payload, publicKey, signature }
-            if (c.field)
-              input[c.field] = flip(input[c.field], c.offset!, c.mask!)
-            if (c.signatureLength !== undefined) {
-              // Dropped bytes or appended zero bytes, as the model resizes.
-              const resized = new Uint8Array(c.signatureLength)
-              resized.set(
-                Bytes.fromHex(signature).subarray(0, c.signatureLength),
-              )
-              input.signature = Hex.fromBytes(resized)
-            }
-            expect(LeanSphincs.verify(input)).toBe(c.valid ?? false)
-          })
-      })
-  }
-})
-
-describe('ethlib', () => {
-  for (const { field, name, output } of ethlib('key_gen'))
-    test(
-      name,
-      () => {
-        const privateKey = field('seed')
-        if (output === 'null')
-          expect(() => LeanSphincs.getPublicKey({ privateKey })).toThrow(
-            LeanSphincs.InvalidPrivateKeySizeError,
+          test(
+            'sign',
+            () => {
+              expect(api.sign({ payload, privateKey })).toBe(signature)
+            },
+            timeout,
           )
-        else expect(LeanSphincs.getPublicKey({ privateKey })).toBe(output)
-      },
-      timeout,
-    )
 
-  for (const { field, name, output } of ethlib('sign'))
-    test(
-      name,
-      () => {
-        const options = { payload: field('message'), privateKey: field('seed') }
-        if (output === 'null') expect(() => LeanSphincs.sign(options)).toThrow()
-        else expect(LeanSphincs.sign(options)).toBe(output)
-      },
-      timeout,
-    )
-
-  for (const { field, name, output } of ethlib('verify'))
-    test(name, () => {
-      expect(
-        LeanSphincs.verify({
-          payload: field('message'),
-          publicKey: field('public_key'),
-          signature: field('signature'),
-        }),
-      ).toBe(output === 'true')
-    })
-
-  test('the lean model reproduces the known answer', () => {
-    const known = ethlib('sign').find((c) => c.name === 'sign_known_answer')!
-    const vector = vectors.find(
-      (v) => v.type === 'sign' && v.privateKey === known.field('seed'),
-    )
-    expect(vector?.type === 'sign' && vector.signature).toBe(known.output)
+          for (const c of vector.cases)
+            test(`verify: ${c.name}`, () => {
+              const input = { payload, publicKey, signature }
+              if (c.field)
+                input[c.field] = flip(input[c.field], c.offset!, c.mask!)
+              if (c.signatureLength !== undefined) {
+                // Dropped bytes or appended zero bytes, as the model resizes.
+                const resized = new Uint8Array(c.signatureLength)
+                resized.set(
+                  Bytes.fromHex(signature).subarray(0, c.signatureLength),
+                )
+                input.signature = Hex.fromBytes(resized)
+              }
+              expect(api.verify(input)).toBe(c.valid ?? false)
+            })
+        })
+    }
   })
-})
+
+  describe(`${name}: ethlib`, () => {
+    for (const { field, name, output } of ethlib('key_gen'))
+      test(
+        name,
+        () => {
+          const privateKey = field('seed')
+          if (output === 'null')
+            expect(() => api.getPublicKey({ privateKey })).toThrow(
+              LeanSphincs.InvalidPrivateKeySizeError,
+            )
+          else expect(api.getPublicKey({ privateKey })).toBe(output)
+        },
+        timeout,
+      )
+
+    for (const { field, name, output } of ethlib('sign'))
+      test(
+        name,
+        () => {
+          const options = {
+            payload: field('message'),
+            privateKey: field('seed'),
+          }
+          if (output === 'null') expect(() => api.sign(options)).toThrow()
+          else expect(api.sign(options)).toBe(output)
+        },
+        timeout,
+      )
+
+    for (const { field, name, output } of ethlib('verify'))
+      test(name, () => {
+        expect(
+          api.verify({
+            payload: field('message'),
+            publicKey: field('public_key'),
+            signature: field('signature'),
+          }),
+        ).toBe(output === 'true')
+      })
+
+    test('the lean model reproduces the known answer', () => {
+      const known = ethlib('sign').find((c) => c.name === 'sign_known_answer')!
+      const vector = vectors.find(
+        (v) => v.type === 'sign' && v.privateKey === known.field('seed'),
+      )
+      expect(vector?.type === 'sign' && vector.signature).toBe(known.output)
+    })
+  })
+}

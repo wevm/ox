@@ -1871,6 +1871,11 @@ export * as Kzg from './core/Kzg.js'
  * Private keys are 32-byte seeds, public keys are 32 bytes (`PK.seed ‖ PK.root`), a signature
  * signs a 32-byte payload and is 7740 bytes, and one key signs at most `2^30` payloads.
  *
+ * :::warning
+ * `LeanSphincs` is experimental: its specification and this implementation may still change, and
+ * neither has been audited. Do not use it in production yet.
+ * :::
+ *
  * @example
  * ### Signing & Verifying
  *
@@ -1888,6 +1893,19 @@ export * as Kzg from './core/Kzg.js'
  *   publicKey,
  *   signature
  * })
+ * ```
+ *
+ * @example
+ * ### WebAssembly
+ *
+ * `LeanSphincs.wasm` returns the same functions, compiled to WebAssembly and more than ten times
+ * faster.
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const leanSphincs = await LeanSphincs.wasm()
+ * const { privateKey, publicKey } = leanSphincs.createKeyPair()
  * ```
  *
  * @category Post Quantum
