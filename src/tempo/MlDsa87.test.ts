@@ -402,3 +402,42 @@ describe('TxEnvelopeTempo', () => {
     expect(feePayer.toLowerCase()).toContain(address.slice(2).toLowerCase())
   })
 })
+
+describe('interop', () => {
+  test('vector: TIP-1193 tx role (seed 0x42, X = 0x00..0xff, deterministic)', () => {
+    const privateKey = Hex.fromBytes(new Uint8Array(32).fill(0x42))
+    const publicKey = MlDsa87.getPublicKey({ privateKey })
+    const transaction = Hex.fromBytes(
+      Uint8Array.from({ length: 256 }, (_, i) => i),
+    )
+    const { context, payload } = SignatureEnvelope.getMlDsa87SignPayload({
+      role: 'tx',
+      transaction,
+    })
+    const signature = MlDsa87.sign({ context, payload, privateKey })
+    const sha256 = (value: Hex.Hex) =>
+      `0x${createHash('sha256').update(Bytes.from(value)).digest('hex')}`
+
+    expect({
+      address: SignatureEnvelope.deriveMlDsa87Address(publicKey),
+      context: Bytes.toString(context),
+      ownerId: SignatureEnvelope.deriveMlDsa87OwnerId(publicKey),
+      payload,
+      publicKey: Hex.slice(publicKey, 0, 32),
+      publicKeyHash: sha256(publicKey),
+      signature: Hex.slice(signature, 0, 32),
+      signatureHash: sha256(signature),
+    }).toMatchInlineSnapshot(`
+      {
+        "address": "0x6420af2356bb55641b75a9dac5d21629c4b02f8e",
+        "context": "tempo:tx:v1",
+        "ownerId": "0x88880fa57e4c81ce91e1aaa20c051ed145d6dc875d8ac849f344b48d93c32e86",
+        "payload": "0x1e7b80bc8edc552c8feeb2780e111477e5bc70465fac1a77b29b35980c3f0ce4a036a6c9462036824bd56801e62af7e9feba5c22ed8a5af877bf7de117dcac6d",
+        "publicKey": "0x8a9d3f21d2e9cbbdc75ef8f93fbd6ff45641e018410e4fa1c5c3a2c091aa7568",
+        "publicKeyHash": "0x45a9a541defc3959ee916f5fa0a692dd5fb2141256e8ae59d700cf1fea16aafa",
+        "signature": "0x829c43c5c4a99767b3fcfc956f2c1b791086c37ac97c725fb39194784da790e1",
+        "signatureHash": "0x55a5730d546fe0ccca99abad77e73a465edc01dfcacdb93f9fbd0cf397463970",
+      }
+    `)
+  })
+})
