@@ -1940,6 +1940,11 @@ export * as Kzg from './core/Kzg.js'
  * Private keys are 32-byte seeds, public keys are 32 bytes (`PK.seed ‖ PK.root`), a signature
  * signs a 32-byte payload and is 7740 bytes, and one key signs at most `2^30` payloads.
  *
+ * :::warning
+ * `LeanSphincs` is experimental: its specification and this implementation may still change, and
+ * neither has been audited. Do not use it in production yet.
+ * :::
+ *
  * @example
  * ### Signing & Verifying
  *

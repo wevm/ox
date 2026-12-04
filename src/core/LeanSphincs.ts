@@ -21,6 +21,10 @@ export const signatureLimit = 2 ** 30
 /**
  * Creates a leanSPHINCS key pair: a random 32-byte seed and its public key.
  *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
  * @example
  * ```ts twoslash
  * import { LeanSphincs } from 'ox'
@@ -65,6 +69,10 @@ export declare namespace createKeyPair {
  * Computes the public key `PK.seed ‖ PK.root` of a 32-byte seed.
  *
  * Key generation builds the top tree of the hypertree: `2^10` one-time keys.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
  *
  * @example
  * ```ts twoslash
@@ -116,6 +124,10 @@ export declare namespace getPublicKey {
 /**
  * Generates a random leanSPHINCS private key (32-byte seed).
  *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
  * @example
  * ```ts twoslash
  * import { LeanSphincs } from 'ox'
@@ -158,6 +170,10 @@ export declare namespace randomPrivateKey {
  * Signing is deterministic: the randomizer comes from the key and the payload,
  * so signing the same payload twice returns the same signature. Signing does
  * not count signatures: keep a key within `signatureLimit`.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
  *
  * @example
  * ```ts twoslash
@@ -218,6 +234,10 @@ export declare namespace sign {
  * Verifies a leanSPHINCS signature of a 32-byte payload.
  *
  * Returns `false` for a payload, public key or signature of the wrong size.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
  *
  * @example
  * ```ts twoslash
