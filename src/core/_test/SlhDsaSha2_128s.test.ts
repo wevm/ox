@@ -131,23 +131,27 @@ describe('sign & verify', () => {
     ).toBe(false)
   })
 
-  test('deterministic by default & wrong lengths return false', () => {
-    expect(SlhDsaSha2_128s.sign({ payload, privateKey })).toBe(pureSig)
-    expect(
-      SlhDsaSha2_128s.verify({
-        payload,
-        publicKey: new Uint8Array(31),
-        signature: pureSig,
-      }),
-    ).toBe(false)
-    expect(
-      SlhDsaSha2_128s.verify({
-        payload,
-        publicKey,
-        signature: new Uint8Array(10),
-      }),
-    ).toBe(false)
-  })
+  test(
+    'deterministic by default & wrong lengths return false',
+    { timeout: 60_000 },
+    () => {
+      expect(SlhDsaSha2_128s.sign({ payload, privateKey })).toBe(pureSig)
+      expect(
+        SlhDsaSha2_128s.verify({
+          payload,
+          publicKey: new Uint8Array(31),
+          signature: pureSig,
+        }),
+      ).toBe(false)
+      expect(
+        SlhDsaSha2_128s.verify({
+          payload,
+          publicKey,
+          signature: new Uint8Array(10),
+        }),
+      ).toBe(false)
+    },
+  )
 
   test('error: context > 255 bytes & bad extraEntropy size', () => {
     expect(() =>

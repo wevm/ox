@@ -827,9 +827,9 @@ export declare namespace getSignPayload {
  * import { KeyAuthorization } from 'ox/tempo'
  *
  * const bytes = KeyAuthorization.getSignBytes({
+ *   address: '0x1234567890123456789012345678901234567890',
  *   chainId: 42429n,
- *   keyId: '0x1234567890123456789012345678901234567890',
- *   keyType: 'slhDsa128',
+ *   type: 'slhDsa128'
  * })
  * ```
  *

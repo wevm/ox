@@ -101,17 +101,38 @@ export const WebAuthnRpc = z.object({
   ),
 })
 
+const SlhDsa128Signature = /* @__PURE__ */ z_Hex.Hex.check(
+  /* @__PURE__ */ z.refine(
+    (value) => core_Hex.size(value) === 7856,
+    'expected 7856 bytes',
+  ),
+)
+
+const SlhDsa256PublicKey = /* @__PURE__ */ z_Hex.Hex.check(
+  /* @__PURE__ */ z.refine(
+    (value) => core_Hex.size(value) === 64,
+    'expected 64 bytes',
+  ),
+)
+
+const SlhDsa256Signature = /* @__PURE__ */ z_Hex.Hex.check(
+  /* @__PURE__ */ z.refine(
+    (value) => core_Hex.size(value) === 29792,
+    'expected 29792 bytes',
+  ),
+)
+
 /** RPC SLH-DSA-128s signature envelope schema. */
 export const SlhDsa128Rpc = z.object({
   publicKey: z_Hex.Hex32,
-  signature: z_Hex.Hex,
+  signature: SlhDsa128Signature,
   type: /* @__PURE__ */ z.literal('slhDsa128'),
 })
 
 /** RPC SLH-DSA-256s signature envelope schema. */
 export const SlhDsa256Rpc = z.object({
-  publicKey: z_Hex.Hex,
-  signature: z_Hex.Hex,
+  publicKey: SlhDsa256PublicKey,
+  signature: SlhDsa256Signature,
   type: /* @__PURE__ */ z.literal('slhDsa256'),
 })
 
@@ -199,14 +220,14 @@ export const WebAuthn = z.object({
 /** SLH-DSA-128s signature envelope schema. */
 export const SlhDsa128 = z.object({
   publicKey: z_Hex.Hex32,
-  signature: z_Hex.Hex,
+  signature: SlhDsa128Signature,
   type: /* @__PURE__ */ z.literal('slhDsa128'),
 })
 
 /** SLH-DSA-256s signature envelope schema. */
 export const SlhDsa256 = z.object({
-  publicKey: z_Hex.Hex,
-  signature: z_Hex.Hex,
+  publicKey: SlhDsa256PublicKey,
+  signature: SlhDsa256Signature,
   type: /* @__PURE__ */ z.literal('slhDsa256'),
 })
 

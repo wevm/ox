@@ -654,7 +654,8 @@ export declare namespace extractAddress {
  * import { SignatureEnvelope } from 'ox/tempo'
  *
  * const { publicKey } = SlhDsaSha2_128s.createKeyPair()
- * const address = SignatureEnvelope.deriveSlhDsa128Address(publicKey)
+ * const address =
+ *   SignatureEnvelope.deriveSlhDsa128Address(publicKey)
  * ```
  */
 export function deriveSlhDsa128Address(
@@ -684,7 +685,8 @@ export function deriveSlhDsa128Address(
  * import { SignatureEnvelope } from 'ox/tempo'
  *
  * const { publicKey } = SlhDsaShake256s.createKeyPair()
- * const ownerId = SignatureEnvelope.deriveSlhDsa256OwnerId(publicKey)
+ * const ownerId =
+ *   SignatureEnvelope.deriveSlhDsa256OwnerId(publicKey)
  * ```
  */
 export function deriveSlhDsa256OwnerId(
@@ -715,10 +717,11 @@ export function deriveSlhDsa256OwnerId(
  * ```ts twoslash
  * import { SignatureEnvelope } from 'ox/tempo'
  *
- * const { payload, context } = SignatureEnvelope.getSlhDsaSignPayload({
- *   role: 'message',
- *   hash: '0x0000000000000000000000000000000000000000000000000000000000000001',
- * })
+ * const { payload, context } =
+ *   SignatureEnvelope.getSlhDsaSignPayload({
+ *     role: 'message',
+ *     hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+ *   })
  * ```
  */
 export function getSlhDsaSignPayload(
@@ -876,7 +879,11 @@ export declare namespace getSlhDsaSignPayload {
  * const { publicKey } = SlhDsaShake256s.createKeyPair()
  * const ownerId = SignatureEnvelope.extractOwnerId({
  *   payload: '0x01',
- *   signature: { publicKey, signature: '0x00', type: 'slhDsa256' },
+ *   signature: {
+ *     publicKey,
+ *     signature: '0x00',
+ *     type: 'slhDsa256'
+ *   }
  * })
  * ```
  */

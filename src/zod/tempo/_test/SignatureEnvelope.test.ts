@@ -322,3 +322,43 @@ describe('Keychain', () => {
     ).toMatchInlineSnapshot(`false`)
   })
 })
+
+describe('SLH-DSA envelopes', () => {
+  const slhDsa128Rpc = {
+    publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
+    signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
+    type: 'slhDsa128',
+  } as const
+
+  const slhDsa256Rpc = {
+    publicKey: ('0x' + '33'.repeat(64)) as `0x${string}`,
+    signature: ('0x' + '44'.repeat(29792)) as `0x${string}`,
+    type: 'slhDsa256',
+  } as const
+
+  test('round-trips valid slhDsa128 and slhDsa256 envelopes', () => {
+    for (const rpc of [slhDsa128Rpc, slhDsa256Rpc]) {
+      const decoded = z.decode(z_SignatureEnvelope.SignatureEnvelope, rpc)
+      expect(decoded).toEqual(core_SignatureEnvelope.fromRpc(rpc))
+      expect(z.encode(z_SignatureEnvelope.SignatureEnvelope, decoded)).toEqual(
+        rpc,
+      )
+    }
+  })
+
+  test('returns validation failure on wrong byte lengths without throwing', () => {
+    const bad128 = { ...slhDsa128Rpc, signature: '0x1234' }
+    const bad256Pk = { ...slhDsa256Rpc, publicKey: '0x1234' }
+    const bad256Sig = { ...slhDsa256Rpc, signature: '0x1234' }
+    for (const bad of [bad128, bad256Pk, bad256Sig]) {
+      expect(
+        z.safeDecode(z_SignatureEnvelope.SignatureEnvelope, bad as never)
+          .success,
+      ).toBe(false)
+      expect(
+        z.safeEncode(z_SignatureEnvelope.SignatureEnvelope, bad as never)
+          .success,
+      ).toBe(false)
+    }
+  })
+})

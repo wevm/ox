@@ -2735,7 +2735,8 @@ export * as Siwe from './core/Siwe.js'
  * ```ts twoslash
  * import { SlhDsaSha2_128s } from 'ox'
  *
- * const { privateKey, publicKey } = SlhDsaSha2_128s.createKeyPair()
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_128s.createKeyPair()
  * ```
  *
  * @category Post Quantum
@@ -2748,7 +2749,8 @@ export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
  * ```ts twoslash
  * import { SlhDsaShake256s } from 'ox'
  *
- * const { privateKey, publicKey } = SlhDsaShake256s.createKeyPair()
+ * const { privateKey, publicKey } =
+ *   SlhDsaShake256s.createKeyPair()
  * ```
  *
  * @category Post Quantum

@@ -39,7 +39,8 @@ export type Prehash = 'sha256' | 'sha512' | 'shake128' | 'shake256'
  * ```ts twoslash
  * import { SlhDsaSha2_128s } from 'ox'
  *
- * const { privateKey, publicKey } = SlhDsaSha2_128s.createKeyPair()
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_128s.createKeyPair()
  * ```
  *
  * @param options - The options to generate the key pair.
@@ -145,7 +146,7 @@ export declare namespace fromPrf {
  * Derives an SLH-DSA-SHA2-128s private key from a BIP-39 mnemonic.
  *
  * This is equivalent to passing `Mnemonic.toSeed(mnemonic, { passphrase })`
- * to {@link ox#SlhDsaSha2_128s.fromSeed}.
+ * to {@link ox#SlhDsaSha2_128s.(fromSeed:function)}.
  *
  * @example
  * ```ts twoslash
@@ -461,7 +462,8 @@ export declare namespace sign {
  * ```ts twoslash
  * import { SlhDsaSha2_128s } from 'ox'
  *
- * const { privateKey, publicKey } = SlhDsaSha2_128s.createKeyPair()
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_128s.createKeyPair()
  * const signature = SlhDsaSha2_128s.sign({
  *   payload: '0xdeadbeef',
  *   privateKey
@@ -532,7 +534,7 @@ export class InvalidContextSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidContextSizeError {
-  /** Options for {@link ox#SlhDsaSha2_128s.InvalidContextSizeError}. */
+  /** Options for `InvalidContextSizeError`. */
   type Options = {
     /** Received context size. */
     size: number
@@ -551,7 +553,7 @@ export class InvalidExtraEntropySizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidExtraEntropySizeError {
-  /** Options for {@link ox#SlhDsaSha2_128s.InvalidExtraEntropySizeError}. */
+  /** Options for `InvalidExtraEntropySizeError`. */
   type Options = {
     /** Received extra entropy size. */
     size: number
@@ -570,7 +572,7 @@ export class InvalidPrfSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPrfSizeError {
-  /** Options for {@link ox#SlhDsaSha2_128s.InvalidPrfSizeError}. */
+  /** Options for `InvalidPrfSizeError`. */
   type Options = {
     /** Received PRF output size. */
     size: number
@@ -589,7 +591,7 @@ export class InvalidPrivateKeySizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPrivateKeySizeError {
-  /** Options for {@link ox#SlhDsaSha2_128s.InvalidPrivateKeySizeError}. */
+  /** Options for `InvalidPrivateKeySizeError`. */
   type Options = {
     /** Received private key size. */
     size: number
@@ -608,7 +610,7 @@ export class InvalidSeedSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidSeedSizeError {
-  /** Options for {@link ox#SlhDsaSha2_128s.InvalidSeedSizeError}. */
+  /** Options for `InvalidSeedSizeError`. */
   type Options = {
     /** Received seed size. */
     size: number
