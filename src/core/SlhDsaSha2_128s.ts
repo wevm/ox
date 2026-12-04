@@ -9,7 +9,11 @@ import { createPrimitives, deriveSeed } from './internal/slhDsa.js'
 /** Re-export of noble/post-quantum SLH-DSA-SHA2-128s utilities. */
 export const noble = slh_dsa_sha2_128s
 
-const engine = /*#__PURE__*/ createPrimitives(slh_dsa_sha2_128s, 32)
+const engine = /*#__PURE__*/ createPrimitives(
+  'SlhDsaSha2_128s',
+  slh_dsa_sha2_128s,
+  32,
+)
 
 /** Size of an SLH-DSA-SHA2-128s private key (`SK.seed || SK.prf || PK.seed || PK.root`) in bytes. */
 export const privateKeySize = 64

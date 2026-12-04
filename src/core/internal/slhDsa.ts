@@ -61,12 +61,34 @@ export function deriveSeed(
   return out
 }
 
+/** SLH-DSA primitives a module routes its operations through. @internal */
+export type Primitives = ReturnType<typeof createPrimitives>
+
+/** SLH-DSA modules whose primitives can be overridden. @internal */
+export type Slot = 'SlhDsaSha2_128s' | 'SlhDsaShake256s'
+
 /**
- * Builds SLH-DSA primitives backed by `@noble/post-quantum` v0.4.x.
+ * Primitives installed in place of the `@noble/post-quantum` defaults, such as
+ * the WASM implementations from `ox/wasm`. Each primitive is resolved at call
+ * time, so an install applies to every later call.
  *
  * @internal
  */
-export function createPrimitives(signer: SphincsSigner, publicKeySize: number) {
+export const overrides: {
+  [slot in Slot]?: Partial<Primitives> | undefined
+} = {}
+
+/**
+ * Builds SLH-DSA primitives backed by `@noble/post-quantum` v0.4.x, each
+ * deferring to {@link overrides} for `slot` when one is installed.
+ *
+ * @internal
+ */
+export function createPrimitives(
+  slot: Slot,
+  signer: SphincsSigner,
+  publicKeySize: number,
+) {
   const runtimeSigner = signer as unknown as RuntimeSigner
   const prehashCache = new Map<Prehash, RuntimeSigner>()
 
@@ -80,13 +102,19 @@ export function createPrimitives(signer: SphincsSigner, publicKeySize: number) {
   }
 
   return {
-    getPublicKey(privateKey: Uint8Array) {
+    getPublicKey(privateKey: Uint8Array): Uint8Array {
+      const override = overrides[slot]?.getPublicKey
+      if (override) return override(privateKey)
       return privateKey.slice(privateKey.length - publicKeySize)
     },
-    keygen(seed: Uint8Array) {
+    keygen(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array } {
+      const override = overrides[slot]?.keygen
+      if (override) return override(seed)
       return runtimeSigner.keygen(seed)
     },
-    randomSecretKey() {
+    randomSecretKey(): Uint8Array {
+      const override = overrides[slot]?.randomSecretKey
+      if (override) return override()
       const seed = randomBytes(runtimeSigner.seedLen)
       try {
         return runtimeSigner.keygen(seed).secretKey
@@ -102,7 +130,9 @@ export function createPrimitives(signer: SphincsSigner, publicKeySize: number) {
         extraEntropy: boolean | Uint8Array
         prehash?: Prehash | undefined
       },
-    ) {
+    ): Uint8Array {
+      const override = overrides[slot]?.sign
+      if (override) return override(payload, privateKey, options)
       const { context, extraEntropy, prehash } = options
       const random =
         extraEntropy === false
@@ -127,7 +157,9 @@ export function createPrimitives(signer: SphincsSigner, publicKeySize: number) {
         context?: Uint8Array | undefined
         prehash?: Prehash | undefined
       },
-    ) {
+    ): boolean {
+      const override = overrides[slot]?.verify
+      if (override) return override(signature, payload, publicKey, options)
       const { context, prehash } = options
       if (prehash)
         return getPrehashSigner(prehash).verify(
