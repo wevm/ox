@@ -6,7 +6,6 @@
       "!**/contracts/",
       "!**/contracts/generated.ts",
       "!**/test/kzg",
-      "!**/test/vectors",
       "!**/tsconfig.json",
       "!**/tsconfig.*.json"
     ]
