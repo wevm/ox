@@ -2,8 +2,8 @@ import Lean
 import OxProofs
 
 /-!
-Fails unless every theorem under `OxProofs` depends only on Lean's three
-standard axioms (`propext`, `Classical.choice`, `Quot.sound`). A theorem proved
+Fails unless every theorem under `OxProofs` and the vendored `EthLib` depends
+only on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`). A theorem proved
 by `bv_decide` may also depend on the one `<theorem>._native.bv_decide.*` axiom
 that `bv_decide` adds for it, which trusts the compiled LRAT checker; the audit
 lists those theorems by name. Any `sorryAx`, `Lean.ofReduceBool` from
@@ -23,7 +23,7 @@ elab "#audit_axioms" : command => do
   for (name, info) in env.constants.toList do
     let some module := env.getModuleIdxFor? name | continue
     let moduleName := env.header.moduleNames[module.toNat]!
-    unless (`OxProofs).isPrefixOf moduleName do continue
+    unless (`OxProofs).isPrefixOf moduleName || (`EthLib).isPrefixOf moduleName do continue
     unless info matches .thmInfo _ do continue
     if name.isInternal then continue
     checked := checked + 1

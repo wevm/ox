@@ -43,7 +43,7 @@ the rest.
 ## Trusted base
 
 - **The Lean 4 kernel.** Every theorem is kernel-checked. `Audit.lean` fails
-  the build unless each theorem under `OxProofs` depends only on `propext`,
+  the build unless each theorem under `OxProofs` and the vendored `EthLib` depends only on `propext`,
   `Classical.choice` and `Quot.sound`. That rules out `sorry`, `native_decide`
   and user axioms.
 - **`bv_decide`'s LRAT checker.** Seven fixed-width theorems are proved by
@@ -227,6 +227,46 @@ The theorem names below are relative to `OxProofs.`.
 **Universal validator bytecode:**
 - It matches the repo's `DeploylessVerifySig` byte for byte (solc 0.8.26, 200 runs, `paris`, no metadata).
 - It is not the ERC's reference `ValidateSigOffchain`. The shipped contract decodes the whole signature, adds a zero-address `ecrecover` check, and drops the try-prepare path.
+
+### leanSPHINCS: `vendor/ethlib/`, `OxProofs/LeanSphincs/`
+
+**Source:** EIP-8504 specifies leanSPHINCS as EthLib's `Cryptography/Sphincs` module at `c4474ed` (SLH-DSA of FIPS 205 on Keccak-256, with WOTS+C and a hypertree of heights 8, 8 and 10). That specification is itself Lean and needs no Mathlib.
+
+**Ox code:**
+- `src/core/LeanSphincs.ts`, `src/core/internal/leanSphincs.ts` (the default engine);
+- `wasm/src/leansphincs.c`, compiled to `ox/wasm/LeanSphincs`.
+
+Unlike the other areas, the specification is not transcribed. `vendor/ethlib` holds EthLib's own files, unchanged, at their module names: the specification and the proofs about it that need no Mathlib (`vendor/ethlib/README.md` lists them and the one truncated file). `lake build` builds them, and `Audit.lean` checks their theorems with this project's. They include:
+
+| Theorem (`EthLib.Cryptography.Sphincs.`) | Property |
+| --- | --- |
+| `verify_keyGen_sign` | A key from `keyGen` verifies every signature `sign` makes with it. |
+| `verify_iff` | `verify` accepts exactly when the three layers, from the recovered FORS public key up, lead to the key's root. |
+| `forsRecover_forsSign`, `treeRecover_treeOpen` | Honest FORS openings recover the instance's FORS public key. |
+| `fold_path_root`, `OtsKey.ofIndex_child` | An honest path leads from a one-time key's leaf to its tree's root, and each higher key signs the root of the tree its index names below it. |
+| `digest_fields`, `digest_fields_inj` | The 34-byte digest splits into the 24 FORS leaves and the 26-bit index as FIPS 205 Algorithm 19 splits it, and the bits it reads determine them. |
+| `sign_error` | Signing fails only when a one-time key finds no codeword. |
+
+**Ox model** (`OxProofs/LeanSphincs/Ox.lean`): the algorithm both of Ox's implementations run, where it differs from EthLib's. EthLib computes every Merkle node recursively, and recomputes subtrees for each path node and root it needs. Ox builds each tree once, level by level, and reads the root and paths from those levels. Signing builds the top tree once for `PK.root` and the top layer's path, and each FORS and lower tree once for its root and its path. Ox also reads digest bits with shifts and masks.
+
+| Theorem (`OxProofs.LeanSphincs.`) | Property |
+| --- | --- |
+| `level_get`, `oxRoot_eq`, `oxPath_eq` | For any pure node hash and leaves, the levels hold EthLib's `Merkle.node` values, so the root and every path are EthLib's. |
+| `oxKeyGen_eq` | Ox's key generation is EthLib's `keyGen`. |
+| `oxSign_eq`, `oxSignDerived_eq`, `oxSignLayer_eq` | Ox's signing, with each tree built once and reused, is EthLib's `sign`, signature and error alike. |
+| `oxDigestIndex_eq`, `oxDigestLeaf_eq`, `oxBit_eq`, `oxDigit_eq` | The shift-and-mask reads of the digest's index, the FORS leaves and a one-time key's digits are EthLib's. |
+
+**Vectors** (`lean-sphincs.json`), computed by EthLib's `keyGen`, `sign` and `verify`:
+- the public keys of 4 seeds;
+- 3 signatures, one of them EthLib's known answer, each with 27 tampered cases (a bit flipped in each signature region, in the payload, in `PK.seed` and in `PK.root`, and one byte short or long) and EthLib's verdicts;
+- before writing, the generator checks EthLib's Keccak-256 against this project's FIPS 202 sponge on every input length the scheme hashes.
+
+`LeanSphincs.lean.vectors.test.ts` checks both engines, the TypeScript default and the C in `ox/wasm`, against these and against EthLib's own 35 test cases (`test/vectors/lean-sphincs`), whose known answer comes from an independent implementation, leanVM's `lean_sphincs` crate. `src/wasm/_test/LeanSphincs.fuzz.ts` has the TypeScript verifier accept signatures the C makes for random seeds and payloads, and checks that both verifiers agree on edited signatures.
+
+**Not covered:**
+- The security proofs (`Proofs/Sphincs/Security`, `CodewordSearch`, `CodeSize`) need Mathlib and VCVio and are not vendored. EthLib states that no theorem links its module to the model sphincs.art proves secure.
+- The TypeScript and the C are tied to the Ox model by vectors and fuzzing, not by a proof: Lean has no semantics for either language here. The model proves the algorithm they share; the vectors check that each implements it, including Keccak-256, the address layout and the signature encoding, which the model takes from EthLib.
+- Verification is not modelled separately: Ox's verifier follows EthLib's `verify` step for step (`Merkle.climb`, then the root comparison), and the 81 tampered-signature vectors and EthLib's 26 `verify` cases check it.
 
 ## Evidence that does not rely on the models
 

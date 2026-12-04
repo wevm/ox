@@ -1932,6 +1932,43 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
+ * Utilities for leanSPHINCS, the stateless hash-based signature scheme of
+ * [EIP-8504](https://eips.ethereum.org/EIPS/eip-8504): SLH-DSA (FIPS 205) on Keccak-256, with
+ * WOTS+C one-time keys and a hypertree of heights 8, 8 and 10, as specified by EthLib's
+ * `Cryptography/Sphincs` module.
+ *
+ * Private keys are 32-byte seeds, public keys are 32 bytes (`PK.seed ‖ PK.root`), a signature
+ * signs a 32-byte payload and is 7740 bytes, and one key signs at most `2^30` payloads.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental: its specification and this implementation may still change, and
+ * neither has been audited. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   LeanSphincs.createKeyPair()
+ * const payload =
+ *   '0x0000000000000000000000000000000000000000000000000000000000000001'
+ *
+ * const signature = LeanSphincs.sign({ payload, privateKey })
+ * const isValid = LeanSphincs.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './core/LeanSphincs.js'
+
+/**
  * Utilities & types for working with Logs as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/receipt.yaml)
  *
  * :::tip

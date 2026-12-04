@@ -190,6 +190,17 @@ export const targets = [
     stackSize: 1_048_576,
   },
   {
+    initialMemory: 262_144,
+    maxBytes: 24_576,
+    maxMemory: 1_048_576,
+    name: 'leansphincs',
+    out: 'src/wasm/internal/leansphincs.wasm.ts',
+    sources: ['wasm/src/leansphincs.c', 'wasm/src/ox_rt.c'],
+    // Signing holds two trees of 2^11 - 1 nodes on the stack (65,504 bytes),
+    // plus a one-time key's chains.
+    stackSize: 131_072,
+  },
+  {
     defines: {
       MLD_CONFIG_CORE_API_ONLY: 1,
       MLD_CONFIG_NAMESPACE_PREFIX: 'mld44',
