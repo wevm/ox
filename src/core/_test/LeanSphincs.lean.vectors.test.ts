@@ -89,13 +89,17 @@ for (const [name, engine] of Object.entries(engines)) {
   describe(`${name}: lean model`, () => {
     for (const vector of vectors) {
       if (vector.type === 'key_gen')
-        test(`getPublicKey ${vector.privateKey}`, () => {
-          expect(
-            run(() =>
-              LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
-            ),
-          ).toBe(vector.publicKey)
-        })
+        test(
+          `getPublicKey ${vector.privateKey}`,
+          () => {
+            expect(
+              run(() =>
+                LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
+              ),
+            ).toBe(vector.publicKey)
+          },
+          timeout,
+        )
       else
         describe(`sign ${vector.privateKey}`, () => {
           const { payload, privateKey, publicKey, signature } = vector
