@@ -1,5 +1,11 @@
 # ox
 
+## 0.15.3
+
+### Patch Changes
+
+- [#751](https://github.com/wevm/ox/pull/751) [`ba8fb55`](https://github.com/wevm/ox/commit/ba8fb555cfa8fe830c3fcbe5bb93c00e63551fcb) Thanks [@jxom](https://github.com/jxom)! - Fixed `TxEnvelopeEip4844.deserialize` and `TxEnvelopeEip7702.deserialize` to throw `TransactionEnvelope.MissingToError` when `to` is empty, since blob and set-code transactions cannot create a contract.
+
 ## 0.15.2
 
 ### Patch Changes
