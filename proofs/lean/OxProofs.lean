@@ -6,6 +6,7 @@ import OxProofs.Tx.All
 import OxProofs.Primitives
 import OxProofs.Abi
 import OxProofs.LeanSphincs.Vectors
+import OxProofs.LeanSphincs.Proofs
 import EthLib.Cryptography.Proofs.Sphincs.Address
 import EthLib.Cryptography.Proofs.Sphincs.Constants
 import EthLib.Cryptography.Proofs.Sphincs.Correctness

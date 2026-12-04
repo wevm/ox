@@ -23,6 +23,7 @@ import * as ed25519 from '../src/core/internal/ed25519.js'
 import * as engineContract from '../src/core/internal/engine.js'
 import * as hash from '../src/core/internal/hash.js'
 import * as keystore from '../src/core/internal/keystore.js'
+import * as leanSphincs from '../src/core/internal/leanSphincs.js'
 import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
 import * as mnemonic from '../src/core/internal/mnemonic.js'
 import * as p256 from '../src/core/internal/p256.js'
@@ -156,6 +157,7 @@ const cTargetNames = new Set([
   'blake3',
   'crypto25519',
   'hashes',
+  'leansphincs',
   'mldsa44',
   'scrypt',
   'secp256k1',
@@ -164,6 +166,7 @@ const cSourceOverrides = {
   'wasm/src/blake3.c': 'bench/native/blake3.c',
   'wasm/src/crypto25519.c': 'bench/native/crypto25519.c',
   'wasm/src/hashes.c': 'bench/native/hashes.c',
+  'wasm/src/leansphincs.c': 'bench/native/leansphincs.c',
   'wasm/src/mldsa44.c': 'bench/native/mldsa44.c',
   'wasm/src/ox_rt.c': 'bench/native/runtime.c',
   'wasm/src/scrypt.c': 'bench/native/scrypt.c',
@@ -498,6 +501,32 @@ for (const options of scryptCases)
 const scryptOptions = scryptCases[1]
 async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
   keystore.scryptAsync(password, salt, scryptOptions),
+)
+
+const leanSphincsPrivateKey = bytes(32, 97)
+const leanSphincsPublicKey = leanSphincs.getPublicKey(leanSphincsPrivateKey)
+const leanSphincsSignature = leanSphincs.sign(payload, leanSphincsPrivateKey)
+
+sync(
+  'LeanSphincs',
+  'getPublicKey',
+  '32 B seed',
+  () => leanSphincs.getPublicKey(leanSphincsPrivateKey),
+  { batch: 1, cKey: 'leansphincs.getPublicKey:32' },
+)
+sync(
+  'LeanSphincs',
+  'sign',
+  '32 B payload',
+  () => leanSphincs.sign(payload, leanSphincsPrivateKey),
+  { batch: 1, cKey: 'leansphincs.sign:32' },
+)
+sync(
+  'LeanSphincs',
+  'verify',
+  '32 B payload',
+  () => leanSphincs.verify(leanSphincsSignature, payload, leanSphincsPublicKey),
+  { cKey: 'leansphincs.verify:32' },
 )
 
 const mlDsa44PrivateKey = bytes(32, 97)

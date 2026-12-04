@@ -1,7 +1,7 @@
 import * as Bytes from './Bytes.js'
 import * as Errors from './Errors.js'
 import * as Hex from './Hex.js'
-import * as internal from './internal/leanSphincs.js'
+import * as engine from './internal/leanSphincs.js'
 
 /** Size of a leanSPHINCS private key (`SK.seed`) in bytes. */
 export const privateKeySize = 32
@@ -13,7 +13,7 @@ export const publicKeySize = 32
 export const payloadSize = 32
 
 /** Size of a leanSPHINCS signature in bytes. */
-export const signatureSize = internal.signatureSize
+export const signatureSize = engine.signatureSize
 
 /** The most signatures one key may make: `2^30`. */
 export const signatureLimit = 2 ** 30
@@ -93,7 +93,7 @@ export function getPublicKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
   const seed = Bytes.from(options.privateKey)
   if (seed.length !== privateKeySize)
     throw new InvalidPrivateKeySizeError({ size: seed.length })
-  const publicKey = internal.keyGen(seed)
+  const publicKey = engine.getPublicKey(seed)
   if (as === 'Hex') return Hex.fromBytes(publicKey) as never
   return publicKey as never
 }
@@ -199,7 +199,7 @@ export function sign<as extends 'Hex' | 'Bytes' = 'Hex'>(
   const seed = Bytes.from(options.privateKey)
   if (seed.length !== privateKeySize)
     throw new InvalidPrivateKeySizeError({ size: seed.length })
-  const signature = internal.sign(seed, message)
+  const signature = engine.sign(message, seed)
   if (as === 'Hex') return Hex.fromBytes(signature) as never
   return signature as never
 }
@@ -264,7 +264,7 @@ export function verify(options: verify.Options): boolean {
     signature.length !== signatureSize
   )
     return false
-  return internal.verify(publicKey, message, signature)
+  return engine.verify(signature, message, publicKey)
 }
 
 export declare namespace verify {

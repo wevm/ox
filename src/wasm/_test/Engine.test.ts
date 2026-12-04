@@ -10,6 +10,7 @@ describe('engine', () => {
         "Ed25519",
         "Hash",
         "Keystore",
+        "LeanSphincs",
         "MlDsa44",
         "Mnemonic",
         "Secp256k1",
@@ -41,6 +42,7 @@ describe('install', () => {
         "Ed25519",
         "Hash",
         "Keystore",
+        "LeanSphincs",
         "MlDsa44",
         "Mnemonic",
         "Secp256k1",
@@ -91,6 +93,11 @@ describe('install', () => {
           ],
           "Keystore": [
             "pbkdf2Sha256",
+          ],
+          "LeanSphincs": [
+            "getPublicKey",
+            "sign",
+            "verify",
           ],
           "MlDsa44": [
             "getPublicKey",

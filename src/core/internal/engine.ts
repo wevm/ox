@@ -159,6 +159,32 @@ export type Eddsa = {
 }
 
 /**
+ * leanSPHINCS hash-based signatures (EIP-8504). Used by the `LeanSphincs` slot.
+ *
+ * Private keys cross this boundary as the 32-byte `SK.seed`, from which every
+ * other secret derives. Payloads are 32 bytes, and the caller checks every
+ * length before calling.
+ *
+ * @internal
+ */
+export type LeanSphincs = {
+  /** Derives the 32-byte public key `PK.seed ‖ PK.root` from `SK.seed`. */
+  getPublicKey?: ((privateKey: Uint8Array) => Uint8Array) | undefined
+  /** Signs a 32-byte payload, deterministically. */
+  sign?:
+    | ((payload: Uint8Array, privateKey: Uint8Array) => Uint8Array)
+    | undefined
+  /** Verifies a signature of a 32-byte payload. */
+  verify?:
+    | ((
+        signature: Uint8Array,
+        payload: Uint8Array,
+        publicKey: Uint8Array,
+      ) => boolean)
+    | undefined
+}
+
+/**
  * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`
  * slot.
  *
@@ -350,6 +376,8 @@ export type Engine = {
   Hash?: Hash | undefined
   /** Implementation for [`Keystore`](/api/Keystore). */
   Keystore?: Keystore | undefined
+  /** Implementation for [`LeanSphincs`](/api/LeanSphincs). */
+  LeanSphincs?: LeanSphincs | undefined
   /** Implementation for [`MlDsa44`](/api/MlDsa44). */
   MlDsa44?: MlDsa | undefined
   /** Implementation for [`Mnemonic`](/api/Mnemonic). */
@@ -385,6 +413,7 @@ export const slots = [
   'Ed25519',
   'Hash',
   'Keystore',
+  'LeanSphincs',
   'MlDsa44',
   'Mnemonic',
   'P256',
@@ -433,6 +462,7 @@ export const primitives = {
     'scrypt',
     'scryptAsync',
   ],
+  LeanSphincs: ['getPublicKey', 'sign', 'verify'],
   MlDsa44: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   Mnemonic: ['toSeed'],
   P256: [

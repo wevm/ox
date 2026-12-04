@@ -1,5 +1,6 @@
 import * as Bytes from '../Bytes.js'
 import * as Errors from '../Errors.js'
+import { type Complete, type LeanSphincs, overrides } from './engine.js'
 import * as hash from './hash.js'
 
 /**
@@ -8,6 +9,9 @@ import * as hash from './hash.js'
  * heights 8, 8 and 10. Each function follows the EthLib definition it names;
  * `proofs/lean` runs those definitions to write the vectors this code is
  * tested against.
+ *
+ * The functions at the bottom resolve the `LeanSphincs` engine slot, with this
+ * implementation as the default.
  */
 
 /** `N`: the bytes of a hash value. */
@@ -381,14 +385,14 @@ function expandKey(seed: Bytes.Bytes) {
 }
 
 /** `keyGen`: `PK.seed ‖ PK.root`. */
-export function keyGen(seed: Bytes.Bytes): Bytes.Bytes {
+const getPublicKeyDefault: Complete<LeanSphincs>['getPublicKey'] = (seed) => {
   const { pkSeed } = expandKey(seed)
   const top = hypertreeLevels({ pkSeed, skSeed: seed }, 2, 0)
   return concat(pkSeed, top[top.length - 1]![0]!)
 }
 
 /** `sign` and `encodeSignature`. */
-export function sign(seed: Bytes.Bytes, message: Bytes.Bytes): Bytes.Bytes {
+const signDefault: Complete<LeanSphincs>['sign'] = (message, seed) => {
   const { pkSeed, skPrf } = expandKey(seed)
   const ctx = { pkSeed, skSeed: seed }
   const top = hypertreeLevels(ctx, 2, 0)
@@ -437,11 +441,11 @@ export function sign(seed: Bytes.Bytes, message: Bytes.Bytes): Bytes.Bytes {
 }
 
 /** `decodeSignature`, `verify`: lengths are checked by the caller. */
-export function verify(
-  publicKey: Bytes.Bytes,
-  message: Bytes.Bytes,
-  signature: Bytes.Bytes,
-): boolean {
+const verifyDefault: Complete<LeanSphincs>['verify'] = (
+  signature,
+  message,
+  publicKey,
+) => {
   const pkSeed = publicKey.subarray(0, n)
   const root = publicKey.subarray(n, 2 * n)
   const read = (offset: number) => signature.subarray(offset, offset + n)
@@ -492,3 +496,24 @@ export function verify(
   }
   return Bytes.isEqual(current, root)
 }
+
+/** @internal */
+export const getPublicKey: Complete<LeanSphincs>['getPublicKey'] = (
+  privateKey,
+) => (overrides.LeanSphincs?.getPublicKey ?? getPublicKeyDefault)(privateKey)
+
+/** @internal */
+export const sign: Complete<LeanSphincs>['sign'] = (payload, privateKey) =>
+  (overrides.LeanSphincs?.sign ?? signDefault)(payload, privateKey)
+
+/** @internal */
+export const verify: Complete<LeanSphincs>['verify'] = (
+  signature,
+  payload,
+  publicKey,
+) =>
+  (overrides.LeanSphincs?.verify ?? verifyDefault)(
+    signature,
+    payload,
+    publicKey,
+  )
