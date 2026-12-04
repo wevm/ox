@@ -534,7 +534,7 @@ async function selectApprovals_internal(
 ): Promise<selectApprovals.ReturnValue> {
   const owners = new Map(
     options.config.owners.map((owner) => [
-      owner.owner.toLowerCase(),
+      AccountConfig.toOwnerId(owner.owner).toLowerCase(),
       { address: owner.owner, weight: Number(owner.weight) },
     ]),
   )
@@ -545,16 +545,16 @@ async function selectApprovals_internal(
       throw new InvalidApprovalError({
         reason: 'only primitive signatures can approve an account operation',
       })
-    const address = SignatureEnvelope.extractAddress({
+    const ownerId = SignatureEnvelope.extractOwnerId({
       payload: options.hash,
       signature,
     })
-    const owner = owners.get(address.toLowerCase())
+    const owner = owners.get(ownerId.toLowerCase())
     if (!owner)
       throw new InvalidApprovalError({
-        reason: `signature is from non-owner ${address}`,
+        reason: `signature is from non-owner ${AccountConfig.isV1(options.config) ? ownerId : signature.type === 'slhDsa256' ? ownerId : SignatureEnvelope.extractAddress({ payload: options.hash, signature })}`,
       })
-    const key = address.toLowerCase()
+    const key = ownerId.toLowerCase()
     const group = groups.get(key)
     if (group) group.signatures.push(signature)
     else
@@ -571,7 +571,9 @@ async function selectApprovals_internal(
     const signatures = group.signatures.map((signature) => {
       if (
         !SignatureEnvelope.verify(signature, {
-          address: group.address,
+          ...(AccountConfig.isV1(options.config)
+            ? { ownerId: AccountConfig.toOwnerId(group.address) }
+            : { address: group.address }),
           payload: options.hash,
         })
       )

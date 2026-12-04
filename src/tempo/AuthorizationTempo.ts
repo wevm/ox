@@ -261,6 +261,18 @@ export function from<
     ),
   }
   if (options.signature) {
+    const sig = options.signature
+    const sigType =
+      typeof sig === 'string'
+        ? SignatureEnvelope.from(sig).type
+        : 'type' in sig
+          ? sig.type
+          : undefined
+    if (sigType === 'slhDsa128' || sigType === 'slhDsa256')
+      throw new SignatureEnvelope.InvalidApprovalError({
+        reason:
+          'SLH-DSA signatures are not allowed in tempo_authorization_list',
+      })
     return { ...resolved, signature: options.signature } as never
   }
   return resolved as never

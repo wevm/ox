@@ -90,7 +90,7 @@ export type KeyAuthorization<
        */
       account?: addressType | undefined
       /** Primitive key type. */
-      type: SignatureEnvelope.Type
+      type: Exclude<SignatureEnvelope.Type, 'slhDsa256'>
     }
   | {
       /**
@@ -161,7 +161,7 @@ export type Rpc = {
       /** Optional account address binding. When present, must equal the transaction sender. */
       account?: Address.Address | null | undefined
       /** Primitive key type. */
-      keyType: SignatureEnvelope.Type
+      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'>
     }
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
@@ -698,6 +698,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'webAuthn'
       case '0x03':
         return 'configurable'
+      case '0x04':
+        return 'slhDsa128'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -825,6 +827,25 @@ export function getSignPayload(authorization: KeyAuthorization): Hex.Hex {
 
 export declare namespace getSignPayload {
   type ErrorType = hash.ErrorType | Errors.GlobalErrorType
+}
+
+/**
+ * Returns the canonical unsigned RLP bytes `K` of a {@link ox#KeyAuthorization.KeyAuthorization}
+ * used for TIP-1190 HashSLH-DSA signing.
+ *
+ * @param authorization - The {@link ox#KeyAuthorization.KeyAuthorization}.
+ * @returns The canonical RLP sign bytes.
+ */
+export function getSignBytes(authorization: KeyAuthorization): Hex.Hex {
+  const [authorizationTuple] = toTuple(authorization)
+  return Rlp.fromHex(authorizationTuple)
+}
+
+export declare namespace getSignBytes {
+  type ErrorType =
+    | toTuple.ErrorType
+    | Rlp.fromHex.ErrorType
+    | Errors.GlobalErrorType
 }
 
 /**
@@ -1125,6 +1146,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x02'
       case 'configurable':
         return '0x03'
+      case 'slhDsa128':
+        return '0x04'
       default:
         throw new Error(`Invalid key type: ${keyType}`)
     }
@@ -1258,7 +1281,7 @@ function assertScopes(scopes: readonly Scope[]): void {
 function assertSignature<bigintType, numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<bigintType, numberType>,
 ): asserts signature is Signature<bigintType, numberType> {
-  if (signature.type === 'keychain')
+  if (signature.type === 'keychain' || signature.type === 'slhDsa256')
     throw new InvalidSignatureTypeError(signature.type)
 }
 

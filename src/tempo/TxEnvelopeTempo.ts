@@ -189,6 +189,12 @@ export function assert(envelope: PartialBy<TxEnvelopeTempo, 'type'>) {
   // Calls must not be empty
   if (!calls || calls.length === 0) throw new CallsEmptyError()
 
+  if (envelope.signature && envelope.signature.type === 'slhDsa256')
+    throw new SignatureEnvelope.InvalidApprovalError({
+      reason:
+        'SLH-DSA-256s cannot be a standalone transaction sender; use a configV1 configurable account',
+    })
+
   // validBefore and validAfter must be non-negative safe integers if set
   for (const [name, value] of [
     ['validBefore', validBefore],
@@ -938,6 +944,21 @@ export function getSignPayload(
       Hex.concat('0x04', sigHash, TempoAddress.resolve(options.from)),
     )
   return sigHash
+}
+
+/**
+ * Returns the canonical unsigned 0x76 || rlp(...) transaction bytes S
+ * (encode_for_signing(tx)) used for TIP-1190 HashSLH-DSA signing.
+ *
+ * @param envelope - The {@link ox#TxEnvelopeTempo.TxEnvelopeTempo}.
+ * @returns The canonical unsigned transaction bytes.
+ */
+export function getSignBytes(envelope: TxEnvelopeTempo): Hex.Hex {
+  return encodeForSigning(envelope)
+}
+
+export declare namespace getSignBytes {
+  type ErrorType = encodeForSigning.ErrorType | Errors.GlobalErrorType
 }
 
 export declare namespace getSignPayload {
