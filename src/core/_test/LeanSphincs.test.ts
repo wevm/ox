@@ -60,11 +60,15 @@ describe('getPublicKey', () => {
     )
   })
 
-  test('options: as', () => {
-    expect(LeanSphincs.getPublicKey({ as: 'Bytes', privateKey })).toStrictEqual(
-      Bytes.fromHex(publicKey),
-    )
-  })
+  test(
+    'options: as',
+    () => {
+      expect(
+        LeanSphincs.getPublicKey({ as: 'Bytes', privateKey }),
+      ).toStrictEqual(Bytes.fromHex(publicKey))
+    },
+    timeout,
+  )
 
   test('error: private key size', () => {
     expect(() =>

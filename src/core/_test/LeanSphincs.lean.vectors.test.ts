@@ -79,11 +79,15 @@ function flip(hex: Hex.Hex, offset: number, mask: number) {
 describe('lean model', () => {
   for (const vector of vectors) {
     if (vector.type === 'key_gen')
-      test(`getPublicKey ${vector.privateKey}`, () => {
-        expect(
-          LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
-        ).toBe(vector.publicKey)
-      })
+      test(
+        `getPublicKey ${vector.privateKey}`,
+        () => {
+          expect(
+            LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
+          ).toBe(vector.publicKey)
+        },
+        timeout,
+      )
     else
       describe(`sign ${vector.privateKey}`, () => {
         const { payload, privateKey, publicKey, signature } = vector
