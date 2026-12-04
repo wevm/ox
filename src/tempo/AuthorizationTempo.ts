@@ -270,9 +270,15 @@ export function from<
     address: authorization.address as Address.Address,
   }
   if (options.signature) {
+    const signature = SignatureEnvelope.from(options.signature)
+    if (signature.type === 'slhDsa128' || signature.type === 'slhDsa256')
+      throw new SignatureEnvelope.InvalidApprovalError({
+        reason:
+          'SLH-DSA signatures are not allowed in tempo_authorization_list',
+      })
     return {
       ...resolved,
-      signature: SignatureEnvelope.from(options.signature),
+      signature,
     } as never
   }
   return resolved as never

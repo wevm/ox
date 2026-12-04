@@ -2728,6 +2728,32 @@ export * as Signature from './core/Signature.js'
  * @category Sign-In with Ethereum (EIP-4361)
  */
 export * as Siwe from './core/Siwe.js'
+/**
+ * Utilities for working with SLH-DSA-SHA2-128s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaSha2_128s } from 'ox'
+ *
+ * const { privateKey, publicKey } = SlhDsaSha2_128s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
+/**
+ * Utilities for working with SLH-DSA-SHAKE-256s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake256s } from 'ox'
+ *
+ * const { privateKey, publicKey } = SlhDsaShake256s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaShake256s from './core/SlhDsaShake256s.js'
 
 export * as Solidity from './core/Solidity.js'
 

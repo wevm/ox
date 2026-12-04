@@ -10,7 +10,7 @@ import * as z_SignatureEnvelope from './SignatureEnvelope.js'
 const PrimitiveApproval = z.strictObject({
   keyData: /* @__PURE__ */ z.optional(z_Hex.Hex),
   keyType: /* @__PURE__ */ z.optional(z_SignatureEnvelope.Type),
-  owner: z_Address.Address,
+  owner: /* @__PURE__ */ z.union([z_Address.Address, z_Hex.Hex32]),
 })
 
 /** Account simulation spec schema. */

@@ -53,7 +53,10 @@ export const Rpc = z.object({
   ),
   keyId: z_Address.Address,
   keyType: /* @__PURE__ */ z.union([
-    z_SignatureEnvelope.Type,
+    /* @__PURE__ */ z.literal('secp256k1'),
+    /* @__PURE__ */ z.literal('p256'),
+    /* @__PURE__ */ z.literal('webAuthn'),
+    /* @__PURE__ */ z.literal('slhDsa128'),
     /* @__PURE__ */ z.literal('configurableAccount'),
   ]),
   limits: /* @__PURE__ */ z.optional(
@@ -115,7 +118,10 @@ const domainShape = {
     z_SignatureEnvelope.Configurable,
   ]),
   type: /* @__PURE__ */ z.union([
-    z_SignatureEnvelope.Type,
+    /* @__PURE__ */ z.literal('secp256k1'),
+    /* @__PURE__ */ z.literal('p256'),
+    /* @__PURE__ */ z.literal('webAuthn'),
+    /* @__PURE__ */ z.literal('slhDsa128'),
     /* @__PURE__ */ z.literal('configurable'),
   ]),
   witness: /* @__PURE__ */ z.optional(z_Hex.Hex),

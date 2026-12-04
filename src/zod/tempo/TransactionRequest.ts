@@ -23,6 +23,8 @@ const KeyType = z.union([
   /* @__PURE__ */ z.literal('secp256k1'),
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
+  /* @__PURE__ */ z.literal('slhDsa128'),
+  /* @__PURE__ */ z.literal('slhDsa256'),
   /* @__PURE__ */ z.literal('configurable'),
 ])
 
@@ -31,6 +33,8 @@ const KeyTypeRpc = z.union([
   /* @__PURE__ */ z.literal('secp256k1'),
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
+  /* @__PURE__ */ z.literal('slhDsa128'),
+  /* @__PURE__ */ z.literal('slhDsa256'),
   /* @__PURE__ */ z.literal('configurableAccount'),
 ])
 

@@ -75,7 +75,7 @@ export type KeyAuthorization<
    */
   scopes?: readonly Scope[] | undefined
   /** Key type (secp256k1, P256, WebAuthn, or configurable account). */
-  type: SignatureEnvelope.Type | 'configurable'
+  type: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'configurable'
   /**
    * Optional 32-byte witness bound into the signing hash.
    *
@@ -132,7 +132,7 @@ export type Rpc = {
   /** Key identifier. */
   keyId: Address.Address
   /** Key type. Configurable accounts use the node's `configurableAccount` key type. */
-  keyType: SignatureEnvelope.Type | 'configurableAccount'
+  keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'configurableAccount'
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
   limits?: readonly RpcTokenLimit[] | null | undefined
   /** Primitive or configurable account signature authorizing this key. */
@@ -684,6 +684,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'webAuthn'
       case '0x03':
         return 'configurable'
+      case '0x04':
+        return 'slhDsa128'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -814,6 +816,36 @@ export function getSignPayload(authorization: KeyAuthorization): Hex.Hex {
 
 export declare namespace getSignPayload {
   type ErrorType = hash.ErrorType | Errors.GlobalErrorType
+}
+
+/**
+ * Returns the canonical unsigned RLP bytes `K` of a {@link ox#KeyAuthorization.KeyAuthorization}
+ * used for TIP-1190 HashSLH-DSA signing.
+ *
+ * @example
+ * ```ts twoslash
+ * import { KeyAuthorization } from 'ox/tempo'
+ *
+ * const bytes = KeyAuthorization.getSignBytes({
+ *   chainId: 42429n,
+ *   keyId: '0x1234567890123456789012345678901234567890',
+ *   keyType: 'slhDsa128',
+ * })
+ * ```
+ *
+ * @param authorization - The {@link ox#KeyAuthorization.KeyAuthorization}.
+ * @returns The canonical RLP sign bytes.
+ */
+export function getSignBytes(authorization: KeyAuthorization): Hex.Hex {
+  const [authorizationTuple] = toTuple(authorization)
+  return Rlp.fromHex(authorizationTuple)
+}
+
+export declare namespace getSignBytes {
+  type ErrorType =
+    | toTuple.ErrorType
+    | Rlp.fromHex.ErrorType
+    | Errors.GlobalErrorType
 }
 
 /**
@@ -1127,6 +1159,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x02'
       case 'configurable':
         return '0x03'
+      case 'slhDsa128':
+        return '0x04'
       default:
         throw new Error(`Invalid key type: ${authorization.type}`)
     }
@@ -1262,7 +1296,7 @@ function assertSignature<numberType>(
 ): asserts signature is
   | SignatureEnvelope.Primitive<numberType>
   | SignatureEnvelope.Configurable<numberType> {
-  if (signature.type === 'keychain')
+  if (signature.type === 'keychain' || signature.type === 'slhDsa256')
     throw new InvalidSignatureTypeError(signature.type)
 }
 
