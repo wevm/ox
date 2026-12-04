@@ -1,5 +1,23 @@
 # ox
 
+## 0.15.2
+
+### Patch Changes
+
+- [#744](https://github.com/wevm/ox/pull/744) [`56b2ccf`](https://github.com/wevm/ox/commit/56b2ccfe7930044a585c459e7c328308452325dd) Thanks [@jxom](https://github.com/jxom)! - Added a `userVerification` option to `Authentication.verify` (default `'required'`). `metadata.userVerificationRequired` no longer decides whether the UV flag is checked.
+
+  ```diff
+  Authentication.verify({
+    challenge,
+    metadata,
+    publicKey,
+    signature,
+  + userVerification: 'preferred', // to accept assertions without user verification
+  })
+  ```
+
+- [#745](https://github.com/wevm/ox/pull/745) [`eaca8a7`](https://github.com/wevm/ox/commit/eaca8a714fd4356db436c8daaccdaff59fefff96) Thanks [@jxom](https://github.com/jxom)! - Fixed `Execute.decodeData` to read `opData` only when the first head word is at least `0x40`, as `ERC7821.sol` does.
+
 ## 0.15.1
 
 ### Patch Changes
