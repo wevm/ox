@@ -1921,6 +1921,12 @@ export * as Kzg from './core/Kzg.js'
  */
 export * as Log from './core/Log.js'
 /**
+ * Utilities for working with ML-DSA-87 (FIPS 204) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as MlDsa87 from './core/MlDsa87.js'
+/**
  * Utility functions for generating and working with [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) mnemonics.
  *
  * :::info

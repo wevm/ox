@@ -28,6 +28,7 @@ test('maps the configurable key type to the RPC configurableAccount key type', (
   expectTypeOf(request.keyType).toEqualTypeOf<
     | 'configurable'
     | 'p256'
+    | 'mlDsa87'
     | 'secp256k1'
     | 'slhDsa128'
     | 'slhDsa256'
@@ -37,6 +38,7 @@ test('maps the configurable key type to the RPC configurableAccount key type', (
   expectTypeOf(rpc.keyType).toEqualTypeOf<
     | 'configurableAccount'
     | 'p256'
+    | 'mlDsa87'
     | 'secp256k1'
     | 'slhDsa128'
     | 'slhDsa256'

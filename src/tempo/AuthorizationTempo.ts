@@ -283,6 +283,11 @@ function assertAuthorizationSignature(
       reason:
         'SLH-DSA signatures are not supported in EIP-7702 authorizations.',
     })
+  if (type === 'mlDsa87')
+    throw new SignatureEnvelope.InvalidApprovalError({
+      reason:
+        'ML-DSA-87 signatures are not supported in EIP-7702 authorizations.',
+    })
 }
 
 export declare namespace from {

@@ -197,7 +197,7 @@ describe('wrap', () => {
         },
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[SignaturePreAuthorized.InvalidUnwrappedSignatureError: Value is an invalid unwrapped pre-authorized signature: expected a secp256k1, p256, webAuthn, or slhDsa128 inner signature, got \`configurable\`.]`,
+      `[SignaturePreAuthorized.InvalidUnwrappedSignatureError: Value is an invalid unwrapped pre-authorized signature: expected a secp256k1, p256, webAuthn, slhDsa128, or mlDsa87 inner signature, got \`configurable\`.]`,
     )
   })
 
