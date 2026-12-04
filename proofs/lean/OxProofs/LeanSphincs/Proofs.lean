@@ -215,7 +215,7 @@ theorem oxDigit_eq (x : Digest) (i : Fin V) : oxDigit x i.val = ((Internal.digit
   have h3' := and_mask (x[i.val / 4].toNat >>> (6 - 2 * (i.val % 4))) 2
   simp only [Nat.reducePow, Nat.reduceSub] at h3 h3'
   rw [oxDigit, h3, Nat.shiftRight_eq_div_pow i.val 2, getElem!_pos x _ hi]
-  simp only [Nat.reducePow] 
+  simp only [Nat.reducePow]
   rw [h3']
   simp [Internal.digits]
 
