@@ -19,9 +19,14 @@ export { InvalidInputError } from './internal/slhdsa.js'
  * import { Engine } from 'ox'
  * import { SlhDsaSha2_128s } from 'ox/wasm'
  *
- * await Engine.install({ SlhDsaSha2_128s: SlhDsaSha2_128s.engine() })
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
  *
- * SlhDsaSha2_128s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * SlhDsaSha2_128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
  * ```
  *
  * @returns The WASM implementation of part of the `SlhDsaSha2_128s` slot.

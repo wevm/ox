@@ -181,9 +181,14 @@ export * as Secp256k1 from './Secp256k1.js'
  * import { Engine } from 'ox'
  * import { SlhDsaSha2_128s } from 'ox/wasm'
  *
- * await Engine.install({ SlhDsaSha2_128s: SlhDsaSha2_128s.engine() })
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
  *
- * SlhDsaSha2_128s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * SlhDsaSha2_128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
  * ```
  *
  * @category Post Quantum
@@ -203,9 +208,14 @@ export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
  * import { Engine } from 'ox'
  * import { SlhDsaShake256s } from 'ox/wasm'
  *
- * await Engine.install({ SlhDsaShake256s: SlhDsaShake256s.engine() })
+ * await Engine.install({
+ *   SlhDsaShake256s: SlhDsaShake256s.engine()
+ * })
  *
- * SlhDsaShake256s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * SlhDsaShake256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
  * ```
  *
  * @category Post Quantum
