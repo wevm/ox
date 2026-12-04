@@ -85,6 +85,7 @@ function fields<
     gas: z.optional(uint),
     gasPrice: z.optional(uint),
     input: z.optional(z_Hex.Hex),
+    maxFee: z.optional(uint),
     maxFeePerBlobGas: z.optional(uint),
     maxFeePerGas: z.optional(uint),
     maxPriorityFeePerGas: z.optional(uint),

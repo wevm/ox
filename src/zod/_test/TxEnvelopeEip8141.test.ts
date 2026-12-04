@@ -55,7 +55,7 @@ describe('TxEnvelopeEip8141', () => {
       sender: '0x1111111111111111111111111111111111111111',
     })
     const serialized =
-      '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0'
+      '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
     expect(z.encode(z.TxEnvelopeEip8141.serialized, envelope)).toBe(serialized)
     const decoded = z.decode(z.TransactionEnvelope.serialized, serialized)
     expect(decoded.type).toBe('eip8141')
@@ -92,8 +92,7 @@ describe('invalid envelopes', () => {
   test.each([
     { frames: [] },
     { frames: Array.from({ length: 65 }, () => Frame.from({})) },
-    { maxFeePerBlobGas: 1n },
-    { maxFeePerGas: 1n, maxPriorityFeePerGas: 2n },
+    { maxFee: 2n ** 256n },
   ])('rejects numberish envelope %#', (fields) => {
     const invalid = { ...envelope, ...fields }
     expect(

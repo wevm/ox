@@ -134,11 +134,11 @@ describe('assert', () => {
       TxEnvelopeEip8141.assert({
         chainId: 1,
         frames: [{}],
-        maxFeePerGas: -1n,
+        maxFee: -1n,
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxFeePerGas must be an unsigned 256-bit integer.]`,
+      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 256-bit integer.]`,
     )
   })
 
@@ -147,37 +147,11 @@ describe('assert', () => {
       TxEnvelopeEip8141.assert({
         chainId: 1,
         frames: [{}],
-        maxFeePerGas: 2n ** 256n,
+        maxFee: 2n ** 256n,
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxFeePerGas must be an unsigned 256-bit integer.]`,
-    )
-  })
-
-  test('tip above fee cap', () => {
-    expect(() =>
-      TxEnvelopeEip8141.assert({
-        chainId: 1,
-        frames: [{}],
-        maxPriorityFeePerGas: 1n,
-        sender: accounts[0].address,
-      }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxPriorityFeePerGas exceeds maxFeePerGas.]`,
-    )
-  })
-
-  test('blob fee without blobs', () => {
-    expect(() =>
-      TxEnvelopeEip8141.assert({
-        chainId: 1,
-        frames: [{}],
-        maxFeePerBlobGas: 1n,
-        sender: accounts[0].address,
-      }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxFeePerBlobGas must be zero without blobs.]`,
+      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 256-bit integer.]`,
     )
   })
 
@@ -321,7 +295,7 @@ describe('assert', () => {
         frames: [
           {
             mode: 'verify',
-            to: '0x0000000000000000000000000000000000008141',
+            to: '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff',
           },
         ],
         sender: accounts[0].address,
@@ -346,7 +320,7 @@ describe('deserialize', () => {
   test('default', () => {
     expect(
       TxEnvelopeEip8141.deserialize(
-        '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0',
+        '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0',
       ),
     ).toMatchInlineSnapshot(`
       {
@@ -362,8 +336,7 @@ describe('deserialize', () => {
             "value": 0n,
           },
         ],
-        "maxFeePerBlobGas": 0n,
-        "maxFeePerGas": 0n,
+        "maxFee": 0n,
         "maxPriorityFeePerGas": 0n,
         "nonce": 0n,
         "sender": "0x1111111111111111111111111111111111111111",
@@ -433,7 +406,7 @@ describe('deserialize', () => {
 
   test('nonminimal integers', () => {
     const serialized =
-      '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0'
+      '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
     const fields = Rlp.toHex(Hex.slice(serialized, 1)) as Hex.Hex[]
     fields[0] = '0x0001'
     expect(() =>
@@ -471,7 +444,7 @@ describe('from', () => {
   test('serialized', () => {
     expect(
       TxEnvelopeEip8141.from(
-        '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0',
+        '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0',
       ),
     ).toMatchInlineSnapshot(`
       {
@@ -487,8 +460,7 @@ describe('from', () => {
             "value": 0n,
           },
         ],
-        "maxFeePerBlobGas": 0n,
-        "maxFeePerGas": 0n,
+        "maxFee": 0n,
         "maxPriorityFeePerGas": 0n,
         "nonce": 0n,
         "sender": "0x1111111111111111111111111111111111111111",
@@ -554,11 +526,11 @@ describe('getSignPayload', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.getSignPayload(envelope)).toMatchInlineSnapshot(
-      '"0xa795b6de44696d46c096aaa3d6401d6eaa21b9b639408c82be7e9e60358e4387"',
+      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
     )
   })
 
-  test('elides only canonical-payload signature bytes without mutation', () => {
+  test('commits only the length of canonical-payload signature bytes without mutation', () => {
     const envelope = {
       chainId: 1,
       frames: [{}],
@@ -572,15 +544,27 @@ describe('getSignPayload', () => {
     })
     const input = { ...envelope, signatures: [canonical, explicit] }
     expect(TxEnvelopeEip8141.hash(input)).toBe(
-      '0xee871bbb2466152f79e357e1cfcbdd71b1587c5b3a9060d9cd91545c1a3a5220',
+      '0x04f7c4446563916be8046eb9e01ffdab19d5ccebeb37ef8d9371fc4ac0d52132',
     )
     const original = structuredClone(input)
     const expected =
-      '0x85ec4544ddb227c5425add4b606f71ddfc0852100d14066d0061a1b092bad6d3'
+      '0x95ef85dcc8e6ccd3e51ae7b9493343c5a1231b3801d086c16d30d41e603e3eb3'
     expect(TxEnvelopeEip8141.getSignPayload(input)).toBe(expected)
     expect(TxEnvelopeEip8141.hash(input, { presign: true })).toBe(expected)
     expect(TxEnvelopeEip8141.hash(input)).not.toBe(expected)
     expect(input).toEqual(original)
+    expect(
+      TxEnvelopeEip8141.getSignPayload({
+        ...input,
+        signatures: [FrameSignature.from('0xeeff'), explicit],
+      }),
+    ).toBe(expected)
+    expect(
+      TxEnvelopeEip8141.getSignPayload({
+        ...input,
+        signatures: [FrameSignature.from('0xaabbcc'), explicit],
+      }),
+    ).not.toBe(expected)
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
@@ -624,7 +608,7 @@ describe('hash', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.hash(envelope)).toMatchInlineSnapshot(
-      '"0xa795b6de44696d46c096aaa3d6401d6eaa21b9b639408c82be7e9e60358e4387"',
+      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
     )
   })
 
@@ -637,7 +621,7 @@ describe('hash', () => {
     expect(
       TxEnvelopeEip8141.hash(envelope, { presign: true }),
     ).toMatchInlineSnapshot(
-      '"0xa795b6de44696d46c096aaa3d6401d6eaa21b9b639408c82be7e9e60358e4387"',
+      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
     )
   })
 })
@@ -686,9 +670,9 @@ describe('serialize', () => {
       expect(tx.nonce).toBe(nonce)
       expect(tx.frames).toEqual(request.frames)
       expect(tx.signatures).toEqual(request.signatures)
-      expect(Hex.toBigInt(tx.maxFeePerGas)).toBeGreaterThan(0n)
+      expect(Hex.toBigInt(tx.maxFee)).toBeGreaterThan(0n)
       expect(Hex.toBigInt(tx.maxPriorityFeePerGas)).toBeGreaterThanOrEqual(0n)
-      expect(Hex.toBigInt(tx.maxFeePerGas)).toBeGreaterThanOrEqual(
+      expect(Hex.toBigInt(tx.maxFee)).toBeGreaterThanOrEqual(
         Hex.toBigInt(tx.maxPriorityFeePerGas),
       )
       expect(
@@ -772,8 +756,9 @@ describe('serialize', () => {
               to: '0x0000000000000000000000000000000000000004',
             }),
           ],
-          maxFeePerGas: 10_000_000_000n,
+          maxFee: 10_000_000_000_000_000n,
           maxPriorityFeePerGas: 1_000_000_000n,
+          nonceKeys: [],
           nonce: Hex.toBigInt(nonce),
           sender,
           signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
@@ -850,8 +835,9 @@ describe('serialize', () => {
             value: 1n,
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -996,8 +982,9 @@ describe('serialize', () => {
             value: 1n,
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -1109,8 +1096,9 @@ describe('serialize', () => {
             value: 2n,
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -1176,8 +1164,9 @@ describe('serialize', () => {
             mode: 'verify',
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -1218,7 +1207,7 @@ describe('serialize', () => {
             data: '0x0000000000000001',
             executionGas: 20_000n,
             mode: 'verify',
-            to: '0x0000000000000000000000000000000000008141',
+            to: '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff',
           }),
           Frame.from({
             executionGas: 20_000n,
@@ -1226,8 +1215,9 @@ describe('serialize', () => {
             mode: 'verify',
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -1277,8 +1267,9 @@ describe('serialize', () => {
             value: 1n,
           }),
         ],
-        maxFeePerGas: 10_000_000_000n,
+        maxFee: 10_000_000_000_000_000n,
         maxPriorityFeePerGas: 1_000_000_000n,
+        nonceKeys: [],
         nonce: BigInt(
           await rpc.request({
             method: 'eth_getTransactionCount',
@@ -1348,7 +1339,7 @@ describe('serialize', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.serialize(envelope)).toMatchInlineSnapshot(
-      '"0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0"',
+      '"0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0"',
     )
   })
   describe('sidecars', () => {
@@ -1568,7 +1559,7 @@ describe('validate', () => {
       TxEnvelopeEip8141.validate({
         chainId: 1,
         frames: [{}],
-        maxFeePerGas: -1n,
+        maxFee: -1n,
         sender: accounts[0].address,
       }),
     ).toBe(false)
@@ -1579,29 +1570,7 @@ describe('validate', () => {
       TxEnvelopeEip8141.validate({
         chainId: 1,
         frames: [{}],
-        maxFeePerGas: 2n ** 256n,
-        sender: accounts[0].address,
-      }),
-    ).toBe(false)
-  })
-
-  test('tip above fee cap', () => {
-    expect(
-      TxEnvelopeEip8141.validate({
-        chainId: 1,
-        frames: [{}],
-        maxPriorityFeePerGas: 1n,
-        sender: accounts[0].address,
-      }),
-    ).toBe(false)
-  })
-
-  test('blob fee without blobs', () => {
-    expect(
-      TxEnvelopeEip8141.validate({
-        chainId: 1,
-        frames: [{}],
-        maxFeePerBlobGas: 1n,
+        maxFee: 2n ** 256n,
         sender: accounts[0].address,
       }),
     ).toBe(false)
@@ -1716,7 +1685,7 @@ describe('validate', () => {
         frames: [
           {
             mode: 'verify',
-            to: '0x0000000000000000000000000000000000008141',
+            to: '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff',
           },
         ],
         sender: accounts[0].address,
@@ -1748,7 +1717,7 @@ describe('validate', () => {
       data: '0x0000000000000001',
       executionGas: 5000n,
       mode: 'verify',
-      to: '0x0000000000000000000000000000000000008141',
+      to: '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff',
     } as const
     expect(TxEnvelopeEip8141.validate({ ...envelope, frames: [frame] })).toBe(
       true,
@@ -1786,8 +1755,7 @@ describe('toRpc', () => {
         },
       ],
       from: accounts[0].address,
-      maxFeePerBlobGas: '0x0',
-      maxFeePerGas: '0x0',
+      maxFee: '0x0',
       maxPriorityFeePerGas: '0x0',
       nonce: '0x0',
       signatures: [],
@@ -1823,34 +1791,52 @@ describe('keyed nonces', () => {
     signatures: [{ scheme: 'arbitrary', signature: '0xdeadbeef' }],
   })
 
-  // Generated independently with ethers 6.17 from the literal EIP-8250 RLP layout.
+  // Generated independently from the literal EIP-8141 and EIP-8250 RLP layouts.
   const vectors = [
     {
       nonceKeys: undefined,
       nonce: 0n,
       serialized:
-        '0x06f00180941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc3808080c0',
-      hash: '0xa14c90dee4c545369e201e4975ee2ef415357df20a0a183d1be9f602bac9a47d',
+        '0x06ef0180941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
+      hash: '0xe94472691b9c789d9883e735e5a50cd42e3c4493af535142466bb81abcebf5a6',
       signHash:
-        '0x5682abf965767351637964eed1fe3f775ab45de426def7da68736cf2ae0a43b5',
+        '0x5669f67801e1f7e34db1de0ee2e104019d57fa388bcbc767dae0a0a205fef946',
     },
     {
       nonceKeys: [0n],
       nonce: 0n,
       serialized:
-        '0x06f201c18080941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc3808080c0',
-      hash: '0x069a1528377db98ed06429aab0dad8043315859ac454ce3e1f5a250e365d072d',
+        '0x06f101c18080941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
+      hash: '0xc0e04d2aa4734f1a95e0a9819f5dc352572abc280cb0e05150ee5bf7d72ca094',
       signHash:
-        '0xd573654ae8d57432b3856b0078fb98f2f3e4d3f73a023d7ba8a952a16d0f4726',
+        '0x0ca637ad10b799783caebb367a5642ad776dc75d21147b753fdb771296b4b80e',
     },
     {
       nonceKeys: [1n, 128n, 2n ** 256n - 1n],
       nonce: 2n ** 64n - 2n,
       serialized:
-        '0x06f85d01e4018180a0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88fffffffffffffffe941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc3808080c0',
-      hash: '0x620915f063bdd017a09ae856d0043d064568b3455aba741d7ebc748731fc503f',
+        '0x06f85c01e4018180a0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88fffffffffffffffe941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
+      hash: '0xe274b884d3384ec5f46f4001123cc44898f3aaa60e12f6c416c3eb9f7b081f35',
       signHash:
-        '0x3d28f5f76f353611385be1512c2832220686b27cad3c53d5b07941de1515319b',
+        '0x48d8425e513ffadf64ab7fe3d62ee1ef3c099a8288e74f641b002d733e3b551f',
+    },
+    {
+      nonceKeys: [],
+      nonce: 0n,
+      serialized:
+        '0x06f001c080941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
+      hash: '0x41916de2ff6461bac2d09cb3f68dc3bf9c6f1df7d0a85aeee61cbfd99c142272',
+      signHash:
+        '0xb058919e9cd1229d87bdddc48f01cc868980334bd11dc871d5b0f1b96cd2b29f',
+    },
+    {
+      nonceKeys: [1n],
+      nonce: 2n ** 64n - 1n,
+      serialized:
+        '0x06f83901c10188ffffffffffffffff941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
+      hash: '0x21ed8e67b7714ab7724c5a4d263c50a120a9058ed0bd591d3c0d7905ea9bee13',
+      signHash:
+        '0xb406574b3b85940c97bae1d492784eb73223193d9b72e7fa4e166b735ee450e2',
     },
   ] as const
 
@@ -1884,7 +1870,7 @@ describe('keyed nonces', () => {
         sender,
         [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']],
         [['0x', '0x', '0x', '0xdeadbeef']],
-        ['0x', '0x', '0x'],
+        ['0x', '0x'],
         [],
       ]
       const serialized = `0x06${encodeRlp(body).slice(2)}`
@@ -1924,8 +1910,6 @@ describe('keyed nonces', () => {
 
   describe('assert', () => {
     test.each([
-      [],
-      [0n, 1n],
       [1n, 1n],
       [2n, 1n],
       [-1n],
@@ -1936,6 +1920,15 @@ describe('keyed nonces', () => {
       expect(() =>
         TxEnvelopeEip8141.serialize({ ...envelope, nonceKeys }),
       ).toThrow()
+    })
+
+    test('accepts the legacy key set and the zero key alongside other keys', () => {
+      expect(TxEnvelopeEip8141.validate({ ...envelope, nonceKeys: [] })).toBe(
+        true,
+      )
+      expect(
+        TxEnvelopeEip8141.validate({ ...envelope, nonceKeys: [0n, 1n] }),
+      ).toBe(true)
     })
 
     test('accepts 16 keys and the maximum key', () => {
@@ -1953,16 +1946,23 @@ describe('keyed nonces', () => {
       ).toBe(true)
     })
 
-    test.each([-1n, 2n ** 64n - 1n, 2n ** 64n])(
-      'rejects invalid shared sequence %s',
-      (nonce) => {
-        expect(() =>
-          TxEnvelopeEip8141.assert({ ...envelope, nonceKeys: [1n], nonce }),
-        ).toThrowErrorMatchingInlineSnapshot(
-          `[FrameNonce.InvalidError: Nonce must be less than 2^64 - 1 and nonnegative.]`,
-        )
-      },
-    )
+    test.each([
+      [[1n], -1n],
+      [[1n], 2n ** 64n],
+      [[], 2n ** 64n - 1n],
+    ] as const)('rejects invalid shared sequence %#', (nonceKeys, nonce) => {
+      expect(() =>
+        TxEnvelopeEip8141.assert({ ...envelope, nonceKeys, nonce }),
+      ).toThrow(
+        'Nonce must be a nonnegative 64-bit integer, and less than 2^64 - 1 without nonce keys.',
+      )
+    })
+
+    test('rejects the maximum sequence without nonce keys', () => {
+      expect(() =>
+        TxEnvelopeEip8141.assert({ ...envelope, nonce: 2n ** 64n - 1n }),
+      ).toThrow('Nonce must be less than 2^64 - 1.')
+    })
 
     test('rejects a numeric key or null list', () => {
       // @ts-expect-error invalid runtime input
@@ -1985,21 +1985,55 @@ describe('keyed nonces', () => {
       expect(TxEnvelopeEip8141.validate({ ...value, nonceKeys: [0n] })).toBe(
         false,
       )
-      // rlp([0]) || rlp(0) = c1 80 80, three nonzero bytes at 16 gas each.
+      // rlp([0]) || rlp(0) = c1 80 80, three nonzero bytes at 16 gas each,
+      // plus 12100 to access the key's slot.
       expect(
         TxEnvelopeEip8141.validate({
           ...value,
           nonceKeys: [0n],
-          frames: [{ executionGas: 16_764_693n }],
+          frames: [{ executionGas: 16_752_593n }],
         }),
       ).toBe(true)
+      expect(
+        TxEnvelopeEip8141.validate({
+          ...value,
+          nonceKeys: [0n],
+          frames: [{ executionGas: 16_752_594n }],
+        }),
+      ).toBe(false)
+      // rlp([]) || rlp(0) = c0 80, two nonzero bytes at 16 gas each.
+      expect(
+        TxEnvelopeEip8141.validate({
+          ...value,
+          nonceKeys: [],
+          frames: [{ executionGas: 16_764_709n }],
+        }),
+      ).toBe(true)
+      // A single-use key set prices only rlp([1]) = c1 01, two nonzero bytes,
+      // plus 12100 to access the key's slot.
+      expect(
+        TxEnvelopeEip8141.validate({
+          ...value,
+          nonceKeys: [1n],
+          nonce: 2n ** 64n - 1n,
+          frames: [{ executionGas: 16_752_609n }],
+        }),
+      ).toBe(true)
+      expect(
+        TxEnvelopeEip8141.validate({
+          ...value,
+          nonceKeys: [1n],
+          nonce: 2n ** 64n - 1n,
+          frames: [{ executionGas: 16_752_610n }],
+        }),
+      ).toBe(false)
     })
   })
 
   describe('deserialize', () => {
     test.each([
       ['0x', '0x'],
-      [[], '0x'],
+      [[], '0xffffffffffffffff'],
       [['0x00'], '0x'],
       [['0x0001'], '0x'],
       [[['0x01']], '0x'],
@@ -2008,12 +2042,11 @@ describe('keyed nonces', () => {
       [['0x01'], []],
       [['0x01', '0x01'], '0x'],
       [['0x02', '0x01'], '0x'],
-      [['0x', '0x01'], '0x'],
       [[`0x01${'00'.repeat(32)}`], '0x'],
       [['0x01'], '0x010000000000000000'],
     ])('rejects malformed nonce fields %#', (keys, nonce) => {
       const serialized =
-        `0x06${encodeRlp(['0x01', keys, nonce, sender, [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']], [], ['0x', '0x', '0x'], []]).slice(2)}` as const
+        `0x06${encodeRlp(['0x01', keys, nonce, sender, [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']], [], ['0x', '0x'], []]).slice(2)}` as const
       expect(() => TxEnvelopeEip8141.deserialize(serialized)).toThrow()
     })
 
@@ -2022,22 +2055,22 @@ describe('keyed nonces', () => {
       expect(() =>
         TxEnvelopeEip8141.deserialize(
           canonical.replace(
-            'f201c180',
-            'f301c28100',
+            'f101c180',
+            'f201c28100',
           ) as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
       expect(() =>
         TxEnvelopeEip8141.deserialize(
           canonical.replace(
-            'f201c180',
-            'f301f80180',
+            'f101c180',
+            'f201f80180',
           ) as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
       expect(() =>
         TxEnvelopeEip8141.deserialize(
-          canonical.replace('f201', 'f83201') as TxEnvelopeEip8141.Serialized,
+          canonical.replace('f101', 'f83101') as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
     })
@@ -2103,7 +2136,7 @@ describe('keyed nonces', () => {
       expect(
         TxEnvelopeEip8141.getSignPayload({
           ...value,
-          signatures: [{ scheme: 'arbitrary', signature: '0xabcdef' }],
+          signatures: [{ scheme: 'arbitrary', signature: '0xabcdef01' }],
         }),
       ).toBe(hash)
       expect(value.signatures[0].signature).toBe('0xdeadbeef')
@@ -2235,28 +2268,40 @@ describe('keyed nonces', () => {
       )
     })
 
-    test.each([
-      '0x00',
-      '0x01',
-      '0x',
-      '0x10000000000000000',
-      '0xffffffffffffffff',
-    ])('rejects invalid keyed sequence %s', (nonce) => {
-      expect(() =>
-        TxEnvelopeEip8141.fromRpc({
-          ...TxEnvelopeEip8141.toRpc(envelope),
-          nonceKeys: ['0x1'],
-          nonce: nonce as Hex.Hex,
-        }),
-      ).toThrow()
+    test.each(['0x00', '0x01', '0x', '0x10000000000000000'])(
+      'rejects invalid keyed sequence %s',
+      (nonce) => {
+        expect(() =>
+          TxEnvelopeEip8141.fromRpc({
+            ...TxEnvelopeEip8141.toRpc(envelope),
+            nonceKeys: ['0x1'],
+            nonce: nonce as Hex.Hex,
+          }),
+        ).toThrow()
+        expect(() =>
+          TransactionRequest.fromRpc({
+            nonceKeys: ['0x1'],
+            nonce: nonce as Hex.Hex,
+          }),
+        ).toThrow()
+      },
+    )
+    test('rejects the maximum sequence for the legacy key set', () => {
       expect(() =>
         TransactionRequest.fromRpc({
-          nonceKeys: ['0x1'],
-          nonce: nonce as Hex.Hex,
+          nonceKeys: [],
+          nonce: '0xffffffffffffffff',
         }),
       ).toThrow()
+      expect(
+        TransactionRequest.fromRpc({
+          nonceKeys: ['0x1'],
+          nonce: '0xffffffffffffffff',
+        }).nonce,
+      ).toBe(2n ** 64n - 1n)
     })
-    test.each([['0x01'], ['0x'], ['0x0', '0x1'], ['0x2', '0x1']])(
+
+    test.each([['0x01'], ['0x'], ['0x2', '0x1']])(
       'rejects invalid RPC keys %j',
       (...nonceKeys) => {
         expect(() =>

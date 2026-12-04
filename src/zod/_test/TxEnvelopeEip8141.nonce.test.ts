@@ -33,12 +33,10 @@ describe('TxEnvelopeEip8141', () => {
   })
 
   test.each([
-    { nonceKeys: [] },
-    { nonceKeys: ['0x0', '0x1'] },
     { nonceKeys: ['0x2', '0x1'] },
     { nonceKeys: ['0x1', '0x1'] },
     { nonceKeys: ['0x01'] },
-    { nonceKeys: ['0x0'], nonce: '0xffffffffffffffff' },
+    { nonceKeys: [], nonce: '0xffffffffffffffff' },
     { nonce: '0x10000000000000000' },
     { nonce: '0x00' },
     { nonce: undefined },
@@ -53,7 +51,12 @@ describe('TxEnvelopeEip8141', () => {
   })
 
   test('rejects invalid decoded and numberish keys', () => {
-    for (const keys of [[], [0n, 1n], [2n, 1n], [1n, 1n], [2n ** 256n]]) {
+    for (const keys of [
+      [2n, 1n],
+      [1n, 1n],
+      [2n ** 256n],
+      Array.from({ length: 17 }, (_, i) => BigInt(i)),
+    ]) {
       expect(
         z.safeEncode(z.TxEnvelopeEip8141.TxEnvelopeEip8141, {
           ...envelope,
@@ -99,7 +102,7 @@ describe('TransactionRequest', () => {
       }).nonceKeys,
     ).toEqual(input.nonceKeys)
   })
-  test.each([[], ['0x0', '0x1'], ['0x2', '0x1'], ['0x01'], ['0x1', '0x1']])(
+  test.each([['0x2', '0x1'], ['0x01'], ['0x1', '0x1']])(
     'rejects invalid keys %#',
     (...nonceKeys) => {
       expect(
@@ -109,19 +112,28 @@ describe('TransactionRequest', () => {
       ).toBe(false)
     },
   )
-  test('rejects an exhausted sequence', () => {
+  test('rejects an exhausted legacy sequence', () => {
     expect(
       z.safeDecode(z.TransactionRequest.TransactionRequest, {
-        nonceKeys: ['0x1'],
+        nonceKeys: [],
         nonce: '0xffffffffffffffff',
       }).success,
     ).toBe(false)
     expect(
       z.safeEncode(z.TransactionRequest.TransactionRequestToRpc, {
-        nonceKeys: [1],
+        nonceKeys: [],
         nonce: '0xffffffffffffffff',
       }).success,
     ).toBe(false)
+  })
+
+  test('accepts a single-use keyed sequence', () => {
+    expect(
+      z.safeDecode(z.TransactionRequest.TransactionRequest, {
+        nonceKeys: ['0x1'],
+        nonce: '0xffffffffffffffff',
+      }).success,
+    ).toBe(true)
   })
 })
 
@@ -153,8 +165,7 @@ describe('Transaction', () => {
   test('rejects invalid keyed transaction results', () => {
     for (const fields of [
       { nonceKeys: ['0x2', '0x1'] },
-      { nonceKeys: ['0x0', '0x1'] },
-      { nonce: '0xffffffffffffffff' },
+      { nonceKeys: [], nonce: '0xffffffffffffffff' },
       { nonce: undefined },
     ]) {
       expect(
