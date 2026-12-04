@@ -5,3 +5,5 @@ import OxProofs.Rlp.Vectors
 import OxProofs.Tx.All
 import OxProofs.Primitives
 import OxProofs.Abi
+import OxProofs.LeanSphincs.Properties
+import OxProofs.LeanSphincs.Vectors

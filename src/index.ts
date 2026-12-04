@@ -1932,6 +1932,50 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
+ * Utilities for leanSPHINCS, a stateless hash-based signature scheme for post-quantum Ethereum
+ * ([sphincs.art](https://sphincs.art)): FORS few-time signatures under a hypertree of WOTS+C
+ * one-time keys, over Keccak-256, with FIPS 205's address layout.
+ *
+ * Only the configurations whose lifetimes are proved in sphincs.art's Lean library are offered
+ * (127-bit SUF-CMA security in the random-oracle model, up to each configuration's
+ * `signatureLimit`). Private keys are 32-byte seeds, public keys are 32 bytes (`P ‖ root`), and a
+ * signature signs a 32-byte payload.
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const parameters = LeanSphincs.parameters({
+ *   keptHeight: 8,
+ *   lifetime: 24,
+ *   shape: 'pruned'
+ * })
+ * const { privateKey, publicKey } = LeanSphincs.createKeyPair(
+ *   { parameters }
+ * )
+ * const payload =
+ *   '0x0000000000000000000000000000000000000000000000000000000000000001'
+ *
+ * const signature = LeanSphincs.sign({
+ *   parameters,
+ *   payload,
+ *   privateKey
+ * })
+ * const isValid = LeanSphincs.verify({
+ *   parameters,
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './core/LeanSphincs.js'
+
+/**
  * Utilities & types for working with Logs as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/receipt.yaml)
  *
  * :::tip

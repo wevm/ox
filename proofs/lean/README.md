@@ -228,6 +228,36 @@ The theorem names below are relative to `OxProofs.`.
 - It matches the repo's `DeploylessVerifySig` byte for byte (solc 0.8.26, 200 runs, `paris`, no metadata).
 - It is not the ERC's reference `ValidateSigOffchain`. The shipped contract decodes the whole signature, adds a zero-address `ecrecover` check, and drops the try-prepare path.
 
+### leanSPHINCS: `OxProofs/LeanSphincs/`
+
+**Source:** sphincs.art's Lean library (<https://github.com/TomWambsgans/sphincs.art> at `8fdce4c`, `formal/sphincs/FORS/Scheme.lean`), which defines leanSPHINCS as programs over a random oracle and proves 127-bit SUF-CMA security in the random-oracle model for 59 configurations.
+
+**Ox code:** `src/core/LeanSphincs.ts`, `src/core/internal/leanSphincs.ts`.
+
+Upstream's library builds on Mathlib and VCVio, so it cannot be imported here. Unlike the other areas, the spec here is already Lean, so `Scheme.lean` transcribes it rather than a prose standard. It copies `Concrete` (the verifier) and `Seeded` (key generation and signing) definition for definition, under the same names, with four mechanical changes: a `HashQuery` class instead of VCVio's `HasQuery`, `finSum` instead of Mathlib's `∑`, core lemmas and `omega` instead of `ring` in index bounds, and `abbrev` bit widths. `Layout.lean` adds the byte layout that upstream specifies in prose and in its Rust crate: the 32-byte public key, the signature serialization, and the Rust crate's `configured_seed`, which binds a seed to its configuration.
+
+| Theorem | Property |
+| --- | --- |
+| `LeanSphincs.signature_size` | Every signature serializes to `signatureSize` bytes (upstream `Layout.signature_size`). |
+| `LeanSphincs.deserializeSignature_isSome`, `verifyBytes_length` | The reader accepts exactly the inputs of that length, so a signature of another length never verifies. |
+| `LeanSphincs.sum_layerHeight` | The layer heights add up to the tree height. |
+| `LeanSphincs.seedHashInput_length`, `randomizerHashInput_length`, `messageDigestInput_length`, `tweakableHashInput_length`, `keygenHashInput_length` | The hash inputs of each role have fixed lengths (44, 93, 48 + payload, 84 and 80 bytes), so the inputs without an address never collide with a tweakable input. |
+
+**Vectors** (`lean-sphincs.json`):
+- the 59 configurations, with their limits, layer heights and signature sizes;
+- four keys signed in full (signer pruned `2^24` and `2^26` with kept height 8, signer layered `2^24`, compact layered `2^24`), each with 22 tampered cases (a bit flipped in each signature region, another payload or public key, one byte short or long) and the model's verdicts;
+- the model's verdict on each of the 90 signatures of sphincs.art's EVM tests (`test/vectors/lean-sphincs`), which matches the verdict those tests expect;
+- the generator also checks each key generation's hash count against upstream's formula `c · 2^k + 2 (t − k) + 1`.
+
+**Cross-checks** (run once while porting, not in CI):
+- Upstream's own definitions, unchanged apart from the same `@[csimp]` lemma (below), built with Mathlib and run with this project's Keccak-256, compute the same public keys and signatures for all four signed keys, and the same verdicts on all 90 EVM signatures and all 88 tampered cases.
+- The transcription and the TypeScript match the Rust crate's `SignerP24` and `SignerU24` vectors byte for byte.
+
+**Abstraction gaps:**
+- The security theorems are not transcribed: they are statements about the random oracle, not about the functions Ox computes.
+- The equality with upstream's definitions is checked by running both, not proved.
+- `Scheme.lean` adds one `@[csimp]` lemma, `finCases_eq_fast`, which makes the compiled `Fin.cases` run in constant time (core's goes through `Fin.induction` and is exponential when nested). The lemma is kernel-checked; it changes only what `lake exe vectors` runs.
+
 ## Evidence that does not rely on the models
 
 | Check | Command or suite | Result |

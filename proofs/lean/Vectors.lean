@@ -1,4 +1,5 @@
 import OxProofs
+import OxProofs.LeanSphincs.Vectors
 
 /-!
 Writes the model-generated conformance vectors. Each entry is a file name under
@@ -31,6 +32,7 @@ def files : List (String × List Json) := [
 def main : IO Unit := do
   let dir : System.FilePath := ".." / ".." / "test" / "vectors" / "lean"
   IO.FS.createDirAll dir
-  for (name, lines) in files do
+  let evm ← IO.FS.lines (".." / ".." / "test" / "vectors" / "lean-sphincs" / "evm.json")
+  for (name, lines) in files ++ [LeanSphincs.Vectors.file evm.toList] do
     IO.FS.writeFile (dir / name) (Json.renderLines lines)
     IO.println s!"wrote {name} ({lines.length} vectors)"

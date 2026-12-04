@@ -475,6 +475,11 @@
       "types": "./dist/core/Kzg.d.ts",
       "default": "./dist/core/Kzg.js"
     },
+    "./LeanSphincs": {
+      "src": "./src/core/LeanSphincs.ts",
+      "types": "./dist/core/LeanSphincs.d.ts",
+      "default": "./dist/core/LeanSphincs.js"
+    },
     "./Log": {
       "src": "./src/core/Log.ts",
       "types": "./dist/core/Log.d.ts",
