@@ -22,7 +22,7 @@ export type Frame<bigintType = bigint> = {
    */
   flags?: Flags | undefined
   /**
-   * Execution context: default, verify, or sender.
+   * Execution context: default, verify, sender, or proof.
    * @default 0
    */
   mode?: Mode | undefined
@@ -58,8 +58,14 @@ export type Rpc = {
   value: Hex.Hex
 }
 
-/** Frame execution modes. */
-export const modes = { default: 0, sender: 2, verify: 1 } as const
+/** Frame execution modes. `proof` is the EIP-8504 proof frame. */
+export const modes = { default: 0, proof: 4, sender: 2, verify: 1 } as const
+
+/** Execution gas each dependency of a proof frame consumes (EIP-8504). */
+export const proofDependencyGas = 3_000n
+
+/** Scheme byte of a leanSPHINCS dependency (EIP-8504). */
+export const leanSphincsScheme = 0x10
 
 /** A numeric or named frame execution mode. */
 export type Mode = number | keyof typeof modes
@@ -119,8 +125,8 @@ export function assert(frame: Frame): void {
     value = 0n,
   } = frame
   const mode = typeof modeValue === 'string' ? modes[modeValue] : modeValue
-  if (!Number.isInteger(mode) || mode < 0 || mode > 2)
-    throw new InvalidError('mode must be a supported name or 0, 1, or 2.')
+  if (!Number.isInteger(mode) || mode < 0 || (mode > 2 && mode !== 4))
+    throw new InvalidError('mode must be a supported name or 0, 1, 2, or 4.')
   const flags_ = typeof flagsValue === 'string' ? flags[flagsValue] : flagsValue
   if (!Number.isInteger(flags_) || flags_ < 0 || flags_ > 7)
     throw new InvalidError(
@@ -150,6 +156,28 @@ export function assert(frame: Frame): void {
   Hex.assert(data, { strict: true })
   if (data.length % 2 !== 0)
     throw new InvalidError('data must contain whole bytes.')
+  if (mode === modes.proof) {
+    const size = Hex.size(data)
+    const count = size / 96
+    if (!Number.isInteger(count) || count < 1 || count > 256)
+      throw new InvalidError(
+        'Proof frame data must contain 1 to 256 dependencies of 96 bytes.',
+      )
+    for (let index = 0; index < count; index++)
+      if (
+        Hex.slice(data, index * 96, index * 96 + 32).toLowerCase() !==
+        Hex.fromNumber(leanSphincsScheme, { size: 32 })
+      )
+        throw new InvalidError(
+          'Proof frame dependencies must use the leanSPHINCS scheme (0x10).',
+        )
+    if (frame.to !== undefined || flags_ !== 0)
+      throw new InvalidError('Proof frames cannot have a target or flags.')
+    if (executionGas !== BigInt(count) * proofDependencyGas || stateGas !== 0n)
+      throw new InvalidError(
+        'Proof frames must budget 3000 execution gas per dependency and no state gas.',
+      )
+  }
 }
 
 export declare namespace assert {
@@ -192,6 +220,73 @@ export function from<const frame extends Frame>(frame: frame | Frame): frame {
 
 export declare namespace from {
   type ErrorType = assert.ErrorType
+}
+
+/**
+ * Creates an EIP-8504 proof frame that declares leanSPHINCS dependencies.
+ *
+ * Each dependency states that `payload` is signed under the 32-byte `publicKey`.
+ * An omitted `payload` stands for the signing hash of the enclosing transaction.
+ * The frame budgets 3,000 execution gas per dependency and no state gas; its
+ * signatures travel beside the transaction as witnesses.
+ *
+ * @example
+ * ### Basic Usage
+ *
+ * Declare a signature of the transaction's signing hash under one key.
+ *
+ * ```ts twoslash
+ * import { Frame } from 'ox'
+ *
+ * const frame = Frame.fromDependencies([
+ *   { publicKey: '0x94432d993a41e34326a119a6694f1700689dd0c5434a4cfec0da0cc01501e5ca' }
+ * ])
+ * ```
+ *
+ * @param dependencies - The keys, and optionally explicit 32-byte payloads, to declare.
+ * @returns The proof frame.
+ */
+export function fromDependencies(
+  dependencies: readonly fromDependencies.Dependency[],
+): Frame {
+  const data = Hex.concat(
+    ...dependencies.flatMap((dependency) => {
+      const { payload = Hex.fromNumber(0, { size: 32 }), publicKey } =
+        dependency
+      if (Hex.size(payload) !== 32 || Hex.size(publicKey) !== 32)
+        throw new InvalidError(
+          'Dependency payloads and public keys must contain 32 bytes.',
+        )
+      return [
+        Hex.fromNumber(leanSphincsScheme, { size: 32 }),
+        payload,
+        publicKey,
+      ]
+    }),
+  )
+  return from({
+    data,
+    executionGas: BigInt(dependencies.length) * proofDependencyGas,
+    mode: 'proof',
+    stateGas: 0n,
+  })
+}
+
+export declare namespace fromDependencies {
+  type Dependency = {
+    /**
+     * The signed 32-byte message.
+     * @default the signing hash of the enclosing transaction
+     */
+    payload?: Hex.Hex | undefined
+    /** The 32-byte leanSPHINCS public key. */
+    publicKey: Hex.Hex
+  }
+  type ErrorType =
+    | InvalidError
+    | from.ErrorType
+    | Hex.concat.ErrorType
+    | Errors.GlobalErrorType
 }
 
 /**

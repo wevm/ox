@@ -28,6 +28,7 @@ test('exports', () => {
       "deserialize",
       "from",
       "fromRpc",
+      "getDependencies",
       "getSignPayload",
       "hash",
       "serialize",
@@ -2266,5 +2267,87 @@ describe('keyed nonces', () => {
         ).toThrow()
       },
     )
+  })
+})
+
+describe('dependencies', () => {
+  const sender = '0x70997970c51812dc3a010c7d01b50e0d17dc79c8'
+  const low = `0x${'11'.repeat(32)}` as const
+  const high = `0x${'ee'.repeat(32)}` as const
+  const message = `0x${'01'.repeat(32)}` as const
+  const envelope = TxEnvelopeEip8141.from({
+    chainId: 1,
+    frames: [
+      Frame.fromDependencies([{ publicKey: high }, { publicKey: low }]),
+      Frame.fromDependencies([
+        { payload: message, publicKey: high },
+        { publicKey: high },
+      ]),
+    ],
+    maxFee: 10n ** 18n,
+    nonceKeys: [],
+    sender,
+  })
+
+  test('getDependencies: substitutes the signing hash, sorts, and deduplicates', () => {
+    const signPayload = TxEnvelopeEip8141.getSignPayload(envelope)
+    const expected = [
+      { payload: signPayload, publicKey: high },
+      { payload: signPayload, publicKey: low },
+      { payload: message, publicKey: high },
+    ].sort((a, b) =>
+      `${a.payload}${a.publicKey}` < `${b.payload}${b.publicKey}` ? -1 : 1,
+    )
+
+    expect(TxEnvelopeEip8141.getDependencies(envelope)).toStrictEqual(expected)
+    expect(
+      TxEnvelopeEip8141.getDependencies({
+        chainId: 1,
+        frames: [Frame.from({})],
+        sender,
+      }),
+    ).toStrictEqual([])
+  })
+
+  test('serialize: appends witnesses outside the hashes', () => {
+    const witnesses = [`0x${'aa'.repeat(7740)}`, '0x02', '0x03'] as const
+    const serialized = TxEnvelopeEip8141.serialize({ ...envelope, witnesses })
+
+    expect(Rlp.toHex(Hex.slice(serialized, 1))).toStrictEqual([
+      Rlp.toHex(Hex.slice(TxEnvelopeEip8141.serialize(envelope), 1)),
+      witnesses,
+    ])
+    expect(TxEnvelopeEip8141.deserialize(serialized)).toStrictEqual({
+      ...TxEnvelopeEip8141.deserialize(TxEnvelopeEip8141.serialize(envelope)),
+      witnesses,
+    })
+    expect(TxEnvelopeEip8141.hash({ ...envelope, witnesses })).toBe(
+      TxEnvelopeEip8141.hash(envelope),
+    )
+  })
+
+  test('serialize: rejects a witness count that differs from the dependencies', () => {
+    expect(() =>
+      TxEnvelopeEip8141.serialize({ ...envelope, witnesses: ['0x01'] }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[TxEnvelopeEip8141.InvalidError: Expected one witness for each dependency of the transaction.]`,
+    )
+  })
+
+  test('assert: prices each distinct dependency at 495,360 intrinsic gas', () => {
+    // 33 distinct dependencies cost 33 * 495,360 = 16,346,880 gas, which with the
+    // base intrinsic cost exceeds the 2^24 transaction gas cap; 30 do not.
+    const frame = (count: number) =>
+      Frame.fromDependencies(
+        Array.from({ length: count }, (_, index) => ({
+          publicKey: Hex.fromNumber(index + 1, { size: 32 }),
+        })),
+      )
+    expect(
+      TxEnvelopeEip8141.validate({ chainId: 1, frames: [frame(30)], sender }),
+    ).toBe(true)
+    expect(
+      TxEnvelopeEip8141.validate({ chainId: 1, frames: [frame(34)], sender }),
+    ).toBe(false)
   })
 })

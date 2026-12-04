@@ -1,4 +1,4 @@
-import { Frame, Rlp } from 'ox'
+import { Frame, Hex, Rlp } from 'ox'
 import { describe, expect, test } from 'vitest'
 
 const frame = {
@@ -305,4 +305,64 @@ test('maps to to the RPC target without changing tuple encoding', () => {
   expect(decoded).not.toHaveProperty('target')
   expect(Frame.toTuple(frame)[2]).toBe(to)
   expect(Frame.fromTuple(Frame.toTuple(frame)).to).toBe(to)
+})
+
+describe('fromDependencies', () => {
+  const publicKey =
+    '0x94432d993a41e34326a119a6694f1700689dd0c5434a4cfec0da0cc01501e5ca'
+  const payload = `0x${'ab'.repeat(32)}` as const
+
+  test('default', () => {
+    const frame = Frame.fromDependencies([
+      { publicKey },
+      { payload, publicKey },
+    ])
+
+    expect(frame).toStrictEqual({
+      data: `0x${'00'.repeat(31)}10${'00'.repeat(32)}${publicKey.slice(2)}${'00'.repeat(31)}10${'ab'.repeat(32)}${publicKey.slice(2)}`,
+      executionGas: 6_000n,
+      mode: 'proof',
+      stateGas: 0n,
+    })
+    expect(Frame.toTuple(frame)[0]).toBe('0x04')
+  })
+
+  test('error: size', () => {
+    expect(() =>
+      Frame.fromDependencies([{ publicKey: '0x01' }]),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Frame.InvalidError: Invalid frame.
+
+      Details: Dependency payloads and public keys must contain 32 bytes.]
+    `)
+  })
+})
+
+describe('assert: proof frames', () => {
+  const frame = Frame.fromDependencies([
+    {
+      publicKey:
+        '0x94432d993a41e34326a119a6694f1700689dd0c5434a4cfec0da0cc01501e5ca',
+    },
+  ])
+
+  test.each([
+    [
+      'another scheme',
+      { data: `0x${'00'.repeat(31)}11${frame.data!.slice(66)}` as const },
+    ],
+    ['a partial dependency', { data: Hex.slice(frame.data!, 0, 95) }],
+    ['no dependency', { data: '0x' as const, executionGas: 0n }],
+    ['a target', { to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8' as const }],
+    ['flags', { flags: 'approvePayment' as const }],
+    ['the wrong execution gas', { executionGas: 3_001n }],
+    ['state gas', { stateGas: 1n }],
+  ])('rejects %s', (_, change) => {
+    expect(Frame.validate(frame)).toBe(true)
+    expect(Frame.validate({ ...frame, ...change })).toBe(false)
+  })
+
+  test('rejects mode 3', () => {
+    expect(Frame.validate({ mode: 3 })).toBe(false)
+  })
 })
