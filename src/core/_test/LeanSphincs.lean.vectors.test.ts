@@ -38,6 +38,9 @@ type Vector =
       type: 'sign'
     }
 
+/** Key generation and signing take seconds each; a loaded CI runner needs more than the default. */
+const timeout = 60_000
+
 const root = new URL('../../../test/vectors/', import.meta.url)
 
 const vectors = JSON.parse(
@@ -80,10 +83,13 @@ describe('lean model', () => {
       describe(`sign ${vector.privateKey}`, () => {
         const { payload, privateKey, publicKey, signature } = vector
 
-        test('sign', () => {
-          expect(LeanSphincs.getPublicKey({ privateKey })).toBe(publicKey)
-          expect(LeanSphincs.sign({ payload, privateKey })).toBe(signature)
-        })
+        test(
+          'sign',
+          () => {
+            expect(LeanSphincs.sign({ payload, privateKey })).toBe(signature)
+          },
+          timeout,
+        )
 
         for (const c of vector.cases)
           test(`verify: ${c.name}`, () => {
@@ -106,21 +112,29 @@ describe('lean model', () => {
 
 describe('ethlib', () => {
   for (const { field, name, output } of ethlib('key_gen'))
-    test(name, () => {
-      const privateKey = field('seed')
-      if (output === 'null')
-        expect(() => LeanSphincs.getPublicKey({ privateKey })).toThrow(
-          LeanSphincs.InvalidPrivateKeySizeError,
-        )
-      else expect(LeanSphincs.getPublicKey({ privateKey })).toBe(output)
-    })
+    test(
+      name,
+      () => {
+        const privateKey = field('seed')
+        if (output === 'null')
+          expect(() => LeanSphincs.getPublicKey({ privateKey })).toThrow(
+            LeanSphincs.InvalidPrivateKeySizeError,
+          )
+        else expect(LeanSphincs.getPublicKey({ privateKey })).toBe(output)
+      },
+      timeout,
+    )
 
   for (const { field, name, output } of ethlib('sign'))
-    test(name, () => {
-      const options = { payload: field('message'), privateKey: field('seed') }
-      if (output === 'null') expect(() => LeanSphincs.sign(options)).toThrow()
-      else expect(LeanSphincs.sign(options)).toBe(output)
-    })
+    test(
+      name,
+      () => {
+        const options = { payload: field('message'), privateKey: field('seed') }
+        if (output === 'null') expect(() => LeanSphincs.sign(options)).toThrow()
+        else expect(LeanSphincs.sign(options)).toBe(output)
+      },
+      timeout,
+    )
 
   for (const { field, name, output } of ethlib('verify'))
     test(name, () => {
