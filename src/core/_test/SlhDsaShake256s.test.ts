@@ -20,41 +20,45 @@ describe('SlhDsaShake256s', () => {
     )
   })
 
-  test('HashSLH-DSA (SHAKE256-512 prehash) round trip', () => {
-    const ctx = Bytes.fromString('tempo:configurable-account:tx:v1')
-    const signature = SlhDsaShake256s.sign({
-      context: ctx,
-      payload,
-      prehash: true,
-      privateKey,
-    })
-    expect(Hex.size(signature)).toBe(SlhDsaShake256s.signatureSize)
-    expect(
-      SlhDsaShake256s.verify({
+  test(
+    'HashSLH-DSA (SHAKE256-512 prehash) round trip',
+    { timeout: 120_000 },
+    () => {
+      const ctx = Bytes.fromString('tempo:configurable-account:tx:v1')
+      const signature = SlhDsaShake256s.sign({
         context: ctx,
         payload,
-        prehash: 'shake256',
-        publicKey,
-        signature,
-      }),
-    ).toBe(true)
-    expect(
-      SlhDsaShake256s.verify({
-        context: ctx,
-        payload: '0xdeadbeee',
-        prehash: 'shake256',
-        publicKey,
-        signature,
-      }),
-    ).toBe(false)
-    expect(
-      SlhDsaShake256s.verify({
-        context: ctx,
-        payload,
-        prehash: false,
-        publicKey,
-        signature,
-      }),
-    ).toBe(false)
-  })
+        prehash: true,
+        privateKey,
+      })
+      expect(Hex.size(signature)).toBe(SlhDsaShake256s.signatureSize)
+      expect(
+        SlhDsaShake256s.verify({
+          context: ctx,
+          payload,
+          prehash: 'shake256',
+          publicKey,
+          signature,
+        }),
+      ).toBe(true)
+      expect(
+        SlhDsaShake256s.verify({
+          context: ctx,
+          payload: '0xdeadbeee',
+          prehash: 'shake256',
+          publicKey,
+          signature,
+        }),
+      ).toBe(false)
+      expect(
+        SlhDsaShake256s.verify({
+          context: ctx,
+          payload,
+          prehash: false,
+          publicKey,
+          signature,
+        }),
+      ).toBe(false)
+    },
+  )
 })

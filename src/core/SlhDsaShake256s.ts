@@ -146,7 +146,7 @@ export declare namespace fromPrf {
  * Derives an SLH-DSA-SHAKE-256s private key from a BIP-39 mnemonic.
  *
  * This is equivalent to passing `Mnemonic.toSeed(mnemonic, { passphrase })`
- * to {@link ox#SlhDsaShake256s.fromSeed}.
+ * to {@link ox#SlhDsaShake256s.(fromSeed:function)}.
  *
  * @example
  * ```ts twoslash
@@ -533,7 +533,7 @@ export class InvalidContextSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidContextSizeError {
-  /** Options for {@link ox#SlhDsaShake256s.InvalidContextSizeError}. */
+  /** Options for `InvalidContextSizeError`. */
   type Options = {
     /** Received context size. */
     size: number
@@ -552,7 +552,7 @@ export class InvalidExtraEntropySizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidExtraEntropySizeError {
-  /** Options for {@link ox#SlhDsaShake256s.InvalidExtraEntropySizeError}. */
+  /** Options for `InvalidExtraEntropySizeError`. */
   type Options = {
     /** Received extra entropy size. */
     size: number
@@ -571,7 +571,7 @@ export class InvalidPrfSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPrfSizeError {
-  /** Options for {@link ox#SlhDsaShake256s.InvalidPrfSizeError}. */
+  /** Options for `InvalidPrfSizeError`. */
   type Options = {
     /** Received PRF output size. */
     size: number
@@ -590,7 +590,7 @@ export class InvalidPrivateKeySizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidPrivateKeySizeError {
-  /** Options for {@link ox#SlhDsaShake256s.InvalidPrivateKeySizeError}. */
+  /** Options for `InvalidPrivateKeySizeError`. */
   type Options = {
     /** Received private key size. */
     size: number
@@ -609,7 +609,7 @@ export class InvalidSeedSizeError extends Errors.BaseError {
 }
 
 export declare namespace InvalidSeedSizeError {
-  /** Options for {@link ox#SlhDsaShake256s.InvalidSeedSizeError}. */
+  /** Options for `InvalidSeedSizeError`. */
   type Options = {
     /** Received seed size. */
     size: number

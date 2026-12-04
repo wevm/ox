@@ -261,21 +261,28 @@ export function from<
     ),
   }
   if (options.signature) {
-    const sig = options.signature
-    const sigType =
-      typeof sig === 'string'
-        ? SignatureEnvelope.from(sig).type
-        : 'type' in sig
-          ? sig.type
-          : undefined
-    if (sigType === 'slhDsa128' || sigType === 'slhDsa256')
-      throw new SignatureEnvelope.InvalidApprovalError({
-        reason:
-          'SLH-DSA signatures are not allowed in tempo_authorization_list',
-      })
+    assertAuthorizationSignature(options.signature)
     return { ...resolved, signature: options.signature } as never
   }
+  if ('signature' in resolved && resolved.signature)
+    assertAuthorizationSignature(resolved.signature)
   return resolved as never
+}
+
+/** @internal */
+function assertAuthorizationSignature(
+  signature: Hex.Hex | { type?: string | undefined } | undefined,
+): void {
+  if (!signature) return
+  const type =
+    typeof signature === 'string'
+      ? SignatureEnvelope.deserialize(signature).type
+      : signature.type
+  if (type === 'slhDsa128' || type === 'slhDsa256')
+    throw new SignatureEnvelope.InvalidApprovalError({
+      reason:
+        'SLH-DSA signatures are not supported in EIP-7702 authorizations.',
+    })
 }
 
 export declare namespace from {
@@ -333,6 +340,7 @@ export declare namespace from {
 export function fromRpc(authorization: Rpc): Signed {
   const { address, chainId, nonce } = authorization
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
+  assertAuthorizationSignature(signature)
   return {
     address,
     chainId: Number(chainId),
@@ -748,6 +756,7 @@ export declare namespace hash {
  */
 export function toRpc(authorization: Signed): Rpc {
   const { address, chainId, nonce, signature } = authorization
+  assertAuthorizationSignature(signature)
 
   return {
     address,
@@ -822,6 +831,8 @@ export function toTuple<const authorization extends AuthorizationTempo>(
   authorization: authorization,
 ): toTuple.ReturnType<authorization> {
   const { address, chainId, nonce } = authorization
+  if (authorization.signature)
+    assertAuthorizationSignature(authorization.signature)
   const signature = authorization.signature
     ? SignatureEnvelope.serialize(authorization.signature)
     : undefined

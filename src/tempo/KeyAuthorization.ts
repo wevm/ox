@@ -833,6 +833,17 @@ export declare namespace getSignPayload {
  * Returns the canonical unsigned RLP bytes `K` of a {@link ox#KeyAuthorization.KeyAuthorization}
  * used for TIP-1190 HashSLH-DSA signing.
  *
+ * @example
+ * ```ts twoslash
+ * import { KeyAuthorization } from 'ox/tempo'
+ *
+ * const bytes = KeyAuthorization.getSignBytes({
+ *   address: '0x1234567890123456789012345678901234567890',
+ *   chainId: 42429n,
+ *   type: 'slhDsa128',
+ * })
+ * ```
+ *
  * @param authorization - The {@link ox#KeyAuthorization.KeyAuthorization}.
  * @returns The canonical RLP sign bytes.
  */
