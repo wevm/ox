@@ -1,5 +1,33 @@
 # ox
 
+## 1.9.2
+
+### Patch Changes
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiParameters.decode` rejecting its own encoding of zero-width array elements or tuple components (such as `uint256[0][]` or `(string[0], uint256[0])`) that end at the end of the data.
+
+- [#742](https://github.com/wevm/ox/pull/742) [`0910d5d`](https://github.com/wevm/ox/commit/0910d5d71508dccf26f6500638cc13838497b495) Thanks [@jxom](https://github.com/jxom)! - Added a `userVerification` option to `Authentication.verify` (default `'required'`). `metadata.userVerificationRequired` no longer decides whether the UV flag is checked.
+
+  ```diff
+  Authentication.verify({
+    challenge,
+    metadata,
+    publicKey,
+    signature,
+  + userVerification: 'preferred', // to accept assertions without user verification
+  })
+  ```
+
+- [#743](https://github.com/wevm/ox/pull/743) [`323933b`](https://github.com/wevm/ox/commit/323933be3a149f491ba3b5f7f9dd9211e78d3c5d) Thanks [@jxom](https://github.com/jxom)! - Fixed `Execute.decodeData` and `Execute.decodeBatchOfBatchesData` to read `opData` only when the first head word is at least `0x40`, as `ERC7821.sol` does.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - Fixed `SignatureErc8010.unwrap` throwing a native `SyntaxError` instead of `SignatureErc8010.InvalidWrappedSignatureError` for a wrapped signature shorter than its length word and magic bytes.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - `RpcTransport.fromHttp` rejected a JSON-RPC response whose `id` did not match the request `id` (except `id: null` on an error response) with `RpcTransport.ResponseIdMismatchError`, instead of resolving with another request's result.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - `TxEnvelope*.deserialize` rejected integer fields with a leading zero byte, `uint256` fields longer than 32 bytes (`uint64` for the EIP-7702 and authorization `nonce`), integer fields given as RLP lists, and access-list entries that are not `[address, storageKeys]` pairs, as the execution specs do, instead of decoding them to a transaction whose serialization and hash differ from the input.
+
+- [#741](https://github.com/wevm/ox/pull/741) [`a7cf2ab`](https://github.com/wevm/ox/commit/a7cf2ab07a3fa12ad303502ddb3c6169a0636b9a) Thanks [@jxom](https://github.com/jxom)! - Fixed `WebCryptoP256.verify` to left-pad `r` and `s` shorter than 32 bytes, as `P256.verify` does.
+
 ## 1.9.1
 
 ### Patch Changes
