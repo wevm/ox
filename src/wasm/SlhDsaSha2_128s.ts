@@ -3,7 +3,6 @@ import { overrides } from '../core/internal/slhDsa.js'
 import type * as internal from './internal/instantiate.js'
 import * as slhdsa from './internal/slhdsa.js'
 
-export * from '../core/SlhDsaSha2_128s.js'
 export { MemoryError } from './internal/instantiate.js'
 export { InvalidInputError } from './internal/slhdsa.js'
 
@@ -53,9 +52,10 @@ export declare namespace engine {
  * @example
  * ```ts twoslash
  * // @noErrors
- * import { SlhDsaSha2_128s } from 'ox/wasm'
+ * import { SlhDsaSha2_128s } from 'ox'
+ * import { SlhDsaSha2_128s as Wasm } from 'ox/wasm'
  *
- * await SlhDsaSha2_128s.install()
+ * await Wasm.install()
  *
  * SlhDsaSha2_128s.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
  * ```
