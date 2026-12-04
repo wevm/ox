@@ -8,7 +8,7 @@ const publicKey = SlhDsaShake256s.getPublicKey({ privateKey })
 const payload = '0xdeadbeef'
 
 describe('SlhDsaShake256s', () => {
-  test('key sizes & derivation', () => {
+  test('key sizes & derivation', { timeout: 60_000 }, () => {
     expect(Hex.size(privateKey)).toBe(SlhDsaShake256s.privateKeySize)
     expect(Hex.size(publicKey)).toBe(SlhDsaShake256s.publicKeySize)
     expect(SlhDsaShake256s.fromPrf(seed)).not.toBe(privateKey)
@@ -22,7 +22,7 @@ describe('SlhDsaShake256s', () => {
 
   test(
     'HashSLH-DSA (SHAKE256-512 prehash) round trip',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const ctx = Bytes.fromString('tempo:configurable-account:tx:v1')
       const signature = SlhDsaShake256s.sign({

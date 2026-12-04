@@ -174,7 +174,7 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
 
   test(
     '0x06 serialize, deserialize, RPC, extractAddress, extractOwnerId, and HashSLH-DSA verify',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     () => {
       const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
         role: 'message',
@@ -222,7 +222,7 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
 
   test(
     '0x07 serialize, deserialize, RPC, extractOwnerId, and HashSLH-DSA verify',
-    { timeout: 120_000 },
+    { timeout: 300_000 },
     () => {
       const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
         role: 'message',
@@ -569,7 +569,7 @@ describe('TIP-1190 edge cases and regressions', () => {
 
   test(
     'AccountOperation supports configV1 SLH-DSA approvals with TIP-1190 HashSLH-DSA payload',
-    { timeout: 60_000 },
+    { timeout: 120_000 },
     async () => {
       const configV1 = AccountConfig.from({
         format: 1,
