@@ -13,6 +13,8 @@ describe('engine', () => {
         "MlDsa44",
         "Mnemonic",
         "Secp256k1",
+        "SlhDsaSha2_128s",
+        "SlhDsaShake256s",
         "X25519",
       ]
     `)
@@ -44,6 +46,8 @@ describe('install', () => {
         "MlDsa44",
         "Mnemonic",
         "Secp256k1",
+        "SlhDsaSha2_128s",
+        "SlhDsaShake256s",
         "X25519",
       ]
     `)
@@ -70,48 +74,60 @@ describe('install', () => {
         ]),
       ),
     ).toMatchInlineSnapshot(`
-        {
-          "Ed25519": [
-            "getPublicKey",
-            "sign",
-            "toMontgomerySecret",
-            "verify",
-          ],
-          "Hash": [
-            "blake3",
-            "createBlake3",
-            "createHmacSha256",
-            "createKeccak256",
-            "createRipemd160",
-            "createSha256",
-            "hmacSha256",
-            "keccak256",
-            "ripemd160",
-            "sha256",
-          ],
-          "Keystore": [
-            "pbkdf2Sha256",
-          ],
-          "MlDsa44": [
-            "getPublicKey",
-            "sign",
-            "verify",
-          ],
-          "Mnemonic": [
-            "toSeed",
-          ],
-          "Secp256k1": [
-            "getPublicKey",
-            "getSharedSecret",
-            "recoverPublicKey",
-            "sign",
-            "verify",
-          ],
-          "X25519": [
-            "getPublicKey",
-            "getSharedSecret",
-          ],
-        }
-      `)
+      {
+        "Ed25519": [
+          "getPublicKey",
+          "sign",
+          "toMontgomerySecret",
+          "verify",
+        ],
+        "Hash": [
+          "blake3",
+          "createBlake3",
+          "createHmacSha256",
+          "createKeccak256",
+          "createRipemd160",
+          "createSha256",
+          "hmacSha256",
+          "keccak256",
+          "ripemd160",
+          "sha256",
+        ],
+        "Keystore": [
+          "pbkdf2Sha256",
+        ],
+        "MlDsa44": [
+          "getPublicKey",
+          "sign",
+          "verify",
+        ],
+        "Mnemonic": [
+          "toSeed",
+        ],
+        "Secp256k1": [
+          "getPublicKey",
+          "getSharedSecret",
+          "recoverPublicKey",
+          "sign",
+          "verify",
+        ],
+        "SlhDsaSha2_128s": [
+          "keygen",
+          "randomSecretKey",
+          "sign",
+          "verify",
+        ],
+        "SlhDsaShake256s": [
+          "keygen",
+          "randomSecretKey",
+          "sign",
+          "verify",
+        ],
+        "X25519": [
+          "getPublicKey",
+          "getSharedSecret",
+        ],
+      }
+    `)
   })
 })
