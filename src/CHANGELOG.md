@@ -1,5 +1,11 @@
 # ox
 
+## 0.16.1
+
+### Patch Changes
+
+- [#760](https://github.com/wevm/ox/pull/760) [`17736ae`](https://github.com/wevm/ox/commit/17736ae6ead3182a0a805486f444e4848206a419) Thanks [@jxom](https://github.com/jxom)! - Added `LeanSphincs`, the leanSPHINCS post-quantum signature scheme of EIP-8504, checked against its Lean specification.
+
 ## 0.16.0
 
 ### Minor Changes
