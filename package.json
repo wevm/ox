@@ -178,7 +178,7 @@
   "name": "ox",
   "description": "Ethereum Standard Library",
   "type": "module",
-  "version": "1.9.2",
+  "version": "1.9.3",
   "main": "./dist/index.js",
   "sideEffects": false,
   "license": "MIT",
