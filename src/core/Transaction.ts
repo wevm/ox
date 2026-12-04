@@ -209,10 +209,8 @@ export type Eip8141<
       : Frame.Frame<bigintType>)[]
     /** Effective gas price. */
     gasPrice?: bigintType | undefined
-    /** Maximum fee per blob gas. */
-    maxFeePerBlobGas: bigintType
-    /** Maximum fee per gas. */
-    maxFeePerGas: bigintType
+    /** Maximum total fee across execution, state, and blob gas. */
+    maxFee: bigintType
     /** Maximum priority fee per gas. */
     maxPriorityFeePerGas: bigintType
     /** EIP-8250 domains sharing the transaction's `nonce` sequence. */
@@ -382,6 +380,7 @@ export function fromRpc<
         ? BigInt(transaction.chainId)
         : Number(transaction.chainId)
   if (transaction.gasPrice) transaction_.gasPrice = BigInt(transaction.gasPrice)
+  if (transaction.maxFee) transaction_.maxFee = BigInt(transaction.maxFee)
   if (transaction.maxFeePerBlobGas)
     transaction_.maxFeePerBlobGas = BigInt(transaction.maxFeePerBlobGas)
   if (transaction.maxFeePerGas)
@@ -499,6 +498,8 @@ export function toRpc(
   if (transaction.chainId) rpc.chainId = Hex.fromNumber(transaction.chainId)
   if (typeof transaction.gasPrice === 'bigint')
     rpc.gasPrice = Hex.fromNumber(transaction.gasPrice)
+  if (typeof transaction.maxFee === 'bigint')
+    rpc.maxFee = Hex.fromNumber(transaction.maxFee)
   if (typeof transaction.maxFeePerBlobGas === 'bigint')
     rpc.maxFeePerBlobGas = Hex.fromNumber(transaction.maxFeePerBlobGas)
   if (typeof transaction.maxFeePerGas === 'bigint')
