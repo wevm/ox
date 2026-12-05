@@ -244,8 +244,9 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
         }),
       ).toBe(false)
 
-      // RPC round trip
+      // RPC round trip, tagged `slhDsa128s` like the node
       const rpc = SignatureEnvelope.toRpc(envelope)
+      expect(rpc.type).toBe('slhDsa128s')
       expect(SignatureEnvelope.fromRpc(rpc)).toEqual(envelope)
     },
   )
@@ -427,6 +428,23 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
     expect(Hash.keccak256(signBytes)).toBe(
       KeyAuthorization.getSignPayload(auth),
     )
+
+    // The node names the key type and its SLH-DSA signature `slhDsa128s`
+    const signed = KeyAuthorization.from(auth, {
+      signature: SignatureEnvelope.from({
+        publicKey: pk128,
+        signature: dummySig128,
+        type: 'slhDsa128',
+      }),
+    })
+    const decoded = KeyAuthorization.fromRpc({
+      ...KeyAuthorization.toRpc(signed),
+      keyType: 'slhDsa128s',
+    })
+    expect([decoded.type, decoded.signature.type]).toEqual([
+      'slhDsa128',
+      'slhDsa128',
+    ])
 
     // 0x07 rejected as direct KeyAuthorization root signer
     const env256 = SignatureEnvelope.from({

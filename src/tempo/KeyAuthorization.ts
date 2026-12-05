@@ -160,8 +160,8 @@ export type Rpc = {
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
       account?: Address.Address | null | undefined
-      /** Primitive key type. */
-      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'>
+      /** Primitive key type. The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`. */
+      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'slhDsa128s'
     }
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
@@ -591,7 +591,12 @@ export function fromRpc(authorization: Rpc): Signed {
   const witness = authorization.witness ?? undefined
   const isAdmin = authorization.isAdmin ?? undefined
   const account = authorization.account ?? undefined
-  const type = keyType === 'configurableAccount' ? 'configurable' : keyType
+  const type =
+    keyType === 'configurableAccount'
+      ? 'configurable'
+      : keyType === 'slhDsa128s'
+        ? 'slhDsa128'
+        : keyType
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
   assertSignature(signature)
   if (witness !== undefined) assertWitness(witness)
