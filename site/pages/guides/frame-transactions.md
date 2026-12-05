@@ -8,8 +8,8 @@ description: Build, sign, and send EIP-8141 frame transactions with Ox.
 
 Use [`TxEnvelopeEip8141`](/api/TxEnvelopeEip8141) to build a transaction containing
 multiple [`Frame`](/api/Frame) calls. Each frame has its own execution mode, target,
-calldata, value, and gas budgets. The transaction carries a shared
-[`FrameSignature`](/api/FrameSignature) list rather than an outer ECDSA signature.
+calldata, value, and gas budgets. Signatures travel as [`FrameProof`](/api/FrameProof)
+proofs, encoded as leading proof frames, rather than an outer ECDSA signature.
 
 :::warning
 [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) is a draft. Sending these
@@ -19,8 +19,9 @@ support.
 
 ## Build, Sign & Send
 
-Create a verification frame that approves execution and payment, followed by a sender
-frame that transfers value. Omitting a frame's `to` selects the transaction sender.
+Add a proof that claims the sender signed the transaction, then a
+verification frame that approves execution and payment, followed by a sender frame
+that transfers value. Omitting a frame's `to` selects the transaction sender.
 
 The example assumes a chain ID, sender nonce, and configured RPC transport. Choose
 fees and per-frame budgets for your network; the values below illustrate the flow
@@ -29,6 +30,7 @@ on a development network.
 ```ts twoslash
 import {
   Address,
+  FrameProof,
   Hex,
   RpcTransport,
   Secp256k1,
@@ -44,6 +46,7 @@ declare const rpc: RpcTransport.Http
 
 const sender = Address.fromPublicKey(Secp256k1.getPublicKey({ privateKey }))
 
+const proof = FrameProof.from({ key: sender, verifier: 'secp256k1' })
 const envelope = TxEnvelopeEip8141.from({
   chainId,
   frames: [
@@ -62,17 +65,26 @@ const envelope = TxEnvelopeEip8141.from({
   maxFee: Value.fromEther('0.01'),
   maxPriorityFeePerGas: Value.fromGwei('1'),
   nonce,
+  proofs: [proof],
   sender,
-  signatures: [{ scheme: 'secp256k1' }],
 })
 
-const signature = Secp256k1.sign({
+const { r, s, yParity } = Secp256k1.sign({
   payload: TxEnvelopeEip8141.getSignPayload(envelope),
   privateKey,
 })
 const signed = TxEnvelopeEip8141.from({
   ...envelope,
-  signatures: [{ scheme: 'secp256k1', signature }],
+  proofs: [
+    {
+      ...proof,
+      proof: Hex.concat(
+        Hex.fromNumber(yParity, { size: 1 }),
+        Hex.fromNumber(r, { size: 32 }),
+        Hex.fromNumber(s, { size: 32 }),
+      ),
+    },
+  ],
 })
 
 const hash = await rpc.request({
@@ -101,22 +113,28 @@ an atomic batch merely by sharing a transaction. Use `flags: 'atomicBatch'` on e
 frame that joins the following frame to the batch, leaving the final frame unflagged.
 Verification frames cannot be part of an atomic batch.
 
-### Sign the Complete Envelope
+### Sign with Proofs
 
-Create the signature entries before calling `getSignPayload`, including their schemes
-and any explicit signers. An empty `payload`, the default, selects the canonical
-transaction signing hash, which commits to each such signature's byte length but not
-its bytes. Unsigned `secp256k1` and `p256` entries commit to 65 and 128 bytes, so
-attaching the resulting signature preserves that hash. Changing frames, fees, nonce,
-signature metadata, or an `arbitrary` signature's length requires signing again.
+A proof asserts the claim `(verifier, key, message)` and carries the witness the
+verifier checks. The envelope's `proofs` are encoded as proof frames (mode `3`) ahead of
+its `frames`, and `VERIFY` code checks their claims. On-chain frame indices, such as
+those of frame receipts, count the proof frames first. An account without code approves
+when the transaction proves a `secp256k1` claim for its address over the signature hash.
+
+`FrameProof.from` targets a protocol verifier by name: `'secp256k1'` (key: signer
+address, proof: `v || r || s`), `'p256'` (key: public key address, proof:
+`r || s || x || y`), or `'leanSphincs'` (key: public key, proof: 7740-byte signature).
+It defaults `executionGas` to the verifier's cost and `proof` to a zero placeholder of
+the right length. Pass an address to use a contract verifier instead.
+
+Omitting `message` claims the signature hash returned by `getSignPayload`. That hash
+replaces each proof with its byte length, so sign with the placeholder and attach the
+proof afterwards. Set `commit` with an explicit `message` to commit to the proof's
+digest as well. Changing frames, fees, nonce, a claim, or a proof's length requires
+signing again.
 
 `maxFee` is the total budget, in wei, for the transaction's execution, state, and blob
 gas. `maxPriorityFeePerGas` sets the tip per gas within that budget.
-
-Signature entries do not correspond to frames by array position. They form a shared
-list available to account verification logic. `FrameSignature.from` supports
-`'arbitrary'`, `'secp256k1'`, and `'p256'`; omitting `scheme` selects `'arbitrary'`.
-Use an explicit 32-byte `payload` only when the account expects a separate digest.
 
 ## Select Nonce Domains
 
@@ -142,8 +160,8 @@ legacy account nonce. Sequences must be nonnegative 64-bit integers. A sequence 
 these constraints locally; the execution client checks each domain's current sequence
 and account authorization.
 
-Omitting `nonceKeys` preserves the original seven-field EIP-8141 encoding. Explicit
-keys, including `[]`, select the eight-field EIP-8250 encoding. Use `[]` for the
+Omitting `nonceKeys` preserves the six-field EIP-8141 encoding. Explicit keys,
+including `[]`, select the seven-field EIP-8250 encoding. Use `[]` for the
 legacy nonce domain after activation. Ox does not infer network activation or add
 keys automatically. Both keys and sequence affect transaction and signing hashes.
 
@@ -155,10 +173,8 @@ gas for nonce storage; supply budgets appropriate for the network.
 ## Convert RPC Data
 
 [`TxEnvelopeEip8141.toRpc`](/api/TxEnvelopeEip8141/toRpc) converts `sender` to
-`from`, frame `to` to `target`, and signature `payload` to `msg`. Frame gas fields
-remain `executionGas` and `stateGas`. RPC frame modes, flags, signature schemes,
-and gas and fee quantities are hex strings. Protocol signature placeholders omit
-`signature`.
+`from` and frame `to` to `target`. Frame gas fields remain `executionGas` and
+`stateGas`. RPC frame modes, flags, and gas and fee quantities are hex strings.
 
 ```ts twoslash
 import { TxEnvelopeEip8141 } from 'ox'

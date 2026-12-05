@@ -119,6 +119,10 @@ export function assert(frame: Frame): void {
     value = 0n,
   } = frame
   const mode = typeof modeValue === 'string' ? modes[modeValue] : modeValue
+  if (mode === 3)
+    throw new InvalidError(
+      'Proof frames must lead the frame list and are represented by FrameProof.',
+    )
   if (!Number.isInteger(mode) || mode < 0 || mode > 2)
     throw new InvalidError('mode must be a supported name or 0, 1, or 2.')
   const flags_ = typeof flagsValue === 'string' ? flags[flagsValue] : flagsValue

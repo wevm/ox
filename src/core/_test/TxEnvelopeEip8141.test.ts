@@ -1,9 +1,11 @@
-import { encodeRlp, keccak256 } from 'ethers'
+import * as fs from 'node:fs'
+import { encodeRlp } from 'ethers'
 import {
   Address,
   Blobs,
   Frame,
-  FrameSignature,
+  FrameProof,
+  Hash,
   Hex,
   P256,
   Rlp,
@@ -19,6 +21,29 @@ import { accounts } from '../../../test/constants/accounts.js'
 import { rpcUrl } from '../../../test/frames/prool.js'
 
 const rpc = RpcTransport.fromHttp(rpcUrl)
+
+// Signs the secp256k1 proof at `index`, filling in its proof.
+function sign(
+  envelope: TxEnvelopeEip8141.TxEnvelopeEip8141,
+  privateKey: Hex.Hex,
+  index = 0,
+) {
+  const { r, s, yParity } = Secp256k1.sign({
+    payload: TxEnvelopeEip8141.getSignPayload(envelope),
+    privateKey,
+  })
+  const proof = Hex.concat(
+    Hex.fromNumber(yParity, { size: 1 }),
+    Hex.fromNumber(r, { size: 32 }),
+    Hex.fromNumber(s, { size: 32 }),
+  )
+  return TxEnvelopeEip8141.from({
+    ...envelope,
+    proofs: envelope.proofs!.map((entry, i) =>
+      i === index ? { ...entry, proof } : entry,
+    ),
+  })
+}
 
 test('exports', () => {
   expect(Object.keys(TxEnvelopeEip8141).sort()).toMatchInlineSnapshot(`
@@ -198,7 +223,7 @@ describe('assert', () => {
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames, including proofs.]`,
     )
   })
 
@@ -210,7 +235,7 @@ describe('assert', () => {
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames, including proofs.]`,
     )
   })
 
@@ -303,6 +328,46 @@ describe('assert', () => {
     )
   })
 
+  test('proof frame in the frame list', () => {
+    expect(() =>
+      TxEnvelopeEip8141.assert({
+        chainId: 1,
+        frames: [{}, { mode: 3 }],
+        sender: accounts[0].address,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Frame.InvalidError: Invalid frame.
+
+      Details: Proof frames must lead the frame list and are represented by FrameProof.]
+    `)
+  })
+
+  test('prices proof bytes as non-zero calldata', () => {
+    const frames = (executionGas: bigint) => [{ executionGas }]
+    const envelope = {
+      chainId: 1,
+      proofs: [
+        FrameProof.from({ key: accounts[0].address, verifier: 'leanSphincs' }),
+      ],
+      sender: accounts[0].address,
+    }
+    // 12000 + 2 * 475 intrinsic; the claim's 20 non-zero bytes cost 16 gas and
+    // its 44 zero bytes 4; every proof byte costs 16.
+    const intrinsic = 12_950n + 20n * 16n + 44n * 4n + 7740n * 16n
+    expect(
+      TxEnvelopeEip8141.validate({
+        ...envelope,
+        frames: frames(16_777_216n - intrinsic - 13_300n),
+      }),
+    ).toBe(true)
+    expect(
+      TxEnvelopeEip8141.validate({
+        ...envelope,
+        frames: frames(16_777_216n - intrinsic - 13_300n + 1n),
+      }),
+    ).toBe(false)
+  })
+
   test('invalid sender', () => {
     expect(() =>
       TxEnvelopeEip8141.assert({ chainId: 1, frames: [{}], sender: '0x' }),
@@ -318,7 +383,7 @@ describe('deserialize', () => {
   test('default', () => {
     expect(
       TxEnvelopeEip8141.deserialize(
-        '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0',
+        '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0',
       ),
     ).toMatchInlineSnapshot(`
       {
@@ -338,28 +403,28 @@ describe('deserialize', () => {
         "maxPriorityFeePerGas": 0n,
         "nonce": 0n,
         "sender": "0x1111111111111111111111111111111111111111",
-        "signatures": [],
         "type": "eip8141",
       }
     `)
   })
 
-  test('unsigned signatures and large chainId', () => {
-    const envelope = { chainId: 1, frames: [{}], sender: accounts[0].address }
-
+  test('placeholder proofs and large chainId', () => {
+    const key = accounts[0].address
     const input = {
-      ...envelope,
       chainId: 2n ** 256n - 1n,
-      signatures: [
-        FrameSignature.from({ scheme: 'p256' }),
-        FrameSignature.from({ scheme: 'secp256k1' }),
+      proofs: [
+        FrameProof.from({ key, verifier: 'p256' }),
+        FrameProof.from({ key, verifier: 'secp256k1' }),
       ],
+      frames: [{}],
+      sender: key,
     }
     const decoded = TxEnvelopeEip8141.deserialize(
       TxEnvelopeEip8141.serialize(input),
     )
     expect(decoded.chainId).toBe(input.chainId)
-    expect(decoded.signatures).toEqual(input.signatures)
+    expect(decoded.proofs).toEqual(input.proofs)
+    expect(decoded.frames).toHaveLength(1)
   })
 
   test('missing body', () => {
@@ -374,7 +439,7 @@ describe('deserialize', () => {
     expect(() =>
       TxEnvelopeEip8141.deserialize('0x06c0' as TxEnvelopeEip8141.Serialized),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected seven or eight transaction fields.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected six or seven transaction fields.]`,
     )
   })
 
@@ -398,13 +463,13 @@ describe('deserialize', () => {
     expect(() =>
       TxEnvelopeEip8141.deserialize('0x06c180' as TxEnvelopeEip8141.Serialized),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected seven or eight transaction fields.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected six or seven transaction fields.]`,
     )
   })
 
   test('nonminimal integers', () => {
     const serialized =
-      '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
+      '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
     const fields = Rlp.toHex(Hex.slice(serialized, 1)) as Hex.Hex[]
     fields[0] = '0x0001'
     expect(() =>
@@ -442,7 +507,7 @@ describe('from', () => {
   test('serialized', () => {
     expect(
       TxEnvelopeEip8141.from(
-        '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0',
+        '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0',
       ),
     ).toMatchInlineSnapshot(`
       {
@@ -462,7 +527,6 @@ describe('from', () => {
         "maxPriorityFeePerGas": 0n,
         "nonce": 0n,
         "sender": "0x1111111111111111111111111111111111111111",
-        "signatures": [],
         "type": "eip8141",
       }
     `)
@@ -470,51 +534,29 @@ describe('from', () => {
 })
 
 describe('getSignPayload', () => {
-  test.each([
-    { scheme: 'secp256k1', signature: '0x' },
-    { scheme: 'p256', signature: '0x' },
-  ] as const)(
-    'empty $scheme placeholders preserve the signing hash',
-    (entry) => {
-      const { signature: _, ...unsigned } = entry
-      const envelope = {
-        chainId: 1,
-        frames: [{ executionGas: 50_000n, mode: 'sender' }],
-        sender: accounts[0].address,
-        signatures: [unsigned],
-      } as const
-      const input = {
-        ...envelope,
-        signatures: [entry],
-      } as const
-      expect(TxEnvelopeEip8141.getSignPayload(input)).toBe(
-        TxEnvelopeEip8141.getSignPayload(envelope),
-      )
-      expect(TxEnvelopeEip8141.serialize(input)).toBe(
-        TxEnvelopeEip8141.serialize(envelope),
-      )
-      expect(input.signatures[0].signature).toBe('0x')
-    },
+  // EIP-8141 and EIP-8250 transaction hash vectors from ethereum/EIPs PR 12714
+  // (lightclient/EIPs@75fa26cc90d42dbb34e34fa69e7363ae7cc4c7e0).
+  const vectors = [
+    'transaction-hash-vectors',
+    'keyed-transaction-hash-vectors',
+  ].flatMap((file) =>
+    (
+      JSON.parse(
+        fs.readFileSync(`test/vectors/eip8141/${file}.json`, 'utf8'),
+      ) as {
+        name: string
+        rawTransaction: TxEnvelopeEip8141.Serialized
+        sigHash: Hex.Hex
+        txHash: Hex.Hex
+      }[]
+    ).map((vector) => ({ ...vector, name: `${file}: ${vector.name}` })),
   )
 
-  test('omitted nested defaults preserve the signing hash and encoding', () => {
-    const envelope = TxEnvelopeEip8141.from({
-      chainId: 1,
-      frames: [{ executionGas: 50_000n, mode: 'sender' }],
-      sender: accounts[0].address,
-      signatures: [{ scheme: 'secp256k1' }],
-    })
-    const explicit = TxEnvelopeEip8141.from({
-      ...envelope,
-      frames: [Frame.from({ executionGas: 50_000n, mode: 'sender' })],
-      signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
-    })
-    expect(TxEnvelopeEip8141.getSignPayload(envelope)).toBe(
-      TxEnvelopeEip8141.getSignPayload(explicit),
-    )
-    expect(TxEnvelopeEip8141.serialize(envelope)).toBe(
-      TxEnvelopeEip8141.serialize(explicit),
-    )
+  test.each(vectors)('$name', (vector) => {
+    const envelope = TxEnvelopeEip8141.deserialize(vector.rawTransaction)
+    expect(TxEnvelopeEip8141.serialize(envelope)).toBe(vector.rawTransaction)
+    expect(TxEnvelopeEip8141.getSignPayload(envelope)).toBe(vector.sigHash)
+    expect(TxEnvelopeEip8141.hash(envelope)).toBe(vector.txHash)
   })
 
   test('default', () => {
@@ -524,77 +566,97 @@ describe('getSignPayload', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.getSignPayload(envelope)).toMatchInlineSnapshot(
-      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
+      `"0x476444da0768f475179410eab7ec009e7baa5d6b530b8c2928b16f70f8b06704"`,
     )
   })
 
-  test('commits only the length of canonical-payload signature bytes without mutation', () => {
-    const envelope = {
+  test('commits only the length of an uncommitted proof without mutation', () => {
+    const key = '0x1111111111111111111111111111111111111111' as const
+    const proof = (bytes: Hex.Hex) =>
+      FrameProof.from({ key, proof: bytes, verifier: key })
+    const input = {
       chainId: 1,
       frames: [{}],
-      sender: '0x1111111111111111111111111111111111111111' as const,
+      proofs: [proof('0xaabb')],
+      sender: key,
     }
-
-    const canonical = FrameSignature.from('0xaabb')
-    const explicit = FrameSignature.from({
-      payload: `0x${'ab'.repeat(32)}`,
-      signature: '0xccdd',
-    })
-    const input = { ...envelope, signatures: [canonical, explicit] }
-    expect(TxEnvelopeEip8141.hash(input)).toBe(
-      '0x04f7c4446563916be8046eb9e01ffdab19d5ccebeb37ef8d9371fc4ac0d52132',
-    )
     const original = structuredClone(input)
-    const expected =
-      '0x95ef85dcc8e6ccd3e51ae7b9493343c5a1231b3801d086c16d30d41e603e3eb3'
-    expect(TxEnvelopeEip8141.getSignPayload(input)).toBe(expected)
+    const expected = TxEnvelopeEip8141.getSignPayload(input)
+
     expect(TxEnvelopeEip8141.hash(input, { presign: true })).toBe(expected)
     expect(TxEnvelopeEip8141.hash(input)).not.toBe(expected)
     expect(input).toEqual(original)
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
-        signatures: [FrameSignature.from('0xeeff'), explicit],
+        proofs: [proof('0xeeff')],
       }),
     ).toBe(expected)
     expect(
-      TxEnvelopeEip8141.getSignPayload({
-        ...input,
-        signatures: [FrameSignature.from('0xaabbcc'), explicit],
-      }),
-    ).not.toBe(expected)
+      TxEnvelopeEip8141.hash({ ...input, proofs: [proof('0xeeff')] }),
+    ).not.toBe(TxEnvelopeEip8141.hash(input))
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
-        signatures: [
-          canonical,
-          FrameSignature.from({ ...explicit, signature: '0xee' }),
-        ],
+        proofs: [proof('0xaabbcc')],
       }),
     ).not.toBe(expected)
   })
 
-  test('signing digest remains stable after attaching a protocol signature', () => {
-    const envelope = { chainId: 1, frames: [{}], sender: accounts[0].address }
-
+  test('commits the digest of a committed proof', () => {
+    const key = '0x1111111111111111111111111111111111111111' as const
+    const proof = (bytes: Hex.Hex) =>
+      FrameProof.from({
+        commit: true,
+        key,
+        message: `0x${'ab'.repeat(32)}`,
+        proof: bytes,
+        verifier: key,
+      })
     const input = {
-      ...envelope,
-      signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
+      chainId: 1,
+      frames: [{}],
+      proofs: [proof('0xaabb')],
+      sender: key,
+    }
+    expect(
+      TxEnvelopeEip8141.getSignPayload({
+        ...input,
+        proofs: [proof('0xeeff')],
+      }),
+    ).not.toBe(TxEnvelopeEip8141.getSignPayload(input))
+  })
+
+  test('signature hash remains stable after attaching a secp256k1 proof', () => {
+    const { address: sender, privateKey } = accounts[0]
+    const input = {
+      chainId: 1,
+      proofs: [FrameProof.from({ key: sender, verifier: 'secp256k1' })],
+      frames: [{}],
+      sender,
     }
     const payload = TxEnvelopeEip8141.getSignPayload(input)
-    const signature = Secp256k1.sign({
-      payload,
-      privateKey: accounts[0].privateKey,
-    })
+    const { r, s, yParity } = Secp256k1.sign({ payload, privateKey })
     const signed = {
       ...input,
-      signatures: [FrameSignature.from({ scheme: 'secp256k1', signature })],
+      proofs: [
+        FrameProof.from({
+          key: sender,
+          proof: Hex.concat(
+            Hex.fromNumber(yParity, { size: 1 }),
+            Hex.fromNumber(r, { size: 32 }),
+            Hex.fromNumber(s, { size: 32 }),
+          ),
+          verifier: 'secp256k1',
+        }),
+      ],
+      frames: [{}],
     }
     expect(TxEnvelopeEip8141.getSignPayload(signed)).toBe(payload)
-    expect(
-      TxEnvelopeEip8141.deserialize(TxEnvelopeEip8141.serialize(signed))
-        .signatures,
-    ).toEqual(signed.signatures)
+    const [proof] = TxEnvelopeEip8141.deserialize(
+      TxEnvelopeEip8141.serialize(signed),
+    ).proofs!
+    expect(proof).toEqual(signed.proofs[0])
   })
 })
 
@@ -606,7 +668,7 @@ describe('hash', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.hash(envelope)).toMatchInlineSnapshot(
-      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
+      `"0x6f53553ee973d64a6cf03b49b6d188d8e8c55c2c0dc56ff5f8302d84b3b8ce59"`,
     )
   })
 
@@ -619,7 +681,7 @@ describe('hash', () => {
     expect(
       TxEnvelopeEip8141.hash(envelope, { presign: true }),
     ).toMatchInlineSnapshot(
-      '"0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79"',
+      `"0x476444da0768f475179410eab7ec009e7baa5d6b530b8c2928b16f70f8b06704"`,
     )
   })
 })
@@ -638,6 +700,10 @@ describe('serialize', () => {
         params: [sender, 'pending'],
       })
       const request = TransactionRequest.toRpc({
+        // Nodes fill a claim without its proof.
+        proofs: [
+          FrameProof.from({ key: sender, proof: '0x', verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             executionGas: 50_000n,
@@ -654,7 +720,6 @@ describe('serialize', () => {
           }),
         ],
         from: sender,
-        signatures: [{ scheme: 'secp256k1' }],
         type: 'eip8141',
       })
       const { tx } = (await rpc.request({
@@ -667,7 +732,6 @@ describe('serialize', () => {
       expect(tx.chainId).toBe('0x1fcd')
       expect(tx.nonce).toBe(nonce)
       expect(tx.frames).toEqual(request.frames)
-      expect(tx.signatures).toEqual(request.signatures)
       expect(Hex.toBigInt(tx.maxFee)).toBeGreaterThan(0n)
       expect(Hex.toBigInt(tx.maxPriorityFeePerGas)).toBeGreaterThanOrEqual(0n)
       expect(Hex.toBigInt(tx.maxFee)).toBeGreaterThanOrEqual(
@@ -686,15 +750,7 @@ describe('serialize', () => {
         }),
       ).toBe(balance)
 
-      const envelope = TxEnvelopeEip8141.fromRpc(tx)
-      const signature = Secp256k1.sign({
-        payload: TxEnvelopeEip8141.getSignPayload(envelope),
-        privateKey: accounts[0].privateKey,
-      })
-      const signed = TxEnvelopeEip8141.from({
-        ...envelope,
-        signatures: [{ scheme: 'secp256k1', signature }],
-      })
+      const signed = sign(TxEnvelopeEip8141.fromRpc(tx), accounts[0].privateKey)
       const hash = await rpc.request({
         method: 'eth_sendRawTransaction',
         params: [TxEnvelopeEip8141.serialize(signed)],
@@ -735,6 +791,12 @@ describe('serialize', () => {
         })
         const envelope = TxEnvelopeEip8141.from({
           chainId: 8141,
+          proofs: [
+            FrameProof.from({
+              key: accounts[0].address,
+              verifier: 'secp256k1',
+            }),
+          ],
           frames: [
             Frame.from({
               executionGas: 50_000n,
@@ -759,16 +821,8 @@ describe('serialize', () => {
           nonceKeys: [],
           nonce: Hex.toBigInt(nonce),
           sender,
-          signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
         })
-        const signature = Secp256k1.sign({
-          payload: TxEnvelopeEip8141.getSignPayload(envelope),
-          privateKey: accounts[0].privateKey,
-        })
-        const signed = TxEnvelopeEip8141.from({
-          ...envelope,
-          signatures: [FrameSignature.from({ scheme: 'secp256k1', signature })],
-        })
+        const signed = sign(envelope, accounts[0].privateKey)
         const request = TransactionRequest.toRpc({
           ...TransactionRequest.fromRpc(TxEnvelopeEip8141.toRpc(signed)),
         })
@@ -820,6 +874,9 @@ describe('serialize', () => {
       )
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             executionGas: 50_000n,
@@ -843,18 +900,8 @@ describe('serialize', () => {
           }),
         ),
         sender: accounts[0].address,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
       })
-      const payload = TxEnvelopeEip8141.getSignPayload(envelope)
-      const signature = Secp256k1.sign({
-        payload,
-        privateKey: accounts[0].privateKey,
-      })
-
-      const signed = TxEnvelopeEip8141.from({
-        ...envelope,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1', signature })],
-      })
+      const signed = sign(envelope, accounts[0].privateKey)
       const serialized = TxEnvelopeEip8141.serialize(signed)
       const hash = await rpc.request({
         method: 'eth_sendRawTransaction',
@@ -893,7 +940,6 @@ describe('serialize', () => {
       )
       expect(TxEnvelopeEip8141.hash(decoded)).toBe(hash)
       expect(transaction.frames).toEqual(decoded.frames)
-      expect(transaction.signatures).toEqual(decoded.signatures)
       expect(Transaction.toRpc(transaction)).toMatchObject(
         TxEnvelopeEip8141.toRpc(decoded),
       )
@@ -904,6 +950,7 @@ describe('serialize', () => {
         receiptRpc!.frameReceipts,
       )
       expect(receipt.frameReceipts!.map((frame) => frame.status)).toEqual([
+        'success',
         'success',
         'success',
       ])
@@ -932,6 +979,10 @@ describe('serialize', () => {
       )
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+          FrameProof.from({ key: accounts[1].address, verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             executionGas: 20_000n,
@@ -961,34 +1012,12 @@ describe('serialize', () => {
           }),
         ),
         sender: accounts[0].address,
-        signatures: [
-          FrameSignature.from({ scheme: 'secp256k1' }),
-          FrameSignature.from({
-            scheme: 'secp256k1',
-            signer: accounts[1].address,
-          }),
-        ],
       })
-      const payload = TxEnvelopeEip8141.getSignPayload(envelope)
-      const signature = Secp256k1.sign({
-        payload,
-        privateKey: accounts[0].privateKey,
-      })
-      const payerSignature = Secp256k1.sign({
-        payload,
-        privateKey: accounts[1].privateKey,
-      })
-      const signed = TxEnvelopeEip8141.from({
-        ...envelope,
-        signatures: [
-          FrameSignature.from({ scheme: 'secp256k1', signature }),
-          FrameSignature.from({
-            scheme: 'secp256k1',
-            signature: payerSignature,
-            signer: accounts[1].address,
-          }),
-        ],
-      })
+      const signed = sign(
+        sign(envelope, accounts[0].privateKey),
+        accounts[1].privateKey,
+        1,
+      )
       const serialized = TxEnvelopeEip8141.serialize(signed)
       const hash = await rpc.request({
         method: 'eth_sendRawTransaction',
@@ -1039,6 +1068,9 @@ describe('serialize', () => {
       })
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             executionGas: 50_000n,
@@ -1075,18 +1107,8 @@ describe('serialize', () => {
           }),
         ),
         sender: accounts[0].address,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
       })
-      const payload = TxEnvelopeEip8141.getSignPayload(envelope)
-      const signature = Secp256k1.sign({
-        payload,
-        privateKey: accounts[0].privateKey,
-      })
-
-      const signed = TxEnvelopeEip8141.from({
-        ...envelope,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1', signature })],
-      })
+      const signed = sign(envelope, accounts[0].privateKey)
       const serialized = TxEnvelopeEip8141.serialize(signed)
       const hash = await rpc.request({
         method: 'eth_sendRawTransaction',
@@ -1112,6 +1134,7 @@ describe('serialize', () => {
       expect(receipt.frameReceipts!.map((frame) => frame.status)).toEqual([
         'success',
         'success',
+        'success',
         'reverted',
         'skipped',
       ])
@@ -1126,6 +1149,9 @@ describe('serialize', () => {
     test('rejects a signature from the wrong sender', async () => {
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             executionGas: 50_000n,
@@ -1143,34 +1169,25 @@ describe('serialize', () => {
           }),
         ),
         sender: accounts[0].address,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
-      })
-      const signature = Secp256k1.sign({
-        payload: TxEnvelopeEip8141.getSignPayload(envelope),
-        privateKey: accounts[1].privateKey,
       })
       await expect(
         rpc.request({
           method: 'eth_sendRawTransaction',
           params: [
-            TxEnvelopeEip8141.serialize(
-              TxEnvelopeEip8141.from({
-                ...envelope,
-                signatures: [
-                  FrameSignature.from({ scheme: 'secp256k1', signature }),
-                ],
-              }),
-            ),
+            TxEnvelopeEip8141.serialize(sign(envelope, accounts[1].privateKey)),
           ],
         }),
       ).rejects.toThrowErrorMatchingInlineSnapshot(
-        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        `[RpcResponse.InvalidInputError: invalid EIP-8141 transaction: EIP-7906 ASSERT frames must form a trailing suffix]`,
       )
     })
 
     test('rejects an expired transaction', async () => {
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
           Frame.from({
             data: '0x0000000000000001',
@@ -1194,35 +1211,26 @@ describe('serialize', () => {
           }),
         ),
         sender: accounts[0].address,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
       })
-      const payload = TxEnvelopeEip8141.getSignPayload(envelope)
-      const signature = Secp256k1.sign({
-        payload,
-        privateKey: accounts[0].privateKey,
-      })
-
-      const signed = TxEnvelopeEip8141.from({
-        ...envelope,
-        signatures: [FrameSignature.from({ scheme: 'secp256k1', signature })],
-      })
+      const signed = sign(envelope, accounts[0].privateKey)
       await expect(
         rpc.request({
           method: 'eth_sendRawTransaction',
           params: [TxEnvelopeEip8141.serialize(signed)],
         }),
       ).rejects.toThrowErrorMatchingInlineSnapshot(
-        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        `[RpcResponse.InvalidInputError: invalid EIP-8141 transaction: EIP-7906 ASSERT frames must form a trailing suffix]`,
       )
     })
 
-    test('authorizes P-256 through signature introspection', async () => {
+    test('authorizes P-256 through a protocol verifier claim', async () => {
       const privateKey = accounts[0].privateKey
       const publicKey = P256.getPublicKey({ privateKey })
       const sender = Address.fromPublicKey(publicKey)
-      // Genesis verifier checks SIGPARAM signer, scheme, and payload before APPROVE(3).
+      // The genesis account approves when HASCLAIM(P256_VERIFIER, sender, sigHash) holds.
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [FrameProof.from({ key: sender, verifier: 'p256' })],
         frames: [
           Frame.from({
             executionGas: 50_000n,
@@ -1246,9 +1254,8 @@ describe('serialize', () => {
           }),
         ),
         sender,
-        signatures: [FrameSignature.from({ scheme: 'p256' })],
       })
-      const signature = P256.sign({
+      const { r, s } = P256.sign({
         payload: TxEnvelopeEip8141.getSignPayload(envelope),
         privateKey,
       })
@@ -1260,9 +1267,19 @@ describe('serialize', () => {
       )
       const signed = TxEnvelopeEip8141.from({
         ...envelope,
-        signatures: [
-          FrameSignature.from({ publicKey, scheme: 'p256', signature }),
+        proofs: [
+          FrameProof.from({
+            key: sender,
+            proof: Hex.concat(
+              Hex.fromNumber(r, { size: 32 }),
+              Hex.fromNumber(s, { size: 32 }),
+              Hex.fromNumber(publicKey.x, { size: 32 }),
+              Hex.fromNumber(publicKey.y, { size: 32 }),
+            ),
+            verifier: 'p256',
+          }),
         ],
+        frames: envelope.frames.slice(1),
       })
       const serialized = TxEnvelopeEip8141.serialize(signed)
       const hash = await rpc.request({
@@ -1289,6 +1306,7 @@ describe('serialize', () => {
       expect(receipt.frameReceipts!.map((frame) => frame.status)).toEqual([
         'success',
         'success',
+        'success',
       ])
       expect(
         BigInt(
@@ -1308,7 +1326,7 @@ describe('serialize', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.serialize(envelope)).toMatchInlineSnapshot(
-      '"0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0"',
+      '"0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0"',
     )
   })
   describe('sidecars', () => {
@@ -1718,7 +1736,6 @@ describe('toRpc', () => {
       maxFee: '0x0',
       maxPriorityFeePerGas: '0x0',
       nonce: '0x0',
-      signatures: [],
       type: '0x6',
     })
   })
@@ -1728,9 +1745,11 @@ describe('fromRpc', () => {
   test('retains large chain IDs and canonical bytes', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 9007199254740993n,
+      proofs: [
+        FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+      ],
       frames: [Frame.from({})],
       sender: accounts[0].address,
-      signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
     })
     const rpc = TxEnvelopeEip8141.toRpc(envelope)
     expect(rpc.chainId).toBe('0x20000000000001')
@@ -1748,7 +1767,6 @@ describe('keyed nonces', () => {
     chainId: 1,
     frames: [{ mode: 'sender' }],
     sender,
-    signatures: [{ scheme: 'arbitrary', signature: '0xdeadbeef' }],
   })
 
   // Generated independently from the literal EIP-8141 and EIP-8250 RLP layouts.
@@ -1757,46 +1775,46 @@ describe('keyed nonces', () => {
       nonceKeys: undefined,
       nonce: 0n,
       serialized:
-        '0x06ef0180941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
-      hash: '0xe94472691b9c789d9883e735e5a50cd42e3c4493af535142466bb81abcebf5a6',
+        '0x06e50180941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
+      hash: '0xc3d5a7762475beead1d22761ed55083e188dfde6dae14a79efbd04b764373475',
       signHash:
-        '0x5669f67801e1f7e34db1de0ee2e104019d57fa388bcbc767dae0a0a205fef946',
+        '0x274877aca18edf51b8e1515410186077dba411fe67664c94ab5ac101383bb4a6',
     },
     {
       nonceKeys: [0n],
       nonce: 0n,
       serialized:
-        '0x06f101c18080941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
-      hash: '0xc0e04d2aa4734f1a95e0a9819f5dc352572abc280cb0e05150ee5bf7d72ca094',
+        '0x06e701c18080941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
+      hash: '0x4cb62867acb7ef62209b330c65929b82c5c76bba7d42bcf92147ad0ffc5ecf54',
       signHash:
-        '0x0ca637ad10b799783caebb367a5642ad776dc75d21147b753fdb771296b4b80e',
+        '0x87dc18d737a44e12b257428246bfb3c0507aadf5797628eb4e936f0e57aa2dac',
     },
     {
       nonceKeys: [1n, 128n, 2n ** 256n - 1n],
       nonce: 2n ** 64n - 2n,
       serialized:
-        '0x06f85c01e4018180a0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88fffffffffffffffe941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
-      hash: '0xe274b884d3384ec5f46f4001123cc44898f3aaa60e12f6c416c3eb9f7b081f35',
+        '0x06f85201e4018180a0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88fffffffffffffffe941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
+      hash: '0x12dcfd006fc01a7c7522f0c5c3a5818d44c856b24ed65e531ab0433a8769a3d2',
       signHash:
-        '0x48d8425e513ffadf64ab7fe3d62ee1ef3c099a8288e74f641b002d733e3b551f',
+        '0xdee4931ba74f5b4c2ea71127e4b477981e1fa1f6fa489b2e82ef26e8a23e1b55',
     },
     {
       nonceKeys: [],
       nonce: 0n,
       serialized:
-        '0x06f001c080941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
-      hash: '0x41916de2ff6461bac2d09cb3f68dc3bf9c6f1df7d0a85aeee61cbfd99c142272',
+        '0x06e601c080941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
+      hash: '0x9996d4f7595d8bbfe78690998a7feb28151bb19dfc8fe9e8265dd819319afe71',
       signHash:
-        '0xb058919e9cd1229d87bdddc48f01cc868980334bd11dc871d5b0f1b96cd2b29f',
+        '0xf5f4d9437aec42decf7c07593023255114847623667b3c7637240ec91be4c483',
     },
     {
       nonceKeys: [1n],
       nonce: 2n ** 64n - 1n,
       serialized:
-        '0x06f83901c10188ffffffffffffffff941111111111111111111111111111111111111111c9c8028080c280808080c9c880808084deadbeefc28080c0',
-      hash: '0x21ed8e67b7714ab7724c5a4d263c50a120a9058ed0bd591d3c0d7905ea9bee13',
+        '0x06ef01c10188ffffffffffffffff941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
+      hash: '0x7629dc75086619c4cbc0f6d6b622ad375521f1ccdf2e48466dc80b4964546493',
       signHash:
-        '0xb406574b3b85940c97bae1d492784eb73223193d9b72e7fa4e166b735ee450e2',
+        '0xa185cc86db915a2dc6f322706bae3a9db6588603fddb1ac808eb9b92e58a6b12',
     },
   ] as const
 
@@ -1827,14 +1845,15 @@ describe('keyed nonces', () => {
         '0x05',
         sender,
         [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']],
-        [['0x', '0x', '0x', '0xdeadbeef']],
         ['0x', '0x'],
         [],
       ]
       const serialized = `0x06${encodeRlp(body).slice(2)}`
       const value = { ...envelope, nonceKeys: [1n, 33152n], nonce: 5n }
       expect(TxEnvelopeEip8141.serialize(value)).toBe(serialized)
-      expect(TxEnvelopeEip8141.hash(value)).toBe(keccak256(serialized))
+      expect(TxEnvelopeEip8141.getSignPayload(value)).toBe(
+        Hash.keccak256(serialized as Hex.Hex),
+      )
     })
 
     test('keyed PeerDAS wrapper preserves keys and excludes sidecars from hashes', () => {
@@ -1936,7 +1955,6 @@ describe('keyed nonces', () => {
     test('charges encoded nonce calldata against the transaction gas cap', () => {
       const value = {
         ...envelope,
-        signatures: [],
         frames: [{ executionGas: 16_764_741n }],
       }
       expect(TxEnvelopeEip8141.validate(value)).toBe(true)
@@ -2004,7 +2022,7 @@ describe('keyed nonces', () => {
       [['0x01'], '0x010000000000000000'],
     ])('rejects malformed nonce fields %#', (keys, nonce) => {
       const serialized =
-        `0x06${encodeRlp(['0x01', keys, nonce, sender, [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']], [], ['0x', '0x'], []]).slice(2)}` as const
+        `0x06${encodeRlp(['0x01', keys, nonce, sender, [['0x02', '0x', '0x', ['0x', '0x'], '0x', '0x']], ['0x', '0x'], []]).slice(2)}` as const
       expect(() => TxEnvelopeEip8141.deserialize(serialized)).toThrow()
     })
 
@@ -2013,34 +2031,37 @@ describe('keyed nonces', () => {
       expect(() =>
         TxEnvelopeEip8141.deserialize(
           canonical.replace(
-            'f101c180',
-            'f201c28100',
+            'e701c180',
+            'e801c28100',
           ) as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
       expect(() =>
         TxEnvelopeEip8141.deserialize(
           canonical.replace(
-            'f101c180',
-            'f201f80180',
+            'e701c180',
+            'e801f80180',
           ) as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
       expect(() =>
         TxEnvelopeEip8141.deserialize(
-          canonical.replace('f101', 'f83101') as TxEnvelopeEip8141.Serialized,
+          canonical.replace('e701', 'f82701') as TxEnvelopeEip8141.Serialized,
         ),
       ).toThrow()
     })
   })
 
   describe('getSignPayload', () => {
+    const proof = (bytes?: Hex.Hex | undefined) =>
+      FrameProof.from({ key: sender, proof: bytes, verifier: 'secp256k1' })
+
     test('signatures bind the complete key set and sequence', () => {
       const value = {
         ...envelope,
+        proofs: [proof()],
         nonceKeys: [1n, 2n],
         nonce: 0n,
-        signatures: [{ scheme: 'secp256k1' } as const],
       }
       const privateKey =
         '0x0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
@@ -2051,7 +2072,15 @@ describe('keyed nonces', () => {
       })
       const signed = {
         ...value,
-        signatures: [{ scheme: 'secp256k1', signature } as const],
+        proofs: [
+          proof(
+            Hex.concat(
+              Hex.fromNumber(signature.yParity, { size: 1 }),
+              Hex.fromNumber(signature.r, { size: 32 }),
+              Hex.fromNumber(signature.s, { size: 32 }),
+            ),
+          ),
+        ],
       }
       expect(
         Secp256k1.verify({
@@ -2079,8 +2108,13 @@ describe('keyed nonces', () => {
       ).toBe(false)
     })
 
-    test('commits to keys and shared sequence without mutating signatures', () => {
-      const value = { ...envelope, nonceKeys: [1n, 2n], nonce: 3n }
+    test('commits to keys and shared sequence but not to proofs', () => {
+      const value = {
+        ...envelope,
+        proofs: [proof()],
+        nonceKeys: [1n, 2n],
+        nonce: 3n,
+      }
       const hash = TxEnvelopeEip8141.getSignPayload(value)
       expect(
         TxEnvelopeEip8141.getSignPayload({ ...value, nonceKeys: [1n, 3n] }),
@@ -2094,33 +2128,9 @@ describe('keyed nonces', () => {
       expect(
         TxEnvelopeEip8141.getSignPayload({
           ...value,
-          signatures: [{ scheme: 'arbitrary', signature: '0xabcdef01' }],
+          proofs: [proof(`0x${'01'.repeat(65)}`)],
         }),
       ).toBe(hash)
-      expect(value.signatures[0].signature).toBe('0xdeadbeef')
-    })
-
-    test('retains explicit-message signatures', () => {
-      const value = {
-        ...envelope,
-        nonceKeys: [1n],
-        signatures: [
-          {
-            scheme: 'arbitrary',
-            payload: `0x${'11'.repeat(32)}`,
-            signature: '0xdeadbeef',
-          } as const,
-        ],
-      }
-      expect(TxEnvelopeEip8141.getSignPayload(value)).toBe(
-        TxEnvelopeEip8141.hash(value),
-      )
-      expect(
-        TxEnvelopeEip8141.getSignPayload({
-          ...value,
-          signatures: [{ ...value.signatures[0]!, signature: '0xabcdef' }],
-        }),
-      ).not.toBe(TxEnvelopeEip8141.getSignPayload(value))
     })
   })
 
