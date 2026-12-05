@@ -171,6 +171,17 @@ export class InvalidSerializedError extends Errors.BaseError<
   }
 }
 
+/** Thrown when a transaction type that cannot create a contract has no `to` address. */
+export class MissingToError extends Errors.BaseError {
+  override readonly name = 'TransactionEnvelope.MissingToError'
+
+  constructor({ type }: { type: string }) {
+    super(
+      `Transaction of type "${type}" requires a \`to\` address: it cannot create a contract.`,
+    )
+  }
+}
+
 /**
  * Thrown when a tip is higher than a fee cap.
  *

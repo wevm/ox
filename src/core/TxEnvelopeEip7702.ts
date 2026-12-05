@@ -161,6 +161,9 @@ export function deserialize(
       type,
     })
 
+  // A set-code transaction cannot create a contract, so `to` is never empty.
+  if (to === '0x') throw new TransactionEnvelope.MissingToError({ type })
+
   let transaction = {
     chainId: Number(chainId),
     type,
@@ -209,7 +212,10 @@ export function deserialize(
 }
 
 export declare namespace deserialize {
-  type ErrorType = Authorization.InvalidError | Errors.GlobalErrorType
+  type ErrorType =
+    | Authorization.InvalidError
+    | TransactionEnvelope.MissingToError
+    | Errors.GlobalErrorType
 }
 
 /**

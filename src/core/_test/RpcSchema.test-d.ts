@@ -139,9 +139,8 @@ test('frame fill responses do not require raw bytes or lookup metadata', () => {
         },
       ],
       signatures: [{ scheme: '0x1' }],
-      maxFeePerGas: '0x2',
+      maxFee: '0x2',
       maxPriorityFeePerGas: '0x1',
-      maxFeePerBlobGas: '0x0',
       blobVersionedHashes: [],
     },
   } as const satisfies Filled

@@ -1,5 +1,54 @@
 # ox
 
+## 0.16.1
+
+### Patch Changes
+
+- [#760](https://github.com/wevm/ox/pull/760) [`17736ae`](https://github.com/wevm/ox/commit/17736ae6ead3182a0a805486f444e4848206a419) Thanks [@jxom](https://github.com/jxom)! - Added `LeanSphincs`, the leanSPHINCS post-quantum signature scheme of EIP-8504, checked against its Lean specification.
+
+## 0.16.0
+
+### Minor Changes
+
+- [#750](https://github.com/wevm/ox/pull/750) [`e862358`](https://github.com/wevm/ox/commit/e862358571aaac7dfd932b9aa4957d46b67cf25e) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Updated EIP-8141 frame transactions and EIP-8250 keyed nonces to the current specifications: `TxEnvelopeEip8141` replaces `maxFeePerGas` and `maxFeePerBlobGas` with a total `maxFee` budget (encoded as `fees = [maxFee, maxPriorityFeePerGas]`, and as `maxFee` in RPC, `TransactionRequest`, and `Transaction`), `getSignPayload` commits to the byte length of canonical-payload signatures instead of eliding them, the expiry verifier moved to `0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf`, `nonceKeys: []` selects the legacy nonce (zero is an ordinary key), non-empty keys accept a single-use sequence of `2^64 - 1`, and intrinsic gas prices keyed nonce access and canonical-payload signature bytes as the specifications do.
+
+  ```diff
+   TxEnvelopeEip8141.from({
+     chainId,
+     frames,
+  -  maxFeePerGas: Value.fromGwei('10'),
+  +  maxFee: Value.fromEther('0.01'),
+     maxPriorityFeePerGas: Value.fromGwei('1'),
+  -  nonceKeys: [0n],
+  +  nonceKeys: [],
+     sender,
+   })
+  ```
+
+## 0.15.3
+
+### Patch Changes
+
+- [#751](https://github.com/wevm/ox/pull/751) [`ba8fb55`](https://github.com/wevm/ox/commit/ba8fb555cfa8fe830c3fcbe5bb93c00e63551fcb) Thanks [@jxom](https://github.com/jxom)! - Fixed `TxEnvelopeEip4844.deserialize` and `TxEnvelopeEip7702.deserialize` to throw `TransactionEnvelope.MissingToError` when `to` is empty, since blob and set-code transactions cannot create a contract.
+
+## 0.15.2
+
+### Patch Changes
+
+- [#744](https://github.com/wevm/ox/pull/744) [`56b2ccf`](https://github.com/wevm/ox/commit/56b2ccfe7930044a585c459e7c328308452325dd) Thanks [@jxom](https://github.com/jxom)! - Added a `userVerification` option to `Authentication.verify` (default `'required'`). `metadata.userVerificationRequired` no longer decides whether the UV flag is checked.
+
+  ```diff
+  Authentication.verify({
+    challenge,
+    metadata,
+    publicKey,
+    signature,
+  + userVerification: 'preferred', // to accept assertions without user verification
+  })
+  ```
+
+- [#745](https://github.com/wevm/ox/pull/745) [`eaca8a7`](https://github.com/wevm/ox/commit/eaca8a714fd4356db436c8daaccdaff59fefff96) Thanks [@jxom](https://github.com/jxom)! - Fixed `Execute.decodeData` to read `opData` only when the first head word is at least `0x40`, as `ERC7821.sol` does.
+
 ## 0.15.1
 
 ### Patch Changes

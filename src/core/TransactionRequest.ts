@@ -41,6 +41,8 @@ export type TransactionRequest<
   gas?: bigintType | undefined
   /** Base fee per gas. */
   gasPrice?: bigintType | undefined
+  /** Maximum total fee, in wei, across execution, state, and blob gas for EIP-8141 transactions. */
+  maxFee?: bigintType | undefined
   /** Maximum total fee per gas sender is willing to pay for blob gas (in wei). */
   maxFeePerBlobGas?: bigintType | undefined
   /** Total fee per gas in wei (gasPrice/baseFeePerGas + maxPriorityFeePerGas). */
@@ -49,7 +51,7 @@ export type TransactionRequest<
   maxPriorityFeePerGas?: bigintType | undefined
   /** Unique number identifying this transaction */
   nonce?: bigintType | undefined
-  /** EIP-8250 nonce domains. `nonce` is their shared sequence; omitted keys preserve EIP-8141 encoding. */
+  /** EIP-8250 nonce domains. `nonce` is their shared sequence; `[]` selects the legacy account nonce, and omitted keys preserve EIP-8141 encoding. */
   nonceKeys?: readonly bigintType[] | undefined
   /** Frame signature entries for EIP-8141 transactions. */
   signatures?: readonly signature[] | undefined
@@ -102,6 +104,8 @@ export function fromRpc(request: Rpc): TransactionRequest {
     request_.gas = Hex.toBigInt(request.gas)
   if (typeof request.gasPrice !== 'undefined')
     request_.gasPrice = Hex.toBigInt(request.gasPrice)
+  if (typeof request.maxFee !== 'undefined')
+    request_.maxFee = Hex.toBigInt(request.maxFee)
   if (typeof request.maxFeePerBlobGas !== 'undefined')
     request_.maxFeePerBlobGas = Hex.toBigInt(request.maxFeePerBlobGas)
   if (typeof request.maxFeePerGas !== 'undefined')
@@ -205,6 +209,8 @@ export function toRpc(request: TransactionRequest): Rpc {
     request_rpc.gas = Hex.fromNumber(request.gas)
   if (typeof request.gasPrice !== 'undefined')
     request_rpc.gasPrice = Hex.fromNumber(request.gasPrice)
+  if (typeof request.maxFee !== 'undefined')
+    request_rpc.maxFee = Hex.fromNumber(request.maxFee)
   if (typeof request.maxFeePerBlobGas !== 'undefined')
     request_rpc.maxFeePerBlobGas = Hex.fromNumber(request.maxFeePerBlobGas)
   if (typeof request.maxFeePerGas !== 'undefined')

@@ -184,6 +184,9 @@ export function deserialize(
       type,
     })
 
+  // A blob transaction cannot create a contract, so `to` is never empty.
+  if (to === '0x') throw new TransactionEnvelope.MissingToError({ type })
+
   let transaction = {
     blobVersionedHashes: blobVersionedHashes as Hex.Hex[],
     chainId: Number(chainId),
@@ -231,7 +234,7 @@ export function deserialize(
 }
 
 export declare namespace deserialize {
-  type ErrorType = Errors.GlobalErrorType
+  type ErrorType = TransactionEnvelope.MissingToError | Errors.GlobalErrorType
 }
 
 /**

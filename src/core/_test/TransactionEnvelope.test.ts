@@ -8,6 +8,7 @@ test('exports', () => {
       "GasPriceTooHighError",
       "InvalidChainIdError",
       "InvalidSerializedError",
+      "MissingToError",
       "TipAboveFeeCapError",
     ]
   `)
