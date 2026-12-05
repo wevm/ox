@@ -23,7 +23,7 @@ import { rpcUrl } from '../../../test/frames/prool.js'
 
 const rpc = RpcTransport.fromHttp(rpcUrl)
 
-/** Signs the secp256k1 proof frame at `index`, filling in its proof. */
+// Signs the secp256k1 proof frame at `index`, filling in its proof.
 function sign(
   envelope: TxEnvelopeEip8141.TxEnvelopeEip8141,
   privateKey: Hex.Hex,
