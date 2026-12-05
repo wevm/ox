@@ -39,6 +39,7 @@ test('exports', () => {
       "Fee",
       "Filter",
       "Frame",
+      "FrameProof",
       "FrameReceipt",
       "FrameRequest",
       "Hash",

@@ -4,6 +4,7 @@ import {
   Address,
   Blobs,
   Frame,
+  FrameProof,
   Hash,
   Hex,
   P256,
@@ -21,39 +22,27 @@ import { rpcUrl } from '../../../test/frames/prool.js'
 
 const rpc = RpcTransport.fromHttp(rpcUrl)
 
-// Signs the secp256k1 proof frame at `index`, filling in its proof.
+// Signs the secp256k1 proof at `index`, filling in its proof.
 function sign(
   envelope: TxEnvelopeEip8141.TxEnvelopeEip8141,
   privateKey: Hex.Hex,
   index = 0,
 ) {
-  const frame = envelope.frames[index]!
-  const { key } = Frame.toProof(frame)
-  const proof = (bytes?: Hex.Hex | undefined) =>
-    Frame.fromProof({
-      executionGas: frame.executionGas,
-      key,
-      proof: bytes,
-      verifier: 'secp256k1',
-    })
-  const replace = (next: Frame.Frame) =>
-    TxEnvelopeEip8141.from({
-      ...envelope,
-      frames: envelope.frames.map((frame, i) => (i === index ? next : frame)),
-    })
   const { r, s, yParity } = Secp256k1.sign({
-    payload: TxEnvelopeEip8141.getSignPayload(replace(proof())),
+    payload: TxEnvelopeEip8141.getSignPayload(envelope),
     privateKey,
   })
-  return replace(
-    proof(
-      Hex.concat(
-        Hex.fromNumber(yParity, { size: 1 }),
-        Hex.fromNumber(r, { size: 32 }),
-        Hex.fromNumber(s, { size: 32 }),
-      ),
-    ),
+  const proof = Hex.concat(
+    Hex.fromNumber(yParity, { size: 1 }),
+    Hex.fromNumber(r, { size: 32 }),
+    Hex.fromNumber(s, { size: 32 }),
   )
+  return TxEnvelopeEip8141.from({
+    ...envelope,
+    proofs: envelope.proofs!.map((entry, i) =>
+      i === index ? { ...entry, proof } : entry,
+    ),
+  })
 }
 
 test('exports', () => {
@@ -234,7 +223,7 @@ describe('assert', () => {
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames, including proofs.]`,
     )
   })
 
@@ -246,7 +235,7 @@ describe('assert', () => {
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames.]`,
+      `[TxEnvelopeEip8141.InvalidError: Expected between 1 and 64 frames, including proofs.]`,
     )
   })
 
@@ -339,27 +328,29 @@ describe('assert', () => {
     )
   })
 
-  test('proof frame after another frame', () => {
+  test('proof frame in the frame list', () => {
     expect(() =>
       TxEnvelopeEip8141.assert({
         chainId: 1,
-        frames: [
-          {},
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
-        ],
+        frames: [{}, { mode: 3 }],
         sender: accounts[0].address,
       }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Proof frames must lead the frame list.]`,
-    )
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Frame.InvalidError: Invalid frame.
+
+      Details: Proof frames must lead the frame list and are represented by FrameProof.]
+    `)
   })
 
   test('prices proof bytes as non-zero calldata', () => {
-    const frames = (executionGas: bigint) => [
-      Frame.fromProof({ key: accounts[0].address, verifier: 'leanSphincs' }),
-      { executionGas },
-    ]
-    const envelope = { chainId: 1, sender: accounts[0].address }
+    const frames = (executionGas: bigint) => [{ executionGas }]
+    const envelope = {
+      chainId: 1,
+      proofs: [
+        FrameProof.from({ key: accounts[0].address, verifier: 'leanSphincs' }),
+      ],
+      sender: accounts[0].address,
+    }
     // 12000 + 2 * 475 intrinsic; the claim's 20 non-zero bytes cost 16 gas and
     // its 44 zero bytes 4; every proof byte costs 16.
     const intrinsic = 12_950n + 20n * 16n + 44n * 4n + 7740n * 16n
@@ -421,20 +412,19 @@ describe('deserialize', () => {
     const key = accounts[0].address
     const input = {
       chainId: 2n ** 256n - 1n,
-      frames: [
-        Frame.fromProof({ key, verifier: 'p256' }),
-        Frame.fromProof({ key, verifier: 'secp256k1' }),
-        {},
+      proofs: [
+        FrameProof.from({ key, verifier: 'p256' }),
+        FrameProof.from({ key, verifier: 'secp256k1' }),
       ],
+      frames: [{}],
       sender: key,
     }
     const decoded = TxEnvelopeEip8141.deserialize(
       TxEnvelopeEip8141.serialize(input),
     )
     expect(decoded.chainId).toBe(input.chainId)
-    expect(decoded.frames.slice(0, 2).map(Frame.toProof)).toEqual(
-      input.frames.slice(0, 2).map(Frame.toProof),
-    )
+    expect(decoded.proofs).toEqual(input.proofs)
+    expect(decoded.frames).toHaveLength(1)
   })
 
   test('missing body', () => {
@@ -583,8 +573,13 @@ describe('getSignPayload', () => {
   test('commits only the length of an uncommitted proof without mutation', () => {
     const key = '0x1111111111111111111111111111111111111111' as const
     const proof = (bytes: Hex.Hex) =>
-      Frame.fromProof({ key, proof: bytes, verifier: key })
-    const input = { chainId: 1, frames: [proof('0xaabb'), {}], sender: key }
+      FrameProof.from({ key, proof: bytes, verifier: key })
+    const input = {
+      chainId: 1,
+      frames: [{}],
+      proofs: [proof('0xaabb')],
+      sender: key,
+    }
     const original = structuredClone(input)
     const expected = TxEnvelopeEip8141.getSignPayload(input)
 
@@ -594,16 +589,16 @@ describe('getSignPayload', () => {
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
-        frames: [proof('0xeeff'), {}],
+        proofs: [proof('0xeeff')],
       }),
     ).toBe(expected)
     expect(
-      TxEnvelopeEip8141.hash({ ...input, frames: [proof('0xeeff'), {}] }),
+      TxEnvelopeEip8141.hash({ ...input, proofs: [proof('0xeeff')] }),
     ).not.toBe(TxEnvelopeEip8141.hash(input))
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
-        frames: [proof('0xaabbcc'), {}],
+        proofs: [proof('0xaabbcc')],
       }),
     ).not.toBe(expected)
   })
@@ -611,18 +606,23 @@ describe('getSignPayload', () => {
   test('commits the digest of a committed proof', () => {
     const key = '0x1111111111111111111111111111111111111111' as const
     const proof = (bytes: Hex.Hex) =>
-      Frame.fromProof({
+      FrameProof.from({
         commit: true,
         key,
         message: `0x${'ab'.repeat(32)}`,
         proof: bytes,
         verifier: key,
       })
-    const input = { chainId: 1, frames: [proof('0xaabb'), {}], sender: key }
+    const input = {
+      chainId: 1,
+      frames: [{}],
+      proofs: [proof('0xaabb')],
+      sender: key,
+    }
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
-        frames: [proof('0xeeff'), {}],
+        proofs: [proof('0xeeff')],
       }),
     ).not.toBe(TxEnvelopeEip8141.getSignPayload(input))
   })
@@ -631,15 +631,16 @@ describe('getSignPayload', () => {
     const { address: sender, privateKey } = accounts[0]
     const input = {
       chainId: 1,
-      frames: [Frame.fromProof({ key: sender, verifier: 'secp256k1' }), {}],
+      proofs: [FrameProof.from({ key: sender, verifier: 'secp256k1' })],
+      frames: [{}],
       sender,
     }
     const payload = TxEnvelopeEip8141.getSignPayload(input)
     const { r, s, yParity } = Secp256k1.sign({ payload, privateKey })
     const signed = {
       ...input,
-      frames: [
-        Frame.fromProof({
+      proofs: [
+        FrameProof.from({
           key: sender,
           proof: Hex.concat(
             Hex.fromNumber(yParity, { size: 1 }),
@@ -648,14 +649,14 @@ describe('getSignPayload', () => {
           ),
           verifier: 'secp256k1',
         }),
-        {},
       ],
+      frames: [{}],
     }
     expect(TxEnvelopeEip8141.getSignPayload(signed)).toBe(payload)
-    const [frame] = TxEnvelopeEip8141.deserialize(
+    const [proof] = TxEnvelopeEip8141.deserialize(
       TxEnvelopeEip8141.serialize(signed),
-    ).frames
-    expect(Frame.toProof(frame!)).toEqual(Frame.toProof(signed.frames[0]!))
+    ).proofs!
+    expect(proof).toEqual(signed.proofs[0])
   })
 })
 
@@ -699,16 +700,11 @@ describe('serialize', () => {
         params: [sender, 'pending'],
       })
       const request = TransactionRequest.toRpc({
+        // Nodes fill a claim without its proof.
+        proofs: [
+          FrameProof.from({ key: sender, proof: '0x', verifier: 'secp256k1' }),
+        ],
         frames: [
-          // Nodes fill a claim without its proof.
-          {
-            ...Frame.fromProof({
-              key: sender,
-              proof: '0x',
-              verifier: 'secp256k1',
-            }),
-            stateGas: 0n,
-          },
           Frame.from({
             executionGas: 50_000n,
             flags: 'approveExecutionAndPayment',
@@ -795,11 +791,13 @@ describe('serialize', () => {
         })
         const envelope = TxEnvelopeEip8141.from({
           chainId: 8141,
-          frames: [
-            Frame.fromProof({
+          proofs: [
+            FrameProof.from({
               key: accounts[0].address,
               verifier: 'secp256k1',
             }),
+          ],
+          frames: [
             Frame.from({
               executionGas: 50_000n,
               flags: 'approveExecutionAndPayment',
@@ -876,8 +874,10 @@ describe('serialize', () => {
       )
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
           Frame.from({
             executionGas: 50_000n,
             flags: 'approveExecutionAndPayment',
@@ -979,9 +979,11 @@ describe('serialize', () => {
       )
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+          FrameProof.from({ key: accounts[1].address, verifier: 'secp256k1' }),
+        ],
         frames: [
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
-          Frame.fromProof({ key: accounts[1].address, verifier: 'secp256k1' }),
           Frame.from({
             executionGas: 20_000n,
             flags: 'approveExecution',
@@ -1066,8 +1068,10 @@ describe('serialize', () => {
       })
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
           Frame.from({
             executionGas: 50_000n,
             flags: 'approveExecutionAndPayment',
@@ -1145,8 +1149,10 @@ describe('serialize', () => {
     test('rejects a signature from the wrong sender', async () => {
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
           Frame.from({
             executionGas: 50_000n,
             flags: 'approveExecutionAndPayment',
@@ -1172,15 +1178,17 @@ describe('serialize', () => {
           ],
         }),
       ).rejects.toThrowErrorMatchingInlineSnapshot(
-        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        `[RpcResponse.InvalidInputError: invalid EIP-8141 transaction: EIP-7906 ASSERT frames must form a trailing suffix]`,
       )
     })
 
     test('rejects an expired transaction', async () => {
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [
+          FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
+        ],
         frames: [
-          Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
           Frame.from({
             data: '0x0000000000000001',
             executionGas: 20_000n,
@@ -1211,7 +1219,7 @@ describe('serialize', () => {
           params: [TxEnvelopeEip8141.serialize(signed)],
         }),
       ).rejects.toThrowErrorMatchingInlineSnapshot(
-        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        `[RpcResponse.InvalidInputError: invalid EIP-8141 transaction: EIP-7906 ASSERT frames must form a trailing suffix]`,
       )
     })
 
@@ -1222,8 +1230,8 @@ describe('serialize', () => {
       // The genesis account approves when HASCLAIM(P256_VERIFIER, sender, sigHash) holds.
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
+        proofs: [FrameProof.from({ key: sender, verifier: 'p256' })],
         frames: [
-          Frame.fromProof({ key: sender, verifier: 'p256' }),
           Frame.from({
             executionGas: 50_000n,
             flags: 'approveExecutionAndPayment',
@@ -1259,8 +1267,8 @@ describe('serialize', () => {
       )
       const signed = TxEnvelopeEip8141.from({
         ...envelope,
-        frames: [
-          Frame.fromProof({
+        proofs: [
+          FrameProof.from({
             key: sender,
             proof: Hex.concat(
               Hex.fromNumber(r, { size: 32 }),
@@ -1270,8 +1278,8 @@ describe('serialize', () => {
             ),
             verifier: 'p256',
           }),
-          ...envelope.frames.slice(1),
         ],
+        frames: envelope.frames.slice(1),
       })
       const serialized = TxEnvelopeEip8141.serialize(signed)
       const hash = await rpc.request({
@@ -1737,10 +1745,10 @@ describe('fromRpc', () => {
   test('retains large chain IDs and canonical bytes', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 9007199254740993n,
-      frames: [
-        Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
-        Frame.from({}),
+      proofs: [
+        FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
       ],
+      frames: [Frame.from({})],
       sender: accounts[0].address,
     })
     const rpc = TxEnvelopeEip8141.toRpc(envelope)
@@ -2046,12 +2054,12 @@ describe('keyed nonces', () => {
 
   describe('getSignPayload', () => {
     const proof = (bytes?: Hex.Hex | undefined) =>
-      Frame.fromProof({ key: sender, proof: bytes, verifier: 'secp256k1' })
+      FrameProof.from({ key: sender, proof: bytes, verifier: 'secp256k1' })
 
     test('signatures bind the complete key set and sequence', () => {
       const value = {
         ...envelope,
-        frames: [proof(), ...envelope.frames],
+        proofs: [proof()],
         nonceKeys: [1n, 2n],
         nonce: 0n,
       }
@@ -2064,7 +2072,7 @@ describe('keyed nonces', () => {
       })
       const signed = {
         ...value,
-        frames: [
+        proofs: [
           proof(
             Hex.concat(
               Hex.fromNumber(signature.yParity, { size: 1 }),
@@ -2072,7 +2080,6 @@ describe('keyed nonces', () => {
               Hex.fromNumber(signature.s, { size: 32 }),
             ),
           ),
-          ...envelope.frames,
         ],
       }
       expect(
@@ -2104,7 +2111,7 @@ describe('keyed nonces', () => {
     test('commits to keys and shared sequence but not to proofs', () => {
       const value = {
         ...envelope,
-        frames: [proof(), ...envelope.frames],
+        proofs: [proof()],
         nonceKeys: [1n, 2n],
         nonce: 3n,
       }
@@ -2121,7 +2128,7 @@ describe('keyed nonces', () => {
       expect(
         TxEnvelopeEip8141.getSignPayload({
           ...value,
-          frames: [proof(`0x${'01'.repeat(65)}`), ...envelope.frames],
+          proofs: [proof(`0x${'01'.repeat(65)}`)],
         }),
       ).toBe(hash)
     })

@@ -8,8 +8,8 @@ description: Build, sign, and send EIP-8141 frame transactions with Ox.
 
 Use [`TxEnvelopeEip8141`](/api/TxEnvelopeEip8141) to build a transaction containing
 multiple [`Frame`](/api/Frame) calls. Each frame has its own execution mode, target,
-calldata, value, and gas budgets. Signatures travel in leading proof frames rather
-than an outer ECDSA signature.
+calldata, value, and gas budgets. Signatures travel as [`FrameProof`](/api/FrameProof)
+proofs, encoded as leading proof frames, rather than an outer ECDSA signature.
 
 :::warning
 [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) is a draft. Sending these
@@ -19,7 +19,7 @@ support.
 
 ## Build, Sign & Send
 
-Lead with a proof frame that claims the sender signed the transaction, then add a
+Add a proof that claims the sender signed the transaction, then a
 verification frame that approves execution and payment, followed by a sender frame
 that transfers value. Omitting a frame's `to` selects the transaction sender.
 
@@ -30,7 +30,7 @@ on a development network.
 ```ts twoslash
 import {
   Address,
-  Frame,
+  FrameProof,
   Hex,
   RpcTransport,
   Secp256k1,
@@ -46,10 +46,10 @@ declare const rpc: RpcTransport.Http
 
 const sender = Address.fromPublicKey(Secp256k1.getPublicKey({ privateKey }))
 
+const proof = FrameProof.from({ key: sender, verifier: 'secp256k1' })
 const envelope = TxEnvelopeEip8141.from({
   chainId,
   frames: [
-    Frame.fromProof({ key: sender, verifier: 'secp256k1' }),
     {
       executionGas: 50_000n,
       flags: 'approveExecutionAndPayment',
@@ -65,6 +65,7 @@ const envelope = TxEnvelopeEip8141.from({
   maxFee: Value.fromEther('0.01'),
   maxPriorityFeePerGas: Value.fromGwei('1'),
   nonce,
+  proofs: [proof],
   sender,
 })
 
@@ -74,17 +75,15 @@ const { r, s, yParity } = Secp256k1.sign({
 })
 const signed = TxEnvelopeEip8141.from({
   ...envelope,
-  frames: [
-    Frame.fromProof({
-      key: sender,
+  proofs: [
+    {
+      ...proof,
       proof: Hex.concat(
         Hex.fromNumber(yParity, { size: 1 }),
         Hex.fromNumber(r, { size: 32 }),
         Hex.fromNumber(s, { size: 32 }),
       ),
-      verifier: 'secp256k1',
-    }),
-    ...envelope.frames.slice(1),
+    },
   ],
 })
 
@@ -103,7 +102,6 @@ const hash = await rpc.request({
 | `default` | `0`   | Execute a call as the protocol entry point. |
 | `verify`  | `1`   | Validate the transaction.                   |
 | `sender`  | `2`   | Execute a call as the transaction sender.   |
-| `proof`   | `3`   | Prove a claim with a verifier.              |
 
 Use `executionGas` for execution and `stateGas` for state creation. Both default to
 zero; provide budgets appropriate for each call. A transfer to an existing account
@@ -115,14 +113,15 @@ an atomic batch merely by sharing a transaction. Use `flags: 'atomicBatch'` on e
 frame that joins the following frame to the batch, leaving the final frame unflagged.
 Verification frames cannot be part of an atomic batch.
 
-### Sign with Proof Frames
+### Sign with Proofs
 
-A proof frame asserts the claim `(verifier, key, message)` and carries the proof the
-verifier checks. Proof frames lead the frame list, and `VERIFY` code checks their
-claims. An account without code approves when the transaction proves a `secp256k1`
-claim for its address over the signature hash.
+A proof asserts the claim `(verifier, key, message)` and carries the witness the
+verifier checks. The envelope's `proofs` are encoded as proof frames (mode `3`) ahead of
+its `frames`, and `VERIFY` code checks their claims. On-chain frame indices, such as
+those of frame receipts, count the proof frames first. An account without code approves
+when the transaction proves a `secp256k1` claim for its address over the signature hash.
 
-`Frame.fromProof` targets a protocol verifier by name: `'secp256k1'` (key: signer
+`FrameProof.from` targets a protocol verifier by name: `'secp256k1'` (key: signer
 address, proof: `v || r || s`), `'p256'` (key: public key address, proof:
 `r || s || x || y`), or `'leanSphincs'` (key: public key, proof: 7740-byte signature).
 It defaults `executionGas` to the verifier's cost and `proof` to a zero placeholder of
