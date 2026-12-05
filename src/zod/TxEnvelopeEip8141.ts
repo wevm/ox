@@ -2,6 +2,7 @@
 import * as core_TxEnvelopeEip8141 from '../core/TxEnvelopeEip8141.js'
 import * as z_Address from './Address.js'
 import * as z_Frame from './Frame.js'
+import * as z_FrameProof from './FrameProof.js'
 import * as z_Hex from './Hex.js'
 import * as z_TxEnvelopeEip4844 from './TxEnvelopeEip4844.js'
 import * as z from 'zod/mini'
@@ -13,6 +14,7 @@ export const Decoded = /* @__PURE__ */ z
       z.bigint(),
       z.union([/* @__PURE__ */ z.number(), /* @__PURE__ */ z.bigint()]),
       z_Frame.Decoded,
+      z_FrameProof.Decoded,
     ),
   )
   .check(z.refine(core_TxEnvelopeEip8141.validate, 'Invalid frame transaction'))
@@ -24,7 +26,11 @@ export const Rpc = /* @__PURE__ */ z
       /* @__PURE__ */ z.array(z_Hex.Hex),
     ),
     chainId: z_Hex.Hex,
-    frames: /* @__PURE__ */ z.readonly(/* @__PURE__ */ z.array(z_Frame.Rpc)),
+    frames: /* @__PURE__ */ z.readonly(
+      /* @__PURE__ */ z.array(
+        /* @__PURE__ */ z.union([z_FrameProof.Rpc, z_Frame.Rpc]),
+      ),
+    ),
     from: z_Address.Address,
     maxFee: z_Hex.Hex,
     maxPriorityFeePerGas: z_Hex.Hex,
@@ -68,6 +74,7 @@ export const TxEnvelopeEip8141ToRpc = z.codec(
           /* @__PURE__ */ z.number(),
         ]),
         z_Frame.DecodedToRpc,
+        z_FrameProof.DecodedToRpc,
       ),
     )
     .check(
@@ -100,7 +107,8 @@ function fields<
   uint extends z.ZodMiniType,
   num extends z.ZodMiniType,
   frame extends z.ZodMiniType,
->(uint: uint, num: num, frame: frame) {
+  proof extends z.ZodMiniType,
+>(uint: uint, num: num, frame: frame, proof: proof) {
   return {
     blobVersionedHashes: z.optional(z.readonly(z.array(z_Hex.Hex))),
     chainId: num,
@@ -109,6 +117,7 @@ function fields<
     maxPriorityFeePerGas: z.optional(uint),
     nonce: z.optional(uint),
     nonceKeys: z.optional(z.readonly(z.array(uint))),
+    proofs: z.optional(z.readonly(z.array(proof))),
     sender: z_Address.Address,
     sidecars: z.optional(z_TxEnvelopeEip4844.Sidecars),
     type: z.literal('eip8141'),

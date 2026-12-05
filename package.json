@@ -430,6 +430,11 @@
       "types": "./dist/core/Frame.d.ts",
       "default": "./dist/core/Frame.js"
     },
+    "./FrameProof": {
+      "src": "./src/core/FrameProof.ts",
+      "types": "./dist/core/FrameProof.d.ts",
+      "default": "./dist/core/FrameProof.js"
+    },
     "./FrameReceipt": {
       "src": "./src/core/FrameReceipt.ts",
       "types": "./dist/core/FrameReceipt.d.ts",
@@ -1100,6 +1105,11 @@
       "types": "./dist/zod/Frame.d.ts",
       "default": "./dist/zod/Frame.js"
     },
+    "./zod/FrameProof": {
+      "src": "./src/zod/FrameProof.ts",
+      "types": "./dist/zod/FrameProof.d.ts",
+      "default": "./dist/zod/FrameProof.js"
+    },
     "./zod/FrameReceipt": {
       "src": "./src/zod/FrameReceipt.ts",
       "types": "./dist/zod/FrameReceipt.d.ts",
@@ -1319,6 +1329,10 @@
       "src": "./src/zod/tempo/z.ts",
       "types": "./dist/zod/tempo/z.d.ts",
       "default": "./dist/zod/tempo/z.js"
+    },
+    "./_types/*": {
+      "types": "./dist/*.d.ts",
+      "default": "./dist/*.js"
     }
   },
   "module": "./dist/index.js",

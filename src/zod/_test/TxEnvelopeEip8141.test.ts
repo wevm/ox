@@ -1,4 +1,4 @@
-import { Frame, TransactionEnvelope, TxEnvelopeEip8141 } from 'ox'
+import { Frame, FrameProof, TransactionEnvelope, TxEnvelopeEip8141 } from 'ox'
 import { z } from 'ox/zod'
 import { describe, expect, test } from 'vp/test'
 import { accounts } from '../../../test/constants/accounts.js'
@@ -7,10 +7,10 @@ describe('TxEnvelopeEip8141', () => {
   test('signed codecs reject protocol proof placeholders', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 1,
-      frames: [
-        Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
-        {},
+      proofs: [
+        FrameProof.from({ key: accounts[0].address, verifier: 'secp256k1' }),
       ],
+      frames: [{}],
       sender: accounts[0].address,
     })
     expect(

@@ -1607,8 +1607,7 @@ export * as Filter from './core/Filter.js'
  * Utilities for constructing, validating, and encoding [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) call frames.
  *
  * A {@link ox#Frame.Frame} describes a call with an execution mode, approval flags,
- * and separate execution and state gas limits. Proof frames, created with
- * {@link ox#Frame.(fromProof:function)}, carry the transaction's signatures.
+ * and separate execution and state gas limits.
  *
  * @example
  * ### Creating Frames
@@ -1628,6 +1627,33 @@ export * as Filter from './core/Filter.js'
  * @category Frames (EIP-8141)
  */
 export * as Frame from './core/Frame.js'
+
+/**
+ * Utilities for constructing and encoding [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) proofs.
+ *
+ * A {@link ox#FrameProof.FrameProof} proves a claim `(verifier, key, message)`, such
+ * as a signature over the transaction's signature hash, that `VERIFY` frames check
+ * with `HASCLAIM`. Transactions carry proofs in `proofs` and encode them as leading
+ * proof frames.
+ *
+ * @example
+ * ### Creating Proofs
+ *
+ * Use {@link ox#FrameProof.(from:function)} to claim a secp256k1 signature over the
+ * signature hash, with a placeholder proof to sign over.
+ *
+ * ```ts twoslash
+ * import { FrameProof } from 'ox'
+ *
+ * const proof = FrameProof.from({
+ *   key: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+ *   verifier: 'secp256k1'
+ * })
+ * ```
+ *
+ * @category Frames (EIP-8141)
+ */
+export * as FrameProof from './core/FrameProof.js'
 
 /**
  * Utilities for converting EIP-8141 frame receipts between RPC and decoded forms.

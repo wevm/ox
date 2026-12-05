@@ -1,5 +1,5 @@
 /* eslint-disable jsdoc-js/require-jsdoc, jsdoc-js/require-description, jsdoc-js/require-example */
-import * as core_Frame from '../core/Frame.js'
+import * as core_FrameProof from '../core/FrameProof.js'
 import * as core_TxEnvelope from '../core/TxEnvelope.js'
 import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
@@ -19,20 +19,14 @@ import * as z from 'zod/mini'
 
 // A signed frame transaction carries no zero placeholder for a protocol verifier's proof.
 const proved = /* @__PURE__ */ z.refine<{
-  frames: readonly {
-    data?: string | undefined
-    mode?: number | string | undefined
-    to?: string | undefined
-  }[]
+  proofs?: readonly { proof: string; verifier: string }[] | undefined
 }>(
   (value) =>
-    value.frames.every(
-      (frame) =>
-        (frame.mode !== 'proof' && frame.mode !== core_Frame.modes.proof) ||
-        !Object.values(core_Frame.verifiers).includes(
-          frame.to?.toLowerCase() as never,
-        ) ||
-        !/^0*$/.test((frame.data ?? '0x').slice(130)),
+    (value.proofs ?? []).every(
+      (proof) =>
+        !Object.values(core_FrameProof.verifiers).includes(
+          proof.verifier.toLowerCase() as never,
+        ) || !/^0x0*$/.test(proof.proof),
     ),
   'Invalid signed frame transaction',
 )

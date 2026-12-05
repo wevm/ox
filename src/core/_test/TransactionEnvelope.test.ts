@@ -1,5 +1,6 @@
 import {
   Frame,
+  FrameProof,
   Rlp,
   TransactionEnvelope,
   TxEnvelopeEip1559,
@@ -345,14 +346,14 @@ describe('getSignPayload', () => {
     const withProof = (proof?: `0x${string}`) =>
       TxEnvelopeEip8141.from({
         ...eip8141,
-        frames: [
-          Frame.fromProof({
+        proofs: [
+          FrameProof.from({
             key: '0x1111111111111111111111111111111111111111',
             proof,
             verifier: 'secp256k1',
           }),
-          ...eip8141.frames,
         ],
+        frames: [...eip8141.frames],
       })
     const envelope = withProof(`0x${'aa'.repeat(65)}`)
     expect(TransactionEnvelope.getSignPayload(envelope)).toBe(
