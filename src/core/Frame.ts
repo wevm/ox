@@ -282,9 +282,9 @@ export declare namespace from {
  * Prove a leanSPHINCS signature over the signature hash.
  *
  * ```ts twoslash
- * import { Frame, LeanSphincs } from 'ox'
+ * import { Frame } from 'ox'
  *
- * const { publicKey } = LeanSphincs.createKeyPair()
+ * declare const publicKey: `0x${string}` // 32-byte leanSPHINCS public key
  * const frame = Frame.fromProof({ key: publicKey, verifier: 'leanSphincs' })
  * ```
  *
