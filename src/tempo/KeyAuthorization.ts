@@ -161,7 +161,9 @@ export type Rpc = {
       /** Optional account address binding. When present, must equal the transaction sender. */
       account?: Address.Address | null | undefined
       /** Primitive key type. The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`. */
-      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'slhDsa128s'
+      keyType:
+        | Exclude<SignatureEnvelope.Type, 'slhDsa128' | 'slhDsa256'>
+        | 'slhDsa128s'
     }
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
@@ -1078,7 +1080,9 @@ export function toRpc(authorization: Signed): Rpc {
     keyId: TempoAddress.resolve(address),
     ...(type === 'configurable'
       ? { account, keyType: 'configurableAccount' as const }
-      : { keyType: type }),
+      : {
+          keyType: type === 'slhDsa128' ? ('slhDsa128s' as const) : type,
+        }),
     limits: limits?.map(({ token, limit, period }) => ({
       token,
       limit: Hex.fromNumber(limit),

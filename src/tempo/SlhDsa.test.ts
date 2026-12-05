@@ -437,10 +437,10 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
         type: 'slhDsa128',
       }),
     })
-    const decoded = KeyAuthorization.fromRpc({
-      ...KeyAuthorization.toRpc(signed),
-      keyType: 'slhDsa128s',
-    })
+    const rpc = KeyAuthorization.toRpc(signed)
+    expect(rpc.keyType).toBe('slhDsa128s')
+    expect(rpc.signature).toMatchObject({ type: 'slhDsa128s' })
+    const decoded = KeyAuthorization.fromRpc(rpc)
     expect([decoded.type, decoded.signature.type]).toEqual([
       'slhDsa128',
       'slhDsa128',
