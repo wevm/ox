@@ -38,7 +38,7 @@ test('maps the configurable key type to the RPC configurableAccount key type', (
     | 'configurableAccount'
     | 'p256'
     | 'secp256k1'
-    | 'slhDsa128'
+    | 'slhDsa128s'
     | 'slhDsa256'
     | 'webAuthn'
     | undefined
