@@ -3,7 +3,6 @@ import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
 import * as z_Authorization from './Authorization.js'
 import * as z_FrameRequest from './FrameRequest.js'
-import * as z_FrameSignature from './FrameSignature.js'
 import * as z_Hex from './Hex.js'
 import { nonceKeys, nonceKeysToRpc, validNonce } from './internal/Frame.js'
 import * as z_Number from './Number.js'
@@ -91,9 +90,6 @@ function fields<
     maxPriorityFeePerGas: z.optional(uint),
     nonce: z.optional(uint),
     nonceKeys: z.optional(keys),
-    signatures: z.optional(
-      z.readonly(z.array(z_FrameSignature.FrameSignature)),
-    ),
     to: z.optional(z.union([z_Address.Address, z.null()])),
     type: z.optional(type),
     value: z.optional(uint),

@@ -1,20 +1,17 @@
-import {
-  Frame,
-  FrameSignature,
-  TransactionEnvelope,
-  TxEnvelopeEip8141,
-} from 'ox'
+import { Frame, TransactionEnvelope, TxEnvelopeEip8141 } from 'ox'
 import { z } from 'ox/zod'
 import { describe, expect, test } from 'vp/test'
 import { accounts } from '../../../test/constants/accounts.js'
 
 describe('TxEnvelopeEip8141', () => {
-  test('signed codecs reject protocol signature placeholders', () => {
+  test('signed codecs reject protocol proof placeholders', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 1,
-      frames: [{}],
+      frames: [
+        Frame.fromProof({ key: accounts[0].address, verifier: 'secp256k1' }),
+        {},
+      ],
       sender: accounts[0].address,
-      signatures: [{ scheme: 'secp256k1' }],
     })
     expect(
       z.safeDecode(
@@ -38,7 +35,6 @@ describe('TxEnvelopeEip8141', () => {
       chainId: 9007199254740993n,
       frames: [Frame.from({})],
       sender: accounts[0].address,
-      signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
     })
     const rpc = z.encode(z.TxEnvelopeEip8141.TxEnvelopeEip8141, envelope)
     expect(rpc.chainId).toBe('0x20000000000001')
@@ -55,7 +51,7 @@ describe('TxEnvelopeEip8141', () => {
       sender: '0x1111111111111111111111111111111111111111',
     })
     const serialized =
-      '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
+      '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
     expect(z.encode(z.TxEnvelopeEip8141.serialized, envelope)).toBe(serialized)
     const decoded = z.decode(z.TransactionEnvelope.serialized, serialized)
     expect(decoded.type).toBe('eip8141')
@@ -103,10 +99,13 @@ describe('invalid envelopes', () => {
       z.safeDecode(z.TxEnvelopeEip8141.TxEnvelopeEip8141, rpc).success,
     ).toBe(false)
   })
-  test('rejects malformed nested RPC signatures without throwing', () => {
+  test('rejects malformed nested RPC proof frames without throwing', () => {
     const rpc = {
       ...TxEnvelopeEip8141.toRpc(envelope),
-      signatures: [{ msg: '0x', scheme: '0x1', signature: '0x01' }],
+      frames: [
+        // A proof frame's data must hold a 32-byte key and a 32-byte message.
+        { ...Frame.toRpc(Frame.from({})), data: '0x01', mode: '0x3' },
+      ],
     } as const
     expect(
       z.safeDecode(z.TxEnvelopeEip8141.TxEnvelopeEip8141, rpc).success,

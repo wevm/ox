@@ -3,7 +3,6 @@ import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
 import * as z_Authorization from './Authorization.js'
 import * as z_Frame from './Frame.js'
-import * as z_FrameSignature from './FrameSignature.js'
 import {
   chainId,
   chainIdToRpc,
@@ -216,7 +215,6 @@ function eip8141Fields<
     maxPriorityFeePerGas: uint,
     nonce: uint,
     nonceKeys: z.optional(keys),
-    signatures: z.readonly(z.array(z_FrameSignature.FrameSignature)),
     to: z.optional(z.nullable(z_Address.Address)),
     type: Eip8141Type,
     value: z.optional(uint),

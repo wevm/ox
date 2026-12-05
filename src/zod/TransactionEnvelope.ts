@@ -1,5 +1,5 @@
-import * as core_FrameSignature from '../core/FrameSignature.js'
 /* eslint-disable jsdoc-js/require-jsdoc, jsdoc-js/require-description, jsdoc-js/require-example */
+import * as core_Frame from '../core/Frame.js'
 import * as core_TxEnvelope from '../core/TxEnvelope.js'
 import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
@@ -16,6 +16,26 @@ import {
   strict,
 } from './internal/TransactionEnvelope.js'
 import * as z from 'zod/mini'
+
+// A signed frame transaction carries no zero placeholder for a protocol verifier's proof.
+const proved = /* @__PURE__ */ z.refine<{
+  frames: readonly {
+    data?: string | undefined
+    mode?: number | string | undefined
+    to?: string | undefined
+  }[]
+}>(
+  (value) =>
+    value.frames.every(
+      (frame) =>
+        (frame.mode !== 'proof' && frame.mode !== core_Frame.modes.proof) ||
+        !Object.values(core_Frame.verifiers).includes(
+          frame.to?.toLowerCase() as never,
+        ) ||
+        !/^0*$/.test((frame.data ?? '0x').slice(130)),
+    ),
+  'Invalid signed frame transaction',
+)
 
 const fromRpcType = {
   '0x0': 'legacy',
@@ -71,15 +91,7 @@ export const TransactionEnvelopeToRpc = z.union([
 
 /** Signed transaction envelope schema. */
 export const Signed = z.union([
-  /* @__PURE__ */ z_TxEnvelopeEip8141.TxEnvelopeEip8141.check(
-    /* @__PURE__ */ z.refine(
-      (value) =>
-        (value.signatures ?? []).every((entry) =>
-          core_FrameSignature.validate(entry, { signed: true }),
-        ),
-      'Invalid signed frame transaction',
-    ),
-  ),
+  /* @__PURE__ */ z_TxEnvelopeEip8141.TxEnvelopeEip8141.check(proved),
   z_TxEnvelopeLegacy.Signed,
   z_TxEnvelopeEip2930.Signed,
   z_TxEnvelopeEip1559.Signed,
@@ -89,15 +101,7 @@ export const Signed = z.union([
 
 /** Encode-only signed transaction envelope schema accepting numberish `toRpc` inputs. */
 export const SignedToRpc = z.union([
-  /* @__PURE__ */ z_TxEnvelopeEip8141.TxEnvelopeEip8141ToRpc.check(
-    /* @__PURE__ */ z.refine(
-      (value) =>
-        (value.signatures ?? []).every((entry) =>
-          core_FrameSignature.validate(entry, { signed: true }),
-        ),
-      'Invalid signed frame transaction',
-    ),
-  ),
+  /* @__PURE__ */ z_TxEnvelopeEip8141.TxEnvelopeEip8141ToRpc.check(proved),
   z_TxEnvelopeLegacy.SignedToRpc,
   z_TxEnvelopeEip2930.SignedToRpc,
   z_TxEnvelopeEip1559.SignedToRpc,
@@ -195,15 +199,7 @@ const SignedEip7702Decoded = z.object({
 
 /** Decoded signed transaction envelope schema. */
 export const SignedDecoded = z.union([
-  /* @__PURE__ */ z_TxEnvelopeEip8141.Decoded.check(
-    /* @__PURE__ */ z.refine(
-      (value) =>
-        (value.signatures ?? []).every((entry) =>
-          core_FrameSignature.validate(entry, { signed: true }),
-        ),
-      'Invalid signed frame transaction',
-    ),
-  ),
+  /* @__PURE__ */ z_TxEnvelopeEip8141.Decoded.check(proved),
   SignedLegacyDecoded,
   SignedEip2930Decoded,
   SignedEip1559Decoded,

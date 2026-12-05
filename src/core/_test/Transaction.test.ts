@@ -4,7 +4,6 @@ import {
   Transaction,
   TxEnvelopeEip1559,
   Frame,
-  FrameSignature,
   TxEnvelopeEip8141,
   TxEnvelopeLegacy,
 } from 'ox'
@@ -2099,9 +2098,14 @@ describe('frame transaction RPC', () => {
   test('preserves pending metadata and large chain IDs without outer signatures', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 9007199254740993n,
-      frames: [Frame.from({})],
+      frames: [
+        Frame.fromProof({
+          key: '0x1111111111111111111111111111111111111111',
+          verifier: 'secp256k1',
+        }),
+        Frame.from({}),
+      ],
       sender: '0x1111111111111111111111111111111111111111',
-      signatures: [FrameSignature.from({ scheme: 'secp256k1' })],
     })
     const rpc = {
       ...TxEnvelopeEip8141.toRpc(envelope),

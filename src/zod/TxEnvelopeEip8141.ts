@@ -2,7 +2,6 @@
 import * as core_TxEnvelopeEip8141 from '../core/TxEnvelopeEip8141.js'
 import * as z_Address from './Address.js'
 import * as z_Frame from './Frame.js'
-import * as z_FrameSignature from './FrameSignature.js'
 import * as z_Hex from './Hex.js'
 import * as z_TxEnvelopeEip4844 from './TxEnvelopeEip4844.js'
 import * as z from 'zod/mini'
@@ -32,9 +31,6 @@ export const Rpc = /* @__PURE__ */ z
     nonce: z_Hex.Hex,
     nonceKeys: /* @__PURE__ */ z.optional(
       /* @__PURE__ */ z.readonly(/* @__PURE__ */ z.array(z_Hex.Hex)),
-    ),
-    signatures: /* @__PURE__ */ z.readonly(
-      /* @__PURE__ */ z.array(z_FrameSignature.Rpc),
     ),
     type: /* @__PURE__ */ z.literal('0x6'),
   })
@@ -115,7 +111,6 @@ function fields<
     nonceKeys: z.optional(z.readonly(z.array(uint))),
     sender: z_Address.Address,
     sidecars: z.optional(z_TxEnvelopeEip4844.Sidecars),
-    signatures: z.optional(z.readonly(z.array(z_FrameSignature.Decoded))),
     type: z.literal('eip8141'),
   }
 }

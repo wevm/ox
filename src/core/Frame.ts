@@ -4,6 +4,8 @@ import * as Errors from './Errors.js'
 import * as Hex from './Hex.js'
 import * as Quantity from './internal/quantity.js'
 
+const zero = `0x${'00'.repeat(32)}` as Hex.Hex
+
 /** An EIP-8141 call frame. */
 export type Frame<bigintType = bigint> = {
   /**
@@ -17,12 +19,12 @@ export type Frame<bigintType = bigint> = {
    */
   executionGas?: bigintType | undefined
   /**
-   * Approval scope and atomic batching bits.
+   * Approval scope and atomic batching bits, or the committed proof bit of a proof frame.
    * @default 0
    */
   flags?: Flags | undefined
   /**
-   * Execution context: default, verify, or sender.
+   * Execution context: default, verify, sender, or proof.
    * @default 0
    */
   mode?: Mode | undefined
@@ -59,22 +61,64 @@ export type Rpc = {
 }
 
 /** Frame execution modes. */
-export const modes = { default: 0, sender: 2, verify: 1 } as const
+export const modes = { default: 0, proof: 3, sender: 2, verify: 1 } as const
 
 /** A numeric or named frame execution mode. */
 export type Mode = number | keyof typeof modes
 
-/** Approval and atomic batching flags. */
+/** Approval, atomic batching, and committed proof flags. */
 export const flags = {
   approveExecution: 2,
   approveExecutionAndPayment: 3,
   approvePayment: 1,
   atomicBatch: 4,
+  commitProof: 8,
   none: 0,
 } as const
 
-/** Numeric approval and batching bits, or a named flag value. */
+/** Numeric frame flag bits, or a named flag value. */
 export type Flags = number | keyof typeof flags
+
+/** Claim-only protocol verifier addresses. Provisional devnet assignments. */
+export const verifiers = {
+  leanSphincs: '0x00000000000000000000000000000000000081a3',
+  p256: '0x00000000000000000000000000000000000081a2',
+  secp256k1: '0x00000000000000000000000000000000000081a1',
+} as const
+
+/** A protocol verifier name. */
+export type Verifier = keyof typeof verifiers
+
+/**
+ * Execution gas a proof frame needs to evaluate each protocol verifier: the warm
+ * access charge for the verifier plus its verification cost.
+ */
+export const verifierGas = {
+  leanSphincs: 13_300n,
+  p256: 7_000n,
+  secp256k1: 3_100n,
+} as const satisfies Record<Verifier, bigint>
+
+/** Proof byte length of each protocol verifier. */
+export const verifierProofSize = {
+  leanSphincs: 7740,
+  p256: 128,
+  secp256k1: 65,
+} as const satisfies Record<Verifier, number>
+
+/** A claim and proof carried by a proof frame. */
+export type Proof = {
+  /** Whether the signature hash commits to the proof's digest. Requires an explicit `message`. */
+  commit: boolean
+  /** The 32-byte key that authorizes `message`: a public key, or a left-padded address. */
+  key: Hex.Hex
+  /** The 32-byte message, or `undefined` for the transaction's signature hash. */
+  message: Hex.Hex | undefined
+  /** The witness the verifier checks. */
+  proof: Hex.Hex
+  /** The verifier address. */
+  verifier: Address.Address
+}
 
 /** RLP-ready frame tuple. Empty target bytes refer to the transaction sender. */
 export type Tuple = readonly [
@@ -119,13 +163,27 @@ export function assert(frame: Frame): void {
     value = 0n,
   } = frame
   const mode = typeof modeValue === 'string' ? modes[modeValue] : modeValue
-  if (!Number.isInteger(mode) || mode < 0 || mode > 2)
-    throw new InvalidError('mode must be a supported name or 0, 1, or 2.')
+  if (!Number.isInteger(mode) || mode < 0 || mode > 3)
+    throw new InvalidError('mode must be a supported name or 0, 1, 2, or 3.')
   const flags_ = typeof flagsValue === 'string' ? flags[flagsValue] : flagsValue
-  if (!Number.isInteger(flags_) || flags_ < 0 || flags_ > 7)
+  if (!Number.isInteger(flags_) || flags_ < 0 || flags_ > 15)
     throw new InvalidError(
-      'flags must be a supported name or an integer from 0 to 7.',
+      'flags must be a supported name or an integer from 0 to 15.',
     )
+  if (mode === modes.proof) {
+    if (flags_ & ~flags.commitProof)
+      throw new InvalidError('Proof frames only accept the commitProof flag.')
+    if (stateGas !== 0n)
+      throw new InvalidError('Proof frames cannot have a state gas budget.')
+    Hex.assert(data, { strict: true })
+    if (data.length < 130 || Hex.slice(data, 0, 32) === zero)
+      throw new InvalidError(
+        'Proof frame data must start with a non-zero 32-byte key and a 32-byte message.',
+      )
+    if (flags_ & flags.commitProof && Hex.slice(data, 32, 64) === zero)
+      throw new InvalidError('A committed proof requires an explicit message.')
+  } else if (flags_ & flags.commitProof)
+    throw new InvalidError('Only proof frames can commit to their proof.')
   if (flags_ & flags.atomicBatch) {
     if (mode === modes.verify)
       throw new InvalidError('VERIFY frames cannot belong to an atomic batch.')
@@ -195,6 +253,95 @@ export declare namespace from {
 }
 
 /**
+ * Creates a proof frame that asserts the claim `(verifier, key, message)`.
+ *
+ * Proof frames lead a frame transaction and prove claims that `VERIFY` code checks
+ * with `HASCLAIM`. Omit `message` to claim the transaction's signature hash. For a
+ * protocol verifier, omitted `proof` becomes a zero placeholder of the verifier's
+ * proof length, and omitted `executionGas` becomes {@link ox#Frame.verifierGas}.
+ * The signature hash commits only to each uncommitted proof's length, so sign with
+ * the placeholder and replace it with the proof afterwards.
+ *
+ * @example
+ * ### Basic Usage
+ *
+ * Prove that an EOA signed the transaction's signature hash.
+ *
+ * ```ts twoslash
+ * import { Frame } from 'ox'
+ *
+ * const frame = Frame.fromProof({
+ *   key: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+ *   verifier: 'secp256k1'
+ * })
+ * ```
+ *
+ * @example
+ * ### leanSPHINCS
+ *
+ * Prove a leanSPHINCS signature over the signature hash.
+ *
+ * ```ts twoslash
+ * import { Frame, LeanSphincs } from 'ox'
+ *
+ * const { publicKey } = LeanSphincs.createKeyPair()
+ * const frame = Frame.fromProof({ key: publicKey, verifier: 'leanSphincs' })
+ * ```
+ *
+ * @param options - The claim and proof.
+ * @returns The proof frame.
+ */
+export function fromProof(options: fromProof.Options): Frame {
+  const { commit = false, key, message } = options
+  const name = (Object.keys(verifiers) as Verifier[]).find(
+    (name) =>
+      name === options.verifier ||
+      verifiers[name] === options.verifier.toLowerCase(),
+  )
+  const verifier = name
+    ? verifiers[name]
+    : (options.verifier as Address.Address)
+  const proof =
+    options.proof ??
+    (name ? Hex.fromBytes(new Uint8Array(verifierProofSize[name])) : '0x')
+  const executionGas =
+    options.executionGas ?? (name ? verifierGas[name] : undefined)
+  return from({
+    data: Hex.concat(
+      Hex.padLeft(key, 32),
+      message ? Hex.padLeft(message, 32) : zero,
+      proof,
+    ),
+    ...(executionGas === undefined ? {} : { executionGas }),
+    ...(commit ? { flags: flags.commitProof } : {}),
+    mode: modes.proof,
+    to: verifier,
+  })
+}
+
+export declare namespace fromProof {
+  type Options = {
+    /** Whether the signature hash commits to the proof's digest. Requires `message`. @default false */
+    commit?: boolean | undefined
+    /** Execution gas budget. Defaults to {@link ox#Frame.verifierGas} for protocol verifiers. */
+    executionGas?: bigint | undefined
+    /** The key that authorizes `message`: a 32-byte public key, or an address. */
+    key: Hex.Hex
+    /** The 32-byte message. Omit to claim the transaction's signature hash. */
+    message?: Hex.Hex | undefined
+    /** The witness. Defaults to a zero placeholder for protocol verifiers. */
+    proof?: Hex.Hex | undefined
+    /** A protocol verifier name, or a contract verifier address. */
+    verifier: Verifier | Address.Address
+  }
+  type ErrorType =
+    | from.ErrorType
+    | Hex.concat.ErrorType
+    | Hex.padLeft.ErrorType
+    | Errors.GlobalErrorType
+}
+
+/**
  * Converts an RPC frame to a frame.
  *
  * @example
@@ -233,6 +380,47 @@ export declare namespace fromRpc {
     | from.ErrorType
     | Hex.toBigInt.ErrorType
     | Hex.toNumber.ErrorType
+}
+
+/**
+ * Reads the claim and proof of a proof frame.
+ *
+ * @example
+ * ### Basic Usage
+ *
+ * ```ts twoslash
+ * import { Frame } from 'ox'
+ *
+ * const frame = Frame.fromProof({
+ *   key: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+ *   verifier: 'secp256k1'
+ * })
+ * const { key, verifier } = Frame.toProof(frame)
+ * ```
+ *
+ * @param frame - The proof frame.
+ * @returns The claim and proof.
+ */
+export function toProof(frame: Frame): Proof {
+  assert(frame)
+  const mode = typeof frame.mode === 'string' ? modes[frame.mode] : frame.mode
+  if (mode !== modes.proof || frame.to === undefined)
+    throw new InvalidError('Expected a proof frame with a verifier target.')
+  const data = frame.data!
+  const message = Hex.slice(data, 32, 64)
+  const flags_ =
+    typeof frame.flags === 'string' ? flags[frame.flags] : (frame.flags ?? 0)
+  return {
+    commit: (flags_ & flags.commitProof) !== 0,
+    key: Hex.slice(data, 0, 32),
+    message: message === zero ? undefined : message,
+    proof: Hex.size(data) === 64 ? '0x' : Hex.slice(data, 64),
+    verifier: frame.to,
+  }
+}
+
+export declare namespace toProof {
+  type ErrorType = assert.ErrorType | Hex.slice.ErrorType
 }
 
 /**

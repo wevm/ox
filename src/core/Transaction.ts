@@ -3,7 +3,6 @@ import type * as Address from './Address.js'
 import * as Authorization from './Authorization.js'
 import type * as Errors from './Errors.js'
 import * as Frame from './Frame.js'
-import * as FrameSignature from './FrameSignature.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
 import * as Quantity from './internal/quantity.js'
@@ -227,10 +226,6 @@ export type Eip8141<
       maxPriorityFeePerGas: bigintType
       /** EIP-8250 domains sharing the transaction's `nonce` sequence. */
       nonceKeys?: readonly bigintType[] | undefined
-      /** Frame signature entries. */
-      signatures: readonly ([bigintType] extends [Hex.Hex]
-        ? FrameSignature.Rpc
-        : FrameSignature.FrameSignature)[]
     }
 >
 
@@ -390,9 +385,6 @@ export function fromRpc<
   }
   if (transaction.type === '0x6' && transaction.frames) {
     transaction_.frames = transaction.frames.map(Frame.fromRpc)
-    transaction_.signatures = (transaction.signatures ?? []).map(
-      FrameSignature.fromRpc,
-    )
     delete transaction_.r
     delete transaction_.s
     delete transaction_.v
@@ -429,7 +421,6 @@ export declare namespace fromRpc {
     | Signature.extract.ErrorType
     | FrameNonce.InvalidError
     | Frame.fromRpc.ErrorType
-    | FrameSignature.fromRpc.ErrorType
     | Errors.GlobalErrorType
 }
 
@@ -508,10 +499,8 @@ export function toRpc(
 
   if (transaction.type === 'eip8141' && transaction.nonceKeys !== undefined)
     rpc.nonceKeys = FrameNonce.toRpc(transaction.nonceKeys, transaction.nonce)
-  if (transaction.type === 'eip8141' && transaction.frames) {
+  if (transaction.type === 'eip8141' && transaction.frames)
     rpc.frames = transaction.frames.map(Frame.toRpc)
-    rpc.signatures = transaction.signatures.map(FrameSignature.toRpc)
-  }
   if (transaction.accessList) rpc.accessList = transaction.accessList
   if (transaction.authorizationList)
     rpc.authorizationList = Authorization.toRpcList(
@@ -563,6 +552,5 @@ export declare namespace toRpc {
     | Signature.extract.ErrorType
     | FrameNonce.InvalidError
     | Frame.toRpc.ErrorType
-    | FrameSignature.toRpc.ErrorType
     | Errors.GlobalErrorType
 }

@@ -1,6 +1,5 @@
 import {
   Frame,
-  FrameSignature,
   Rlp,
   TransactionEnvelope,
   TxEnvelopeEip1559,
@@ -72,7 +71,7 @@ const eip8141 = TxEnvelopeEip8141.from({
   sender: '0x1111111111111111111111111111111111111111',
 })
 const serialized8141 =
-  '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
+  '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
 
 test('exports', () => {
   expect(Object.keys(TransactionEnvelope)).toMatchInlineSnapshot(`
@@ -342,24 +341,26 @@ describe('from', () => {
 })
 
 describe('getSignPayload', () => {
-  test('eip8141 signature elision', () => {
-    const envelope = TxEnvelopeEip8141.from({
-      ...eip8141,
-      signatures: [
-        FrameSignature.from('0xaabb'),
-        FrameSignature.from({
-          payload: `0x${'ab'.repeat(32)}`,
-          signature: '0xccdd',
-        }),
-      ],
-    })
+  test('eip8141 proof elision', () => {
+    const withProof = (proof?: `0x${string}`) =>
+      TxEnvelopeEip8141.from({
+        ...eip8141,
+        frames: [
+          Frame.fromProof({
+            key: '0x1111111111111111111111111111111111111111',
+            proof,
+            verifier: 'secp256k1',
+          }),
+          ...eip8141.frames,
+        ],
+      })
+    const envelope = withProof(`0x${'aa'.repeat(65)}`)
     expect(TransactionEnvelope.getSignPayload(envelope)).toBe(
-      '0x95ef85dcc8e6ccd3e51ae7b9493343c5a1231b3801d086c16d30d41e603e3eb3',
+      TransactionEnvelope.getSignPayload(withProof()),
     )
     expect(TransactionEnvelope.hash(envelope, { presign: true })).toBe(
       TransactionEnvelope.getSignPayload(envelope),
     )
-    expect(envelope.signatures[0].signature).toBe('0xaabb')
   })
 
   test('behavior: routes to the matching concrete payload helper', () => {
@@ -372,7 +373,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79',
+      '0x6f53553ee973d64a6cf03b49b6d188d8e8c55c2c0dc56ff5f8302d84b3b8ce59',
     )
   })
 

@@ -6,7 +6,7 @@ import * as z from 'zod/mini'
 
 const Mode = z.union([
   /* @__PURE__ */ z.number(),
-  /* @__PURE__ */ z.enum(['default', 'sender', 'verify']),
+  /* @__PURE__ */ z.enum(['default', 'proof', 'sender', 'verify']),
 ])
 const Flags = z.union([
   /* @__PURE__ */ z.number(),
@@ -15,6 +15,7 @@ const Flags = z.union([
     'approveExecutionAndPayment',
     'approvePayment',
     'atomicBatch',
+    'commitProof',
     'none',
   ]),
 ])
