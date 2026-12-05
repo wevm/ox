@@ -510,7 +510,13 @@ export declare namespace toRpc {
  * ### Signing
  *
  * ```ts twoslash
- * import { Address, Frame, Hex, Secp256k1, TxEnvelopeEip8141 } from 'ox'
+ * import {
+ *   Address,
+ *   Frame,
+ *   Hex,
+ *   Secp256k1,
+ *   TxEnvelopeEip8141
+ * } from 'ox'
  *
  * const privateKey = Secp256k1.randomPrivateKey()
  * const sender = Address.fromPublicKey(
@@ -530,7 +536,10 @@ export declare namespace toRpc {
  * })
  *
  * const payload = TxEnvelopeEip8141.getSignPayload(envelope)
- * const { r, s, yParity } = Secp256k1.sign({ payload, privateKey })
+ * const { r, s, yParity } = Secp256k1.sign({
+ *   payload,
+ *   privateKey
+ * })
  * const signed = TxEnvelopeEip8141.from({
  *   ...envelope,
  *   frames: [
@@ -538,8 +547,8 @@ export declare namespace toRpc {
  *       key: sender,
  *       proof: Hex.concat(
  *         Hex.fromNumber(yParity, { size: 1 }),
- *         Hex.fromNumber(r, { size: 32 }),
- *         Hex.fromNumber(s, { size: 32 })
+ *         Hex.padLeft(r, 32),
+ *         Hex.padLeft(s, 32)
  *       ),
  *       verifier: 'secp256k1'
  *     }),

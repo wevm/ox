@@ -81,8 +81,8 @@ const signed = TxEnvelopeEip8141.from({
       key: sender,
       proof: Hex.concat(
         Hex.fromNumber(yParity, { size: 1 }),
-        Hex.fromNumber(r, { size: 32 }),
-        Hex.fromNumber(s, { size: 32 }),
+        Hex.padLeft(r, 32),
+        Hex.padLeft(s, 32),
       ),
       verifier: 'secp256k1',
     }),

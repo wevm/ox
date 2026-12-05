@@ -440,11 +440,6 @@
       "types": "./dist/core/FrameRequest.d.ts",
       "default": "./dist/core/FrameRequest.js"
     },
-    "./FrameSignature": {
-      "src": "./src/core/FrameSignature.ts",
-      "types": "./dist/core/FrameSignature.d.ts",
-      "default": "./dist/core/FrameSignature.js"
-    },
     "./Hash": {
       "src": "./src/core/Hash.ts",
       "types": "./dist/core/Hash.d.ts",
@@ -1115,11 +1110,6 @@
       "types": "./dist/zod/FrameRequest.d.ts",
       "default": "./dist/zod/FrameRequest.js"
     },
-    "./zod/FrameSignature": {
-      "src": "./src/zod/FrameSignature.ts",
-      "types": "./dist/zod/FrameSignature.d.ts",
-      "default": "./dist/zod/FrameSignature.js"
-    },
     "./zod/Hash": {
       "src": "./src/zod/Hash.ts",
       "types": "./dist/zod/Hash.d.ts",
@@ -1329,10 +1319,6 @@
       "src": "./src/zod/tempo/z.ts",
       "types": "./dist/zod/tempo/z.d.ts",
       "default": "./dist/zod/tempo/z.js"
-    },
-    "./_types/*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
     }
   },
   "module": "./dist/index.js",
