@@ -57,6 +57,7 @@ export const Rpc = z.object({
     /* @__PURE__ */ z.literal('p256'),
     /* @__PURE__ */ z.literal('webAuthn'),
     /* @__PURE__ */ z.literal('slhDsa128'),
+    /* @__PURE__ */ z.literal('slhDsa128s'),
     /* @__PURE__ */ z.literal('configurableAccount'),
   ]),
   limits: /* @__PURE__ */ z.optional(

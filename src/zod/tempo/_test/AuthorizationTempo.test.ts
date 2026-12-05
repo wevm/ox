@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'vp/test'
 import * as core_AuthorizationTempo from '../../../tempo/AuthorizationTempo.js'
+import * as core_SignatureEnvelope from '../../../tempo/SignatureEnvelope.js'
 import * as z_AuthorizationTempo from '../AuthorizationTempo.js'
 import * as z from 'zod/mini'
 
@@ -88,7 +89,7 @@ describe('AuthorizationTempo', () => {
         address: signedRpc.address,
         chainId: signedRpc.chainId,
         nonce: signedRpc.nonce,
-        signature,
+        signature: core_SignatureEnvelope.toRpc(signature),
       }
       const domainAuth = {
         address: signedRpc.address,

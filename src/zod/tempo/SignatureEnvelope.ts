@@ -122,11 +122,11 @@ const SlhDsa256Signature = /* @__PURE__ */ z_Hex.Hex.check(
   ),
 )
 
-/** RPC SLH-DSA-128s signature envelope schema. */
+/** RPC SLH-DSA-128s signature envelope schema. The node tags it `slhDsa128s`. */
 export const SlhDsa128Rpc = z.object({
   publicKey: z_Hex.Hex32,
   signature: SlhDsa128Signature,
-  type: /* @__PURE__ */ z.literal('slhDsa128'),
+  type: /* @__PURE__ */ z.literal('slhDsa128s'),
 })
 
 /** RPC SLH-DSA-256s signature envelope schema. */
@@ -354,7 +354,7 @@ function fromRpc(
     }
   }
 
-  if (value.type === 'slhDsa128' || value.type === 'slhDsa256')
+  if (value.type === 'slhDsa128s' || value.type === 'slhDsa256')
     return core_SignatureEnvelope.fromRpc(value)
 
   const keychain = value as core_SignatureEnvelope.KeychainRpc

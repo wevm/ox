@@ -327,7 +327,7 @@ describe('SLH-DSA envelopes', () => {
   const slhDsa128Rpc = {
     publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
     signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
-    type: 'slhDsa128',
+    type: 'slhDsa128s',
   } as const
 
   const slhDsa256Rpc = {

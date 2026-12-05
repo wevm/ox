@@ -126,8 +126,11 @@ export type Rpc = {
   isAdmin?: boolean | null | undefined
   /** Key identifier. */
   keyId: Address.Address
-  /** Key type. Configurable accounts use the node's `configurableAccount` key type. */
-  keyType: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'configurableAccount'
+  /** Key type. Configurable accounts use the node's `configurableAccount` key type, and SLH-DSA-SHAKE-128s keys its `slhDsa128s`. */
+  keyType:
+    | Exclude<SignatureEnvelope.Type, 'slhDsa256'>
+    | 'configurableAccount'
+    | 'slhDsa128s'
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
   limits?: readonly RpcTokenLimit[] | null | undefined
   /** Primitive or configurable account signature authorizing this key. */
@@ -561,7 +564,12 @@ export function fromRpc(authorization: Rpc): Signed {
   const witness = authorization.witness ?? undefined
   const isAdmin = authorization.isAdmin ?? undefined
   const account = authorization.account ?? undefined
-  const type = keyType === 'configurableAccount' ? 'configurable' : keyType
+  const type =
+    keyType === 'configurableAccount'
+      ? 'configurable'
+      : keyType === 'slhDsa128s'
+        ? 'slhDsa128'
+        : keyType
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
   assertSignature(signature)
   if (witness !== undefined) assertWitness(witness)
