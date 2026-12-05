@@ -6,6 +6,7 @@ import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
 import * as Entropy from './internal/entropy.js'
 import * as keyDerivation from './internal/keyDerivation.js'
+import { overrides } from './internal/mlDsa87.js'
 import * as mnemonic_ from './internal/mnemonic.js'
 
 /** Re-export of noble/post-quantum ML-DSA-87 utilities. */
@@ -289,8 +290,13 @@ export function getPublicKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
 ): getPublicKey.ReturnType<as> {
   const { as = 'Hex', privateKey } = options
   const privateKeyBytes = toPrivateKeyBytes(privateKey)
-  const { publicKey, secretKey } = signer.keygen(privateKeyBytes)
-  secretKey.fill(0)
+  const publicKey = (() => {
+    const override = overrides.MlDsa87?.getPublicKey
+    if (override) return override(privateKeyBytes)
+    const { publicKey, secretKey } = signer.keygen(privateKeyBytes)
+    secretKey.fill(0)
+    return publicKey
+  })()
   if (as === 'Hex') return Hex.fromBytes(publicKey) as never
   return publicKey as never
 }
@@ -406,6 +412,15 @@ export function sign<as extends 'Hex' | 'Bytes' = 'Hex'>(
       throw new InvalidExtraEntropySizeError({ size: bytes.length })
     return bytes
   })()
+  const override = overrides.MlDsa87?.sign
+  if (override) {
+    const signatureBytes = override(Bytes.from(payload), privateKeyBytes, {
+      context,
+      extraEntropy: random ?? false,
+    })
+    if (as === 'Hex') return Hex.fromBytes(signatureBytes) as never
+    return signatureBytes as never
+  }
   const { secretKey } = signer.keygen(privateKeyBytes)
   try {
     const signatureBytes = signer.sign(
@@ -498,6 +513,11 @@ export function verify(options: verify.Options): boolean {
     signatureBytes.length !== signatureSize
   )
     return false
+  const override = overrides.MlDsa87?.verify
+  if (override)
+    return override(signatureBytes, Bytes.from(payload), publicKeyBytes, {
+      context,
+    })
   return signer.verify(
     publicKeyBytes,
     Bytes.from(payload),
