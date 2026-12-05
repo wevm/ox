@@ -63,6 +63,7 @@ test('exports', () => {
       "Signature",
       "Siwe",
       "SlhDsaSha2_128s",
+      "SlhDsaShake128s",
       "SlhDsaShake256s",
       "Solidity",
       "StateOverrides",

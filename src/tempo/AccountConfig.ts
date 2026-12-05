@@ -12,7 +12,7 @@ export const maxConfigV1Bytes = 4096
 /** Maximum encoded byte length for one classical primitive owner approval. */
 export const maxOwnerSignatureBytes = 2049
 
-/** Encoded byte length of an SLH-DSA-SHA2-128s (`0x06`) signature envelope. */
+/** Encoded byte length of an SLH-DSA-SHAKE-128s (`0x06`) signature envelope. */
 export const slhDsa128SignatureBytes = 7889
 
 /** Encoded byte length of an SLH-DSA-SHAKE-256s (`0x07`) signature envelope. */
