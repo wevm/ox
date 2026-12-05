@@ -1,6 +1,9 @@
 import { p256 } from '@noble/curves/p256'
 import * as Registration from '../../webauthn/Registration.js'
+import * as Cbor from '../Cbor.js'
+import * as CoseKey from '../CoseKey.js'
 import type * as Errors from '../Errors.js'
+import * as Hex from '../Hex.js'
 import * as PublicKey from '../PublicKey.js'
 
 /**
@@ -14,8 +17,11 @@ export function parseAsn1Signature(bytes: Uint8Array) {
 }
 
 /**
- * Parses a public key into x and y coordinates from the public key
- * defined on the credential.
+ * Parses the credential's P-256 public key. Reads `getPublicKey()` first, and
+ * falls back to the COSE key in the attestation object's authenticator data,
+ * which every authenticator returns, when `getPublicKey()` is unavailable,
+ * returns `null` or a key the platform cannot import, or denies access (the
+ * 1Password Firefox add-on).
  *
  * @internal
  */
@@ -47,37 +53,36 @@ export async function parseCredentialPublicKey(
     )
     return PublicKey.from(publicKey)
   } catch (error) {
-    // Fallback for 1Password Firefox Add-on restricts access to certain credential properties
-    // so we need to use `attestationObject` to extract the public key.
-    // https://github.com/passwordless-id/webauthn/issues/50#issuecomment-2072902094
-    if ((error as Error).message !== 'Permission denied to access object')
-      throw error
-
-    const data = new Uint8Array(attestationObject ?? response.attestationObject)
-    const coordinateLength = 0x20
-    const cborPrefix = 0x58
-
-    const findStart = (key: number) => {
-      const coordinate = new Uint8Array([key, cborPrefix, coordinateLength])
-      for (let i = 0; i < data.length - coordinate.length; i++)
-        if (coordinate.every((byte, j) => data[i + j] === byte))
-          return i + coordinate.length
-      throw new Registration.CreateFailedError()
-    }
-
-    const xStart = findStart(0x21)
-    const yStart = findStart(0x22)
-
-    return PublicKey.from(
-      new Uint8Array([
-        0x04,
-        ...data.slice(xStart, xStart + coordinateLength),
-        ...data.slice(yStart, yStart + coordinateLength),
-      ]),
-    )
+    const data = attestationObject ?? response.attestationObject
+    if (!data) throw error
+    return fromAttestationObject(new Uint8Array(data))
   }
 }
 
+/**
+ * Reads the P-256 public key from the COSE key in an attestation object's
+ * authenticator data: `rpIdHash (32) · flags (1) · signCount (4) · AAGUID (16)
+ * · credentialIdLength (2) · credentialId · COSE key`, which extension data may
+ * follow.
+ *
+ * @internal
+ */
+function fromAttestationObject(attestationObject: Uint8Array) {
+  const { authData } = Cbor.decode<{ authData?: unknown }>(attestationObject)
+  if (!(authData instanceof Uint8Array) || authData.length < 55)
+    throw new Registration.CreateFailedError()
+  // Attested credential data (AT) flag.
+  if (!(authData[32]! & 0x40)) throw new Registration.CreateFailedError()
+  const credentialIdLength = (authData[53]! << 8) | authData[54]!
+  return CoseKey.toPublicKey(
+    Hex.fromBytes(authData.subarray(55 + credentialIdLength)),
+  )
+}
+
 export declare namespace parseCredentialPublicKey {
-  type ErrorType = Registration.CreateFailedError | Errors.GlobalErrorType
+  type ErrorType =
+    | Registration.CreateFailedError
+    | Cbor.decode.ErrorType
+    | CoseKey.toPublicKey.ErrorType
+    | Errors.GlobalErrorType
 }
