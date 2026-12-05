@@ -128,7 +128,7 @@ export type Rpc = {
   keyId: Address.Address
   /** Key type. Configurable accounts use the node's `configurableAccount` key type, and SLH-DSA-SHAKE-128s keys its `slhDsa128s`. */
   keyType:
-    | Exclude<SignatureEnvelope.Type, 'slhDsa256'>
+    | Exclude<SignatureEnvelope.Type, 'slhDsa128' | 'slhDsa256'>
     | 'configurableAccount'
     | 'slhDsa128s'
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
@@ -1073,7 +1073,12 @@ export function toRpc(authorization: toRpc.Input): Rpc {
     chainId: chainIdHex === '0x0' ? '0x' : chainIdHex,
     expiry: expiry != null ? Quantity.fromNumberish(expiry) : null,
     keyId: address,
-    keyType: type === 'configurable' ? 'configurableAccount' : type,
+    keyType:
+      type === 'configurable'
+        ? 'configurableAccount'
+        : type === 'slhDsa128'
+          ? 'slhDsa128s'
+          : type,
     limits: limits?.map(({ token, limit, period }) => ({
       token,
       limit: Quantity.fromNumberish(limit),
