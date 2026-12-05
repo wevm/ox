@@ -430,6 +430,11 @@
       "types": "./dist/core/Frame.d.ts",
       "default": "./dist/core/Frame.js"
     },
+    "./FrameProof": {
+      "src": "./src/core/FrameProof.ts",
+      "types": "./dist/core/FrameProof.d.ts",
+      "default": "./dist/core/FrameProof.js"
+    },
     "./FrameReceipt": {
       "src": "./src/core/FrameReceipt.ts",
       "types": "./dist/core/FrameReceipt.d.ts",
@@ -439,11 +444,6 @@
       "src": "./src/core/FrameRequest.ts",
       "types": "./dist/core/FrameRequest.d.ts",
       "default": "./dist/core/FrameRequest.js"
-    },
-    "./FrameSignature": {
-      "src": "./src/core/FrameSignature.ts",
-      "types": "./dist/core/FrameSignature.d.ts",
-      "default": "./dist/core/FrameSignature.js"
     },
     "./Hash": {
       "src": "./src/core/Hash.ts",
@@ -1105,6 +1105,11 @@
       "types": "./dist/zod/Frame.d.ts",
       "default": "./dist/zod/Frame.js"
     },
+    "./zod/FrameProof": {
+      "src": "./src/zod/FrameProof.ts",
+      "types": "./dist/zod/FrameProof.d.ts",
+      "default": "./dist/zod/FrameProof.js"
+    },
     "./zod/FrameReceipt": {
       "src": "./src/zod/FrameReceipt.ts",
       "types": "./dist/zod/FrameReceipt.d.ts",
@@ -1114,11 +1119,6 @@
       "src": "./src/zod/FrameRequest.ts",
       "types": "./dist/zod/FrameRequest.d.ts",
       "default": "./dist/zod/FrameRequest.js"
-    },
-    "./zod/FrameSignature": {
-      "src": "./src/zod/FrameSignature.ts",
-      "types": "./dist/zod/FrameSignature.d.ts",
-      "default": "./dist/zod/FrameSignature.js"
     },
     "./zod/Hash": {
       "src": "./src/zod/Hash.ts",

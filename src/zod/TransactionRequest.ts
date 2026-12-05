@@ -2,10 +2,15 @@
 import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
 import * as z_Authorization from './Authorization.js'
+import * as z_FrameProof from './FrameProof.js'
 import * as z_FrameRequest from './FrameRequest.js'
-import * as z_FrameSignature from './FrameSignature.js'
 import * as z_Hex from './Hex.js'
-import { nonceKeys, nonceKeysToRpc, validNonce } from './internal/Frame.js'
+import {
+  nonceKeys,
+  nonceKeysToRpc,
+  validNonce,
+  withProofs,
+} from './internal/Frame.js'
 import * as z_Number from './Number.js'
 import * as z_Uint from './Uint.js'
 import * as z from 'zod/mini'
@@ -34,30 +39,37 @@ const type = z.codec(z.string(), z.string(), {
 })
 
 /** Transaction request schema. */
-export const TransactionRequest = /* @__PURE__ */ z
-  .object(
-    fields(
-      z_Uint.Uint,
-      z_Number.Number,
-      z_Authorization.ListSigned,
-      z_FrameRequest.FrameRequest,
-      nonceKeys,
-    ),
-  )
-  .check(z.refine(validNonce, 'Invalid keyed nonce'))
+export const TransactionRequest = /* @__PURE__ */ withProofs(
+  /* @__PURE__ */ z
+    .object(
+      fields(
+        z_Uint.Uint,
+        z_Number.Number,
+        z_Authorization.ListSigned,
+        z.union([z_FrameProof.FrameProofRequest, z_FrameRequest.FrameRequest]),
+        nonceKeys,
+      ),
+    )
+    .check(z.refine(validNonce, 'Invalid keyed nonce')),
+)
 
 /** Encode-only transaction request schema accepting numberish `toRpc` inputs. */
-export const TransactionRequestToRpc = /* @__PURE__ */ z
-  .object(
-    fields(
-      z_Uint.UintToRpc,
-      z_Number.NumberToRpc,
-      z_Authorization.ListSignedToRpc,
-      z_FrameRequest.FrameRequestToRpc,
-      nonceKeysToRpc,
-    ),
-  )
-  .check(z.refine(validNonce, 'Invalid keyed nonce'))
+export const TransactionRequestToRpc = /* @__PURE__ */ withProofs(
+  /* @__PURE__ */ z
+    .object(
+      fields(
+        z_Uint.UintToRpc,
+        z_Number.NumberToRpc,
+        z_Authorization.ListSignedToRpc,
+        z.union([
+          z_FrameProof.FrameProofRequestToRpc,
+          z_FrameRequest.FrameRequestToRpc,
+        ]),
+        nonceKeysToRpc,
+      ),
+    )
+    .check(z.refine(validNonce, 'Invalid keyed nonce')),
+)
 
 // @__NO_SIDE_EFFECTS__
 function fields<
@@ -91,9 +103,6 @@ function fields<
     maxPriorityFeePerGas: z.optional(uint),
     nonce: z.optional(uint),
     nonceKeys: z.optional(keys),
-    signatures: z.optional(
-      z.readonly(z.array(z_FrameSignature.FrameSignature)),
-    ),
     to: z.optional(z.union([z_Address.Address, z.null()])),
     type: z.optional(type),
     value: z.optional(uint),
