@@ -554,7 +554,9 @@ export function normalizeSignature(signature: string): string {
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
 
-  return result
+  // `uint` and `int` are aliases of `uint256` and `int256`, the canonical
+  // types that signatures and selectors use.
+  return result.replace(/[(,]u?int(?=[),[])/g, '$&256')
 }
 
 /** @internal */
