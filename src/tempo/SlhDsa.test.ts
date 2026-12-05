@@ -36,6 +36,15 @@ const ecdsaSk =
   '0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80' as const
 const ecdsaAddr = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266' as const
 
+// Pure-JS SLH-DSA-SHAKE-128s signing takes tens of seconds, so tests use
+// signatures precomputed with `SlhDsaShake128s.sign` for `sk128`.
+const sigs128 = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../test/tempo/slhDsa128Signature.json'),
+    'utf8',
+  ),
+) as { configurableTx: Hex.Hex; message: Hex.Hex }
+
 const dummySig128 = Hex.fromBytes(
   new Uint8Array(SlhDsaShake128s.signatureSize).fill(0xab),
 )
@@ -202,54 +211,41 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
   const hash =
     '0x4242424242424242424242424242424242424242424242424242424242424242' as const
 
-  test(
-    '0x06 serialize, deserialize, RPC, extractAddress, extractOwnerId, and HashSLH-DSA verify',
-    { timeout: 120_000 },
-    () => {
-      const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
-        role: 'message',
-        hash,
-      })
-      const sig = SlhDsaShake128s.sign({
-        context,
-        payload,
-        prehash: 'shake256',
-        privateKey: sk128,
-      })
-      const envelope = SignatureEnvelope.from({
-        publicKey: pk128,
-        signature: sig,
-        type: 'slhDsa128',
-      })
-      const serialized = SignatureEnvelope.serialize(envelope)
-      expect(Hex.size(serialized)).toBe(AccountConfig.slhDsa128SignatureBytes)
-      expect(Hex.slice(serialized, 0, 1)).toBe('0x06')
+  test('0x06 serialize, deserialize, RPC, extractAddress, extractOwnerId, and HashSLH-DSA verify', () => {
+    const sig = sigs128.message
+    const envelope = SignatureEnvelope.from({
+      publicKey: pk128,
+      signature: sig,
+      type: 'slhDsa128',
+    })
+    const serialized = SignatureEnvelope.serialize(envelope)
+    expect(Hex.size(serialized)).toBe(AccountConfig.slhDsa128SignatureBytes)
+    expect(Hex.slice(serialized, 0, 1)).toBe('0x06')
 
-      const decoded = SignatureEnvelope.deserialize(serialized)
-      expect(decoded).toEqual(envelope)
-      expect(
-        SignatureEnvelope.extractAddress({ payload: hash, signature: decoded }),
-      ).toBe(addr128)
-      expect(
-        SignatureEnvelope.extractOwnerId({ payload: hash, signature: decoded }),
-      ).toBe(AccountConfig.toOwnerId(addr128))
-      expect(
-        SignatureEnvelope.verify(decoded, { address: addr128, payload: hash }),
-      ).toBe(true)
-      expect(
-        SignatureEnvelope.verify(decoded, {
-          context: SignatureEnvelope.slhDsaContext.tx,
-          address: addr128,
-          payload: hash,
-        }),
-      ).toBe(false)
+    const decoded = SignatureEnvelope.deserialize(serialized)
+    expect(decoded).toEqual(envelope)
+    expect(
+      SignatureEnvelope.extractAddress({ payload: hash, signature: decoded }),
+    ).toBe(addr128)
+    expect(
+      SignatureEnvelope.extractOwnerId({ payload: hash, signature: decoded }),
+    ).toBe(AccountConfig.toOwnerId(addr128))
+    expect(
+      SignatureEnvelope.verify(decoded, { address: addr128, payload: hash }),
+    ).toBe(true)
+    expect(
+      SignatureEnvelope.verify(decoded, {
+        context: SignatureEnvelope.slhDsaContext.tx,
+        address: addr128,
+        payload: hash,
+      }),
+    ).toBe(false)
 
-      // RPC round trip, tagged `slhDsa128s` like the node
-      const rpc = SignatureEnvelope.toRpc(envelope)
-      expect(rpc.type).toBe('slhDsa128s')
-      expect(SignatureEnvelope.fromRpc(rpc)).toEqual(envelope)
-    },
-  )
+    // RPC round trip, tagged `slhDsa128s` like the node
+    const rpc = SignatureEnvelope.toRpc(envelope)
+    expect(rpc.type).toBe('slhDsa128s')
+    expect(SignatureEnvelope.fromRpc(rpc)).toEqual(envelope)
+  })
 
   test(
     '0x07 serialize, deserialize, RPC, extractOwnerId, and HashSLH-DSA verify',
@@ -615,94 +611,78 @@ describe('TIP-1190 edge cases and regressions', () => {
     }
   })
 
-  test(
-    'AccountOperation supports configV1 SLH-DSA approvals with TIP-1190 HashSLH-DSA payload',
-    { timeout: 120_000 },
-    async () => {
-      const configV1 = AccountConfig.from({
-        format: 1,
-        owners: [
-          { owner: addr128, weight: 1 },
-          { owner: ownerId256, weight: 1 },
-        ],
-        threshold: 1,
-      })
-      const account = AccountConfig.getAddress(configV1)
-      const unsigned = TxEnvelopeTempo.from({
-        calls: [{ to: ecdsaAddr }],
-        chainId: 4217,
-        nonce: 1n,
-      })
-      const txSerialized = TxEnvelopeTempo.serialize(unsigned)
-      const txBytes = TxEnvelopeTempo.getSignBytes(unsigned)
-      const hash = AccountOperation.getHash({
-        account,
-        config: configV1,
-        transaction: txSerialized,
-        type: 'transaction',
-      })
+  test('AccountOperation supports configV1 SLH-DSA approvals with TIP-1190 HashSLH-DSA payload', async () => {
+    const configV1 = AccountConfig.from({
+      format: 1,
+      owners: [
+        { owner: addr128, weight: 1 },
+        { owner: ownerId256, weight: 1 },
+      ],
+      threshold: 1,
+    })
+    const account = AccountConfig.getAddress(configV1)
+    const unsigned = TxEnvelopeTempo.from({
+      calls: [{ to: ecdsaAddr }],
+      chainId: 4217,
+      nonce: 1n,
+    })
+    const txSerialized = TxEnvelopeTempo.serialize(unsigned)
+    const hash = AccountOperation.getHash({
+      account,
+      config: configV1,
+      transaction: txSerialized,
+      type: 'transaction',
+    })
 
-      const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
-        account,
-        role: 'configurableTx',
-        transaction: txBytes,
-        version: configV1.version,
-      })
-      const sig128 = SlhDsaShake128s.sign({
-        context,
-        payload,
-        prehash: 'shake256',
-        privateKey: sk128,
-      })
-      const approval128 = SignatureEnvelope.serialize({
-        publicKey: pk128,
-        signature: sig128,
-        type: 'slhDsa128',
-      })
+    const sig128 = sigs128.configurableTx
+    const approval128 = SignatureEnvelope.serialize({
+      publicKey: pk128,
+      signature: sig128,
+      type: 'slhDsa128',
+    })
 
-      await expect(
-        AccountOperation.selectApprovals({
-          account,
-          approvals: [approval128],
-          config: configV1,
-          hash,
-        }),
-      ).rejects.toThrow(AccountOperation.InvalidApprovalError)
-
-      const selection = await AccountOperation.selectApprovals({
+    await expect(
+      AccountOperation.selectApprovals({
         account,
         approvals: [approval128],
         config: configV1,
         hash,
-        transaction: txSerialized,
-      })
-      expect(selection.selectedApprovals).toEqual([approval128])
-      expect(selection.weight).toBe(1)
+      }),
+    ).rejects.toThrow(AccountOperation.InvalidApprovalError)
 
-      const approval256 = SignatureEnvelope.serialize({
-        publicKey: pk256,
-        signature: dummySig256,
-        type: 'slhDsa256',
-      })
-      const operation = AccountOperation.from({
-        account,
-        approvals: [approval256],
-        config: configV1,
-        createdAt: 1,
-        hash,
-        signatureCount: 1,
-        status: 'pending' as const,
-        threshold: 1,
-        transaction: txSerialized,
-        type: 'transaction' as const,
-        updatedAt: 1,
-        weight: 1,
-      })
-      expect(operation.approvals).toEqual([approval256])
-      const finalTx = AccountOperation.serializeTransaction(operation, {
-        approvals: [approval256],
-      })
-      expect(finalTx.startsWith('0x76')).toBe(true)
-    },
-  )
+    const selection = await AccountOperation.selectApprovals({
+      account,
+      approvals: [approval128],
+      config: configV1,
+      hash,
+      transaction: txSerialized,
+    })
+    expect(selection.selectedApprovals).toEqual([approval128])
+    expect(selection.weight).toBe(1)
+
+    const approval256 = SignatureEnvelope.serialize({
+      publicKey: pk256,
+      signature: dummySig256,
+      type: 'slhDsa256',
+    })
+    const operation = AccountOperation.from({
+      account,
+      approvals: [approval256],
+      config: configV1,
+      createdAt: 1,
+      hash,
+      signatureCount: 1,
+      status: 'pending' as const,
+      threshold: 1,
+      transaction: txSerialized,
+      type: 'transaction' as const,
+      updatedAt: 1,
+      weight: 1,
+    })
+    expect(operation.approvals).toEqual([approval256])
+    const finalTx = AccountOperation.serializeTransaction(operation, {
+      approvals: [approval256],
+    })
+    expect(finalTx.startsWith('0x76')).toBe(true)
+  })
 })

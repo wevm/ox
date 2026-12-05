@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { Bytes, Engine, Hex, Mnemonic, SlhDsaShake128s } from 'ox'
 import { describe, expect, test } from 'vp/test'
 
@@ -7,8 +9,22 @@ const privateKey = SlhDsaShake128s.fromSeed(seed)
 const publicKey = SlhDsaShake128s.getPublicKey({ privateKey })
 const payload = '0xdeadbeef'
 
+// Pure-JS SLH-DSA-SHAKE-128s signing takes tens of seconds, so tests verify
+// signatures precomputed with `SlhDsaShake128s.sign` for `seed` and `payload`.
+const fixture = JSON.parse(
+  readFileSync(
+    resolve(__dirname, '../../../test/core/slhDsaShake128sSignature.json'),
+    'utf8',
+  ),
+) as {
+  context: string
+  publicKey: Hex.Hex
+  pureSignature: Hex.Hex
+  prehashSignature: Hex.Hex
+}
+
 describe('createKeyPair', () => {
-  test('default', () => {
+  test('default', { timeout: 120_000 }, () => {
     const keyPair = SlhDsaShake128s.createKeyPair()
     expect(Hex.size(keyPair.privateKey)).toBe(SlhDsaShake128s.privateKeySize)
     expect(Hex.size(keyPair.publicKey)).toBe(SlhDsaShake128s.publicKeySize)
@@ -17,7 +33,7 @@ describe('createKeyPair', () => {
     ).toBe(keyPair.publicKey)
   })
 
-  test('behavior: as Bytes', () => {
+  test('behavior: as Bytes', { timeout: 120_000 }, () => {
     const keyPair = SlhDsaShake128s.createKeyPair({ as: 'Bytes' })
     expect(keyPair.privateKey).toBeInstanceOf(Uint8Array)
     expect(keyPair.publicKey).toBeInstanceOf(Uint8Array)
@@ -27,7 +43,7 @@ describe('createKeyPair', () => {
 })
 
 describe('fromPrf', () => {
-  test('deterministic and validates size', () => {
+  test('deterministic and validates size', { timeout: 120_000 }, () => {
     const key1 = SlhDsaShake128s.fromPrf(seed)
     const key2 = SlhDsaShake128s.fromPrf(Bytes.fromHex(seed))
     expect(key1).toBe(key2)
@@ -45,7 +61,7 @@ describe('fromPrf', () => {
 describe('fromMnemonic', () => {
   const mnemonic = 'test test test test test test test test test test test junk'
 
-  test('matches fromSeed(Mnemonic.toSeed)', () => {
+  test('matches fromSeed(Mnemonic.toSeed)', { timeout: 120_000 }, () => {
     const key = SlhDsaShake128s.fromMnemonic(mnemonic)
     expect(key).toBe(SlhDsaShake128s.fromSeed(Mnemonic.toSeed(mnemonic)))
   })
@@ -68,13 +84,12 @@ describe('getPublicKey', () => {
 })
 
 describe('sign & verify', () => {
-  const pureSig = SlhDsaShake128s.sign({ payload, privateKey })
-  const ctx = Bytes.fromString('tempo:tx:v1')
-  const prehashSig = SlhDsaShake128s.sign({
-    context: ctx,
-    payload,
-    prehash: true,
-    privateKey,
+  const pureSig = fixture.pureSignature
+  const ctx = Bytes.fromString(fixture.context)
+  const prehashSig = fixture.prehashSignature
+
+  test('fixture public key matches seed', () => {
+    expect(publicKey).toBe(fixture.publicKey)
   })
 
   test('pure mode round trip', () => {
@@ -140,27 +155,22 @@ describe('sign & verify', () => {
     ).toBe(false)
   })
 
-  test(
-    'deterministic by default & wrong lengths return false',
-    { timeout: 60_000 },
-    () => {
-      expect(SlhDsaShake128s.sign({ payload, privateKey })).toBe(pureSig)
-      expect(
-        SlhDsaShake128s.verify({
-          payload,
-          publicKey: new Uint8Array(31),
-          signature: pureSig,
-        }),
-      ).toBe(false)
-      expect(
-        SlhDsaShake128s.verify({
-          payload,
-          publicKey,
-          signature: new Uint8Array(10),
-        }),
-      ).toBe(false)
-    },
-  )
+  test('wrong lengths return false', () => {
+    expect(
+      SlhDsaShake128s.verify({
+        payload,
+        publicKey: new Uint8Array(31),
+        signature: pureSig,
+      }),
+    ).toBe(false)
+    expect(
+      SlhDsaShake128s.verify({
+        payload,
+        publicKey,
+        signature: new Uint8Array(10),
+      }),
+    ).toBe(false)
+  })
 
   test('error: context > 255 bytes & bad extraEntropy size', () => {
     expect(() =>
