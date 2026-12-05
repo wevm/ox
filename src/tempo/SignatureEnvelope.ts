@@ -1,3 +1,4 @@
+import { sha512 } from '@noble/hashes/sha2'
 import { shake256 } from '@noble/hashes/sha3'
 import * as Address from '../core/Address.js'
 import * as Bytes from '../core/Bytes.js'
@@ -12,6 +13,7 @@ import type {
   UnionPartialBy,
 } from '../core/internal/types.js'
 import * as Json from '../core/Json.js'
+import * as ox_MlDsa87 from '../core/MlDsa87.js'
 import * as ox_P256 from '../core/P256.js'
 import type * as PublicKey from '../core/PublicKey.js'
 import * as Rlp from '../core/Rlp.js'
@@ -32,9 +34,12 @@ const serializedKeychainV2Type = '0x04'
 const serializedConfigurableType = '0x05'
 const serializedSlhDsa128Type = '0x06'
 const serializedSlhDsa256Type = '0x07'
+const serializedMlDsa87Type = '0x0a'
 
 const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
 const slhDsa256OwnerDomain = 'tempo:slh-dsa:shake-256s:owner:v1'
+const mlDsa87AddressDomain = 'tempo:ml-dsa-87:address:v1'
+const mlDsa87OwnerDomain = 'tempo:ml-dsa-87:owner:v1'
 const zeroPrefix12 = '0x000000000000000000000000'
 
 /** FIPS 205 HashSLH-DSA domain-separation context strings by Tempo signing role (TIP-1190). */
@@ -144,7 +149,7 @@ export type GetType<
                   publicKey: Hex.Hex
                   signature: Hex.Hex
                 }
-              ? 'slhDsa128' | 'slhDsa256'
+              ? 'slhDsa128' | 'slhDsa256' | 'mlDsa87'
               : envelope extends {
                     userAddress: Address.Address
                   }
@@ -190,6 +195,7 @@ export type SignatureEnvelope<bigintType = bigint, numberType = number> =
       | WebAuthn<bigintType, numberType>
       | SlhDsa128
       | SlhDsa256
+      | MlDsa87
       | Keychain<bigintType, numberType>,
       SignatureEnvelopeKey
     >
@@ -205,6 +211,7 @@ export type SignatureEnvelopeRpc =
       | WebAuthnRpc
       | SlhDsa128Rpc
       | SlhDsa256Rpc
+      | MlDsa87Rpc
       | KeychainRpc,
       SignatureEnvelopeRpcKey
     >
@@ -217,11 +224,17 @@ export type Primitive<bigintType = bigint, numberType = number> = OneOf<
   | WebAuthn<bigintType, numberType>
   | SlhDsa128
   | SlhDsa256
+  | MlDsa87
 >
 
 /** RPC-formatted primitive signature envelope. */
 export type PrimitiveRpc = OneOf<
-  Secp256k1Rpc | P256Rpc | WebAuthnRpc | SlhDsa128Rpc | SlhDsa256Rpc
+  | Secp256k1Rpc
+  | P256Rpc
+  | WebAuthnRpc
+  | SlhDsa128Rpc
+  | SlhDsa256Rpc
+  | MlDsa87Rpc
 >
 
 /**
@@ -358,6 +371,21 @@ export type SlhDsa256Rpc = {
   type: 'slhDsa256'
 }
 
+/** ML-DSA-87 signature envelope (type `0x0a`, 7,220 bytes, TIP-1193). */
+export type MlDsa87 = {
+  /** Raw 2,592-byte FIPS 204 public key. */
+  publicKey: Hex.Hex
+  /** Raw 4,627-byte FIPS 204 ML-DSA-87 signature. */
+  signature: Hex.Hex
+  type: 'mlDsa87'
+}
+
+export type MlDsa87Rpc = {
+  publicKey: Hex.Hex
+  signature: Hex.Hex
+  type: 'mlDsa87'
+}
+
 /** Hex-encoded serialized signature envelope. */
 export type Serialized = Hex.Hex
 
@@ -368,6 +396,7 @@ export const types = [
   'webAuthn',
   'slhDsa128',
   'slhDsa256',
+  'mlDsa87',
 ] as const
 
 /** Union type of supported signature types. */
@@ -500,6 +529,30 @@ export function assert(envelope: PartialBy<SignatureEnvelope, 'type'>): void {
     return
   }
 
+  if (type === 'mlDsa87') {
+    const ml = envelope as MlDsa87
+    const missing: string[] = []
+    if (typeof ml.publicKey !== 'string') missing.push('publicKey')
+    if (typeof ml.signature !== 'string') missing.push('signature')
+    if (missing.length > 0)
+      throw new MissingPropertiesError({ envelope, missing, type: 'mlDsa87' })
+    if (
+      !Hex.validate(ml.publicKey) ||
+      Hex.size(ml.publicKey) !== ox_MlDsa87.publicKeySize
+    )
+      throw new InvalidApprovalError({
+        reason: `ML-DSA-87 public key must be ${ox_MlDsa87.publicKeySize} bytes`,
+      })
+    if (
+      !Hex.validate(ml.signature) ||
+      Hex.size(ml.signature) !== ox_MlDsa87.signatureSize
+    )
+      throw new InvalidApprovalError({
+        reason: `ML-DSA-87 signature must be ${ox_MlDsa87.signatureSize} bytes`,
+      })
+    return
+  }
+
   if (type === 'configurable') {
     const configurable = envelope as Configurable
     assertConfigurable(configurable)
@@ -533,13 +586,15 @@ function assertKeychainInner(keychain: Keychain): void {
     })
   if (
     keychain.version === 'v1' &&
-    (type === 'configurable' || type === 'slhDsa128')
+    (type === 'configurable' || type === 'slhDsa128' || type === 'mlDsa87')
   )
     throw new InvalidApprovalError({
       reason:
         type === 'slhDsa128'
           ? 'SLH-DSA-128s access keys require keychain V2'
-          : 'configurable access keys require keychain V2',
+          : type === 'mlDsa87'
+            ? 'ML-DSA-87 access keys require keychain V2'
+            : 'configurable access keys require keychain V2',
     })
 }
 
@@ -594,6 +649,11 @@ function assertConfigurable(envelope: Configurable): void {
         reason:
           'SLH-DSA-256s approvals require a configV1 account configuration',
       })
+    if (type === 'mlDsa87' && isV1)
+      throw new InvalidApprovalError({
+        reason:
+          'ML-DSA-87 approvals are only supported in configV0 account configurations',
+      })
     assert(inner)
 
     const innerSize = Hex.size(serialize(inner))
@@ -606,6 +666,11 @@ function assertConfigurable(envelope: Configurable): void {
       if (innerSize !== AccountConfig.slhDsa256SignatureBytes)
         throw new InvalidApprovalError({
           reason: `SLH-DSA-256s owner signature must be ${AccountConfig.slhDsa256SignatureBytes} bytes`,
+        })
+    } else if (type === 'mlDsa87') {
+      if (innerSize !== AccountConfig.mlDsa87SignatureBytes)
+        throw new InvalidApprovalError({
+          reason: `ML-DSA-87 owner signature must be ${AccountConfig.mlDsa87SignatureBytes} bytes`,
         })
     } else if (innerSize > AccountConfig.maxOwnerSignatureBytes)
       throw new InvalidApprovalError({
@@ -652,6 +717,8 @@ export function extractAddress(
   if (signature.type === 'configurable') return signature.account
   if (signature.type === 'slhDsa128')
     return deriveSlhDsa128Address(signature.publicKey)
+  if (signature.type === 'mlDsa87')
+    return deriveMlDsa87Address(signature.publicKey)
   if (signature.type === 'slhDsa256')
     throw new CoercionError({ envelope: signature })
   return Address.fromPublicKey(extractPublicKey(options))
@@ -737,6 +804,101 @@ export function deriveSlhDsa256OwnerId(
       reason: 'SLH-DSA-256s owner ID cannot start with 12 zero bytes',
     })
   return ownerId
+}
+
+/**
+ * Derives the 20-byte Tempo address of an ML-DSA-87 (`0x0a`) public key (TIP-1193):
+ * `last20(SHAKE256("tempo:ml-dsa-87:address:v1" || pk, 256))`.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = MlDsa87.createKeyPair()
+ * const address = SignatureEnvelope.deriveMlDsa87Address(publicKey)
+ * ```
+ */
+export function deriveMlDsa87Address(
+  publicKey: Hex.Hex | Bytes.Bytes,
+): Address.Address {
+  const bytes = Bytes.from(publicKey)
+  if (bytes.length !== ox_MlDsa87.publicKeySize)
+    throw new InvalidApprovalError({
+      reason: `ML-DSA-87 public key must be ${ox_MlDsa87.publicKeySize} bytes`,
+    })
+  const digest = Hex.fromBytes(
+    shake256(Bytes.concat(Bytes.fromString(mlDsa87AddressDomain), bytes), {
+      dkLen: 32,
+    }),
+  )
+  return Hex.slice(digest, 12)
+}
+
+/**
+ * Derives the 32-byte owner ID of an ML-DSA-87 (`0x0a`) public key (TIP-1193):
+ * `SHAKE256("tempo:ml-dsa-87:owner:v1" || pk, 256)`. Owner IDs whose first 12
+ * bytes are zero are rejected so they never collide with a 20-byte address.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = MlDsa87.createKeyPair()
+ * const ownerId = SignatureEnvelope.deriveMlDsa87OwnerId(publicKey)
+ * ```
+ */
+export function deriveMlDsa87OwnerId(
+  publicKey: Hex.Hex | Bytes.Bytes,
+): Hex.Hex {
+  const bytes = Bytes.from(publicKey)
+  if (bytes.length !== ox_MlDsa87.publicKeySize)
+    throw new InvalidApprovalError({
+      reason: `ML-DSA-87 public key must be ${ox_MlDsa87.publicKeySize} bytes`,
+    })
+  const ownerId = Hex.fromBytes(
+    shake256(Bytes.concat(Bytes.fromString(mlDsa87OwnerDomain), bytes), {
+      dkLen: 32,
+    }),
+  )
+  if (Hex.slice(ownerId, 0, 12) === zeroPrefix12)
+    throw new InvalidApprovalError({
+      reason: 'ML-DSA-87 owner ID cannot start with 12 zero bytes',
+    })
+  return ownerId
+}
+
+/**
+ * Constructs the FIPS 204 message `M = SHA-512(X)` and context `ctx` that an
+ * ML-DSA-87 (`0x0a`) key signs for a Tempo signing role (TIP-1193).
+ *
+ * `X` and `ctx` are the TIP-1190 role payload and context from
+ * {@link ox#SignatureEnvelope.(getSlhDsaSignPayload:function)}. Signers pass the
+ * result to pure ML-DSA-87 (`MlDsa87.sign`).
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { context, payload } = SignatureEnvelope.getMlDsa87SignPayload({
+ *   role: 'message',
+ *   hash: '0x0000000000000000000000000000000000000000000000000000000000000001',
+ * })
+ * const signature = MlDsa87.sign({ context, payload, privateKey: '0x...' })
+ * ```
+ */
+export function getMlDsa87SignPayload(
+  options: getMlDsa87SignPayload.Options,
+): getMlDsa87SignPayload.ReturnType {
+  const { context, payload } = getSlhDsaSignPayload(options)
+  return { context, payload: Hex.fromBytes(sha512(Bytes.from(payload))) }
+}
+
+export declare namespace getMlDsa87SignPayload {
+  type Options = getSlhDsaSignPayload.Options
+  type ReturnType = getSlhDsaSignPayload.ReturnType
 }
 
 /**
@@ -974,6 +1136,7 @@ export function extractPublicKey(
       return extractPublicKey({ payload, signature: signature.inner })
     case 'slhDsa128':
     case 'slhDsa256':
+    case 'mlDsa87':
     case 'configurable':
       // A configurable signature aggregates multiple owner approvals and has no
       // single public key; recover the configurable account via `extractAddress`.
@@ -1198,6 +1361,12 @@ function deserialize_(value: Serialized): SignatureEnvelope {
               reason: 'invalid SLH-DSA-256s owner signature length',
               serialized,
             })
+        } else if (innerType === serializedMlDsa87Type) {
+          if (innerSize !== AccountConfig.mlDsa87SignatureBytes)
+            throw new InvalidSerializedError({
+              reason: 'invalid ML-DSA-87 owner signature length',
+              serialized,
+            })
         } else if (innerSize > AccountConfig.maxOwnerSignatureBytes) {
           throw new InvalidSerializedError({
             reason: 'invalid configurable owner signature',
@@ -1259,8 +1428,22 @@ function deserialize_(value: Serialized): SignatureEnvelope {
     } satisfies SlhDsa256
   }
 
+  if (typeId === serializedMlDsa87Type) {
+    const expected = ox_MlDsa87.publicKeySize + ox_MlDsa87.signatureSize
+    if (dataSize !== expected)
+      throw new InvalidSerializedError({
+        reason: `Invalid ML-DSA-87 signature envelope size: expected ${expected} bytes, got ${dataSize} bytes`,
+        serialized,
+      })
+    return {
+      publicKey: Hex.slice(data, 0, ox_MlDsa87.publicKeySize),
+      signature: Hex.slice(data, ox_MlDsa87.publicKeySize),
+      type: 'mlDsa87',
+    } satisfies MlDsa87
+  }
+
   throw new InvalidSerializedError({
-    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), ${serializedConfigurableType} (Configurable), ${serializedSlhDsa128Type} (SLH-DSA-128s), or ${serializedSlhDsa256Type} (SLH-DSA-256s)`,
+    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), ${serializedConfigurableType} (Configurable), ${serializedSlhDsa128Type} (SLH-DSA-128s), ${serializedSlhDsa256Type} (SLH-DSA-256s), or ${serializedMlDsa87Type} (ML-DSA-87)`,
     serialized,
   })
 }
@@ -1503,16 +1686,18 @@ export declare namespace from {
           ? Extract<SignatureEnvelope, { type: 'slhDsa128' }>
           : value extends SlhDsa256
             ? Extract<SignatureEnvelope, { type: 'slhDsa256' }>
-            : IsNarrowable<value, SignatureEnvelope> extends true
-              ? SignatureEnvelope
-              : Assign<
-                  value,
-                  {
-                    readonly type: GetType<value>
-                  } & (GetType<value> extends 'keychain'
-                    ? { keyId?: Address.Address | undefined }
-                    : {})
-                >
+            : value extends MlDsa87
+              ? Extract<SignatureEnvelope, { type: 'mlDsa87' }>
+              : IsNarrowable<value, SignatureEnvelope> extends true
+                ? SignatureEnvelope
+                : Assign<
+                    value,
+                    {
+                      readonly type: GetType<value>
+                    } & (GetType<value> extends 'keychain'
+                      ? { keyId?: Address.Address | undefined }
+                      : {})
+                  >
 }
 
 /**
@@ -1614,6 +1799,16 @@ export function fromRpc(envelope: SignatureEnvelopeRpc): SignatureEnvelope {
       signature: envelope.signature,
       type: 'slhDsa256',
     } satisfies SlhDsa256
+    assert(result)
+    return result
+  }
+
+  if (envelope.type === 'mlDsa87') {
+    const result = {
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+      type: 'mlDsa87',
+    } satisfies MlDsa87
     assert(result)
     return result
   }
@@ -1733,6 +1928,11 @@ export function getType<
       return 'slhDsa128' as never
     if (publicKeySize === 64 && signatureSize === 29792)
       return 'slhDsa256' as never
+    if (
+      publicKeySize === ox_MlDsa87.publicKeySize &&
+      signatureSize === ox_MlDsa87.signatureSize
+    )
+      return 'mlDsa87' as never
   }
 
   // Detect Keychain signature
@@ -1841,6 +2041,17 @@ export function serialize(
       serializedSlhDsa256Type,
       slh.publicKey,
       slh.signature,
+      options.magic ? magicBytes : '0x',
+    )
+  }
+
+  if (type === 'mlDsa87') {
+    const ml = envelope as MlDsa87
+    assert(ml)
+    return Hex.concat(
+      serializedMlDsa87Type,
+      ml.publicKey,
+      ml.signature,
       options.magic ? magicBytes : '0x',
     )
   }
@@ -2037,6 +2248,15 @@ export function toRpc<const envelope extends toRpc.Input>(
     } as never
   }
 
+  if (type === 'mlDsa87') {
+    const ml = envelope as MlDsa87
+    return {
+      publicKey: ml.publicKey,
+      signature: ml.signature,
+      type: 'mlDsa87',
+    } as never
+  }
+
   throw new CoercionError({ envelope })
 }
 
@@ -2060,7 +2280,9 @@ export declare namespace toRpc {
                 ? SlhDsa128Rpc
                 : GetType<envelope> extends 'slhDsa256'
                   ? SlhDsa256Rpc
-                  : SignatureEnvelopeRpc
+                  : GetType<envelope> extends 'mlDsa87'
+                    ? MlDsa87Rpc
+                    : SignatureEnvelopeRpc
 
   type ErrorType =
     | assert.ErrorType
@@ -2279,6 +2501,38 @@ export function verify(
     })
   }
 
+  if (envelope.type === 'mlDsa87') {
+    const expectedAddress = (() => {
+      if (parameters.address) return parameters.address
+      if (parameters.ownerId) {
+        if (Hex.slice(parameters.ownerId, 0, 12) !== zeroPrefix12)
+          return undefined
+        return Hex.slice(parameters.ownerId, 12) as Address.Address
+      }
+      if (typeof parameters.publicKey === 'string')
+        return deriveMlDsa87Address(parameters.publicKey)
+      return undefined
+    })()
+    if (!expectedAddress) return false
+    const envelopeAddress = deriveMlDsa87Address(envelope.publicKey)
+    if (!Address.isEqual(envelopeAddress, expectedAddress)) return false
+    const ctx =
+      context !== undefined
+        ? typeof context === 'string'
+          ? Hex.validate(context)
+            ? Bytes.fromHex(context)
+            : Bytes.fromString(context)
+          : context
+        : Bytes.fromString(slhDsaContext.message)
+    // TIP-1193: pure ML-DSA-87 over `M = SHA-512(X)`.
+    return ox_MlDsa87.verify({
+      context: ctx,
+      payload: sha512(Bytes.from(payload)),
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+    })
+  }
+
   const address = (() => {
     if (parameters.address) return parameters.address
     if (parameters.ownerId) {
@@ -2332,7 +2586,7 @@ export function verify(
 
 export declare namespace verify {
   type Parameters = {
-    /** Optional FIPS 205 context string/bytes for SLH-DSA verification (defaults to `'tempo:message:v1'`). */
+    /** Optional FIPS 204/205 context string/bytes for ML-DSA and SLH-DSA verification (defaults to `'tempo:message:v1'`). */
     context?: Hex.Hex | Bytes.Bytes | string | undefined
     /** Payload that was signed. */
     payload: Hex.Hex | Bytes.Bytes

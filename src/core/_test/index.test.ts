@@ -49,6 +49,7 @@ test('exports', () => {
       "Keystore",
       "Kzg",
       "Log",
+      "MlDsa87",
       "Mnemonic",
       "P256",
       "PersonalMessage",

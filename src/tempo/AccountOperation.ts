@@ -648,11 +648,13 @@ async function selectApprovals_internal(
   for (const group of groups.values()) {
     const signatures = group.signatures.map((signature) => {
       const isSlhDsa =
-        signature.type === 'slhDsa128' || signature.type === 'slhDsa256'
+        signature.type === 'slhDsa128' ||
+        signature.type === 'slhDsa256' ||
+        signature.type === 'mlDsa87'
       if (isSlhDsa && !slhDsaSign)
         throw new InvalidApprovalError({
           reason:
-            'SLH-DSA approvals require operation signing bytes (transaction, keyAuthorization, or slhDsa)',
+            'post-quantum approvals require operation signing bytes (transaction, keyAuthorization, or slhDsa)',
         })
       if (
         !SignatureEnvelope.verify(signature, {

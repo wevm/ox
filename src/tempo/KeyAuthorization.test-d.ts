@@ -133,6 +133,11 @@ test('Tuple: skipped limits slot may be the RLP null placeholder', () => {
 
 test('maps slhDsa128 keyType to slhDsa128s on RPC', () => {
   expectTypeOf<KeyAuthorization.Rpc['keyType']>().toEqualTypeOf<
-    'configurableAccount' | 'p256' | 'secp256k1' | 'slhDsa128s' | 'webAuthn'
+    | 'configurableAccount'
+    | 'mlDsa87'
+    | 'p256'
+    | 'secp256k1'
+    | 'slhDsa128s'
+    | 'webAuthn'
   >()
 })

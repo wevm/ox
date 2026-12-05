@@ -333,9 +333,10 @@ function assertKeychain(
       type !== 'secp256k1' &&
       type !== 'p256' &&
       type !== 'webAuthn' &&
-      type !== 'slhDsa128'
+      type !== 'slhDsa128' &&
+      type !== 'mlDsa87'
     )
-      return `expected a secp256k1, p256, webAuthn, or slhDsa128 inner signature, got \`${type}\``
+      return `expected a secp256k1, p256, webAuthn, slhDsa128, or mlDsa87 inner signature, got \`${type}\``
     return undefined
   })()
   if (!reason) return

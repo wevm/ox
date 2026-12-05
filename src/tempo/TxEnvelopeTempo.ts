@@ -772,6 +772,8 @@ export function serialize(
       if (signature.type === 'keychain') return signature.userAddress
       if (signature.type === 'slhDsa128')
         return SignatureEnvelope.deriveSlhDsa128Address(signature.publicKey)
+      if (signature.type === 'mlDsa87')
+        return SignatureEnvelope.deriveMlDsa87Address(signature.publicKey)
       if (signature.type === 'p256' || signature.type === 'webAuthn')
         return Address.fromPublicKey(signature.publicKey)
       if (signature.type === 'secp256k1')

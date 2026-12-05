@@ -18,6 +18,9 @@ export const slhDsa128SignatureBytes = 7889
 /** Encoded byte length of an SLH-DSA-SHAKE-256s (`0x07`) signature envelope. */
 export const slhDsa256SignatureBytes = 29857
 
+/** Encoded byte length of an ML-DSA-87 (`0x0a`) signature envelope (TIP-1193). */
+export const mlDsa87SignatureBytes = 7220
+
 /** Maximum `0x76` wire byte length for transactions carrying SLH-DSA signatures. */
 export const maxSlhDsaTxWireBytes = 524_288
 

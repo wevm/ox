@@ -707,6 +707,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'configurable'
       case '0x04':
         return 'slhDsa128'
+      case '0x05':
+        return 'mlDsa87'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -1168,6 +1170,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x03'
       case 'slhDsa128':
         return '0x04'
+      case 'mlDsa87':
+        return '0x05'
       default:
         throw new Error(`Invalid key type: ${keyType}`)
     }
