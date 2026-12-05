@@ -1,10 +1,12 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import {
   Bytes,
   Hash,
   Hex,
   Rlp,
   Secp256k1,
-  SlhDsaSha2_128s,
+  SlhDsaShake128s,
   SlhDsaShake256s,
 } from 'ox'
 import {
@@ -22,8 +24,8 @@ const seed128 =
   '0x1111111111111111111111111111111111111111111111111111111111111111'
 const seed256 =
   '0x2222222222222222222222222222222222222222222222222222222222222222'
-const sk128 = SlhDsaSha2_128s.fromSeed(seed128)
-const pk128 = SlhDsaSha2_128s.getPublicKey({ privateKey: sk128 })
+const sk128 = SlhDsaShake128s.fromSeed(seed128)
+const pk128 = SlhDsaShake128s.getPublicKey({ privateKey: sk128 })
 const addr128 = SignatureEnvelope.deriveSlhDsa128Address(pk128)
 
 const sk256 = SlhDsaShake256s.fromSeed(seed256)
@@ -35,7 +37,7 @@ const ecdsaSk =
 const ecdsaAddr = '0xf39fd6e51aad88f6f4ce6ab8827279cfffb92266' as const
 
 const dummySig128 = Hex.fromBytes(
-  new Uint8Array(SlhDsaSha2_128s.signatureSize).fill(0xab),
+  new Uint8Array(SlhDsaShake128s.signatureSize).fill(0xab),
 )
 const dummySig256 = Hex.fromBytes(
   new Uint8Array(SlhDsaShake256s.signatureSize).fill(0xcd),
@@ -49,18 +51,46 @@ describe('TIP-1190 key & owner-ID derivation', () => {
     expect(AccountConfig.toOwnerId(addr128)).toBe(
       Hex.concat('0x000000000000000000000000', addr128),
     )
-    // Cross-check exact SHA-256 domain derivation formula for 0x06
-    const expected128 = Hex.slice(
-      Hash.sha256(
-        Bytes.concat(
-          Bytes.fromString('tempo:slh-dsa:sha2-128s:address:v1'),
-          Bytes.fromHex(pk128),
-        ),
-        { as: 'Hex' },
-      ),
-      12,
+  })
+})
+
+describe('TIP-1190 Tempo node vector', () => {
+  const vector = JSON.parse(
+    readFileSync(
+      resolve(__dirname, '../../test/tempo/slhDsa128TempoVector.json'),
+      'utf-8',
+    ),
+  )
+
+  test('derives the Tempo node address for a SHAKE-128s public key', () => {
+    expect(SignatureEnvelope.deriveSlhDsa128Address(vector.publicKey)).toBe(
+      vector.address,
     )
-    expect(addr128).toBe(expected128)
+  })
+
+  test('verifies Tempo node signatures per role and rejects cross-role reuse', () => {
+    const message = SignatureEnvelope.getSlhDsaSignPayload({
+      hash: vector.hash,
+      role: 'message',
+    })
+    const configurableMessage = SignatureEnvelope.getSlhDsaSignPayload({
+      account: vector.account,
+      hash: vector.hash,
+      role: 'configurableMessage',
+      version: BigInt(vector.version),
+    })
+    const verify = (signature: Hex.Hex, role: typeof message) =>
+      SignatureEnvelope.verify(
+        { publicKey: vector.publicKey, signature, type: 'slhDsa128' },
+        { address: vector.address, ...role },
+      )
+
+    expect([
+      verify(vector.messageSignature, message),
+      verify(vector.configurableMessageSignature, configurableMessage),
+      verify(vector.messageSignature, configurableMessage),
+      verify(vector.configurableMessageSignature, message),
+    ]).toEqual([true, true, false, false])
   })
 })
 
@@ -180,10 +210,10 @@ describe('TIP-1190 SignatureEnvelope 0x06 & 0x07', () => {
         role: 'message',
         hash,
       })
-      const sig = SlhDsaSha2_128s.sign({
+      const sig = SlhDsaShake128s.sign({
         context,
         payload,
-        prehash: 'sha256',
+        prehash: 'shake256',
         privateKey: sk128,
       })
       const envelope = SignatureEnvelope.from({
@@ -600,10 +630,10 @@ describe('TIP-1190 edge cases and regressions', () => {
         transaction: txBytes,
         version: configV1.version,
       })
-      const sig128 = SlhDsaSha2_128s.sign({
+      const sig128 = SlhDsaShake128s.sign({
         context,
         payload,
-        prehash: 'sha256',
+        prehash: 'shake256',
         privateKey: sk128,
       })
       const approval128 = SignatureEnvelope.serialize({
