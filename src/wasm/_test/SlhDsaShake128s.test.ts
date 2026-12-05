@@ -1,10 +1,18 @@
-import { SlhDsaShake128s as Core, Hash } from 'ox'
+import { SlhDsaShake128s as Core, Hash, Hex } from 'ox'
 import { afterEach, describe, expect, test } from 'vitest'
 import { overrides } from '../../core/internal/slhDsa.js'
 import * as SlhDsaShake128s from '../SlhDsaShake128s.js'
 
 const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
-const keys = Core.noble.keygen(seed)
+// Noble keygen output for `seed`, precomputed because noble takes seconds per key.
+const keys = {
+  publicKey: Hex.toBytes(
+    '0x202122232425262728292a2b2c2d2e2f89fd81fdbb5b94129b14761bdc6bf682',
+  ),
+  secretKey: Hex.toBytes(
+    '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f89fd81fdbb5b94129b14761bdc6bf682',
+  ),
+}
 const payload = Uint8Array.of(0xde, 0xad, 0xbe, 0xef)
 
 afterEach(() => SlhDsaShake128s.uninstall())
@@ -35,7 +43,7 @@ describe('engine', () => {
     const b = engine.randomSecretKey()
 
     expect(a).not.toEqual(b)
-    expect(Core.noble.keygen(a.slice(0, 48)).secretKey).toEqual(a)
+    expect(engine.keygen(a.slice(0, 48)).secretKey).toEqual(a)
   })
 
   test('error: rejects invalid input sizes', async () => {
@@ -58,9 +66,10 @@ describe('engine', () => {
 
 describe('install', () => {
   test('behavior: matches the noble default through the public API', async () => {
-    const privateKey = Core.fromPrf(new Uint8Array(32).fill(1), {
-      as: 'Bytes',
-    })
+    // `Core.fromPrf` of 32 `0x01` bytes on the noble default engine, precomputed.
+    const privateKey = Hex.toBytes(
+      '0x9f9284cb2c08af86c15a04d6c0a88d4c060b8637c6b2d1ac05988aeed519b76cfbf57d6ef23a1eb5d80fd77267fed57faa353f68ede76bf5f28aa348e89a19cf',
+    )
     // A function, because noble 0.4 zeroes the caller's entropy after signing.
     const cases = () =>
       [
