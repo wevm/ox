@@ -3,7 +3,6 @@ import * as Blobs from './Blobs.js'
 import * as Bytes from './Bytes.js'
 import * as Errors from './Errors.js'
 import * as Frame from './Frame.js'
-import * as FrameSignature from './FrameSignature.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
@@ -42,8 +41,6 @@ export type TxEnvelopeEip8141 = {
         commitments: readonly Hex.Hex[]
       }
     | undefined
-  /** Signature entries, including unsigned placeholders before signing. @default [] */
-  signatures?: readonly FrameSignature.FrameSignature[] | undefined
   /** Transaction type. */
   type: Type
 }
@@ -66,8 +63,6 @@ export type Rpc = {
   nonce: Hex.Hex
   /** EIP-8250 domains. Omitted for the original EIP-8141 encoding. */
   nonceKeys?: readonly Hex.Hex[] | undefined
-  /** Frame signature entries. */
-  signatures: readonly FrameSignature.Rpc[]
   /** RPC transaction type. */
   type: '0x6'
 }
@@ -92,8 +87,8 @@ const expiryVerifier = '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff'
 /**
  * Asserts that an EIP-8141 envelope satisfies structural transaction constraints.
  *
- * Accepts unsigned signature entries for construction. Does not verify signatures,
- * account authorization, balances, or blob proofs.
+ * Accepts placeholder proofs for construction. Does not verify proofs, account
+ * authorization, balances, or blob proofs.
  *
  * @example
  * ### Basic Usage
@@ -120,7 +115,6 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     nonce = 0n,
     nonceKeys,
     sender,
-    signatures = [],
   } = envelope
   if (
     (typeof chainId !== 'bigint' &&
@@ -146,10 +140,8 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     throw new InvalidError('Nonce must be less than 2^64 - 1.')
   if (!Array.isArray(frames) || frames.length === 0 || frames.length > 64)
     throw new InvalidError('Expected between 1 and 64 frames.')
-  if (!Array.isArray(signatures) || !Array.isArray(blobVersionedHashes))
-    throw new InvalidError(
-      'Signatures and blob versioned hashes must be lists.',
-    )
+  if (!Array.isArray(blobVersionedHashes))
+    throw new InvalidError('Blob versioned hashes must be a list.')
   for (const hash of blobVersionedHashes) {
     Hex.assert(hash, { strict: true })
     if (hash.length !== 66 || Hex.slice(hash, 0, 1) !== '0x01')
@@ -187,6 +179,9 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
   }
   for (const [index, frame] of (frames as readonly Frame.Frame[]).entries()) {
     Frame.assert(frame)
+    const proof = isProof(frame)
+    if (proof && index > 0 && !isProof(frames[index - 1]!))
+      throw new InvalidError('Proof frames must lead the frame list.')
     const flags =
       typeof frame.flags === 'string'
         ? Frame.flags[frame.flags]
@@ -223,24 +218,19 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     }
     executionGas += frame.executionGas ?? 0n
     stateGas += frame.stateGas ?? 0n
-    count(frame.data ?? '0x')
+    if (proof) {
+      // A proof is elided from the signature hash, so it is priced as if all non-zero.
+      const data = frame.data!
+      count(Hex.slice(data, 0, 64))
+      tokens += BigInt(Hex.size(data) - 64) * 4n
+      size += BigInt(Hex.size(data) - 64)
+    } else count(frame.data ?? '0x')
     if (
       (frame.value ?? 0n) > 0n &&
       frame.to !== undefined &&
       !Address.isEqual(frame.to, sender)
     )
       intrinsic += 6_000n
-  }
-  for (const entry of signatures) {
-    const [scheme, signer, payload, signature] = FrameSignature.toTuple(entry)
-    intrinsic += scheme === '0x' ? 100n : scheme === '0x01' ? 2_800n : 6_700n
-    count(signer)
-    count(payload)
-    // Bytes elided from the signing hash are priced as if all were non-zero.
-    if (payload === '0x') {
-      tokens += BigInt(Hex.size(signature)) * 4n
-      size += BigInt(Hex.size(signature))
-    } else count(signature)
   }
   if (executionGas + stateGas >= 2n ** 64n)
     throw new InvalidError('Combined frame gas must be less than 2^64.')
@@ -255,7 +245,6 @@ export declare namespace assert {
     | InvalidError
     | FrameNonce.InvalidError
     | Frame.assert.ErrorType
-    | FrameSignature.toTuple.ErrorType
     | Address.assert.ErrorType
     | Errors.GlobalErrorType
 }
@@ -291,18 +280,17 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip8141 {
     throw new InvalidError('Expected a transaction list.')
   const wrapped = Array.isArray(decoded[0])
   const body = wrapped ? decoded[0] : decoded
-  if (!Array.isArray(body) || (body.length !== 7 && body.length !== 8))
-    throw new InvalidError('Expected seven or eight transaction fields.')
-  const keyed = body.length === 8
+  if (!Array.isArray(body) || (body.length !== 6 && body.length !== 7))
+    throw new InvalidError('Expected six or seven transaction fields.')
+  const keyed = body.length === 7
   const [chainId, ...fields] = body
   const keys = keyed ? fields.shift() : undefined
   if (keyed && !Array.isArray(keys))
     throw new InvalidError('Expected a nonce key list.')
-  const [nonce, sender, frames, signatures, fees, hashes] = fields
+  const [nonce, sender, frames, fees, hashes] = fields
   if (
     typeof sender !== 'string' ||
     !Array.isArray(frames) ||
-    !Array.isArray(signatures) ||
     !Array.isArray(fees) ||
     fees.length !== 2 ||
     !Array.isArray(hashes) ||
@@ -327,9 +315,6 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip8141 {
     nonce: integer(nonce),
     ...(Array.isArray(keys) ? { nonceKeys: keys.map(integer) } : {}),
     sender: sender as Address.Address,
-    signatures: signatures.map((entry) =>
-      FrameSignature.fromTuple(entry as FrameSignature.Tuple),
-    ),
     type,
   }
   if (wrapped) {
@@ -444,7 +429,6 @@ export function fromRpc(envelope: Rpc): TxEnvelopeEip8141 {
       ? { nonceKeys: FrameNonce.fromRpc(envelope.nonceKeys, envelope.nonce) }
       : {}),
     sender: envelope.from,
-    signatures: envelope.signatures.map(FrameSignature.fromRpc),
   })
 }
 
@@ -453,7 +437,6 @@ export declare namespace fromRpc {
     | FrameNonce.InvalidError
     | from.ErrorType
     | Frame.fromRpc.ErrorType
-    | FrameSignature.fromRpc.ErrorType
     | Hex.toBigInt.ErrorType
 }
 
@@ -491,7 +474,6 @@ export function toRpc(envelope: toRpc.Input): Rpc {
     ...(envelope.nonceKeys !== undefined
       ? { nonceKeys: FrameNonce.toRpc(envelope.nonceKeys, envelope.nonce) }
       : {}),
-    signatures: (envelope.signatures ?? []).map(FrameSignature.toRpc),
     type: '0x6',
   }
 }
@@ -518,28 +500,22 @@ export declare namespace toRpc {
   type ErrorType =
     | FrameNonce.InvalidError
     | Frame.toRpc.ErrorType
-    | FrameSignature.toRpc.ErrorType
     | Hex.fromNumber.ErrorType
 }
 
 /**
- * Returns the canonical signing payload of an EIP-8141 envelope.
+ * Returns the canonical signature hash of an EIP-8141 envelope.
  *
- * Replaces the signature bytes of entries with an empty payload by their byte
- * length, so signers commit to a length before signing. Unsigned `secp256k1` and
- * `p256` entries commit to 65 and 128 bytes. Explicit-payload signatures remain
- * committed. The envelope is not mutated.
+ * Elides the proof of every proof frame, committing only to its claim and byte
+ * length, and to its digest when the frame sets `commitProof`. Sign with
+ * placeholder proofs of the final length, then replace them. The envelope is not
+ * mutated.
  *
  * @example
  * ### Signing
  *
  * ```ts twoslash
- * import {
- *   Address,
- *   FrameSignature,
- *   Secp256k1,
- *   TxEnvelopeEip8141
- * } from 'ox'
+ * import { Address, Frame, Hex, Secp256k1, TxEnvelopeEip8141 } from 'ox'
  *
  * const privateKey = Secp256k1.randomPrivateKey()
  * const sender = Address.fromPublicKey(
@@ -548,28 +524,37 @@ export declare namespace toRpc {
  * const envelope = TxEnvelopeEip8141.from({
  *   chainId: 1,
  *   frames: [
+ *     Frame.fromProof({ key: sender, verifier: 'secp256k1' }),
  *     {
  *       executionGas: 50_000n,
  *       flags: 'approveExecutionAndPayment',
  *       mode: 'verify'
  *     }
  *   ],
- *   sender,
- *   signatures: [FrameSignature.from({ scheme: 'secp256k1' })]
+ *   sender
  * })
  *
  * const payload = TxEnvelopeEip8141.getSignPayload(envelope)
- * const signature = Secp256k1.sign({ payload, privateKey })
+ * const { r, s, yParity } = Secp256k1.sign({ payload, privateKey })
  * const signed = TxEnvelopeEip8141.from({
  *   ...envelope,
- *   signatures: [
- *     FrameSignature.from({ scheme: 'secp256k1', signature })
+ *   frames: [
+ *     Frame.fromProof({
+ *       key: sender,
+ *       proof: Hex.concat(
+ *         Hex.fromNumber(yParity, { size: 1 }),
+ *         Hex.fromNumber(r, { size: 32 }),
+ *         Hex.fromNumber(s, { size: 32 })
+ *       ),
+ *       verifier: 'secp256k1'
+ *     }),
+ *     ...envelope.frames.slice(1)
  *   ]
  * })
  * ```
  *
  * @param envelope - The transaction envelope to sign.
- * @returns The canonical signing digest.
+ * @returns The canonical signature hash.
  */
 export function getSignPayload(
   envelope: PartialBy<TxEnvelopeEip8141, 'type'>,
@@ -582,6 +567,10 @@ export declare namespace getSignPayload {
 
 /**
  * Hashes an EIP-8141 transaction, excluding its blob sidecars.
+ *
+ * The identifying hash binds the signature hash to the proofs:
+ * `keccak256(0x06 || rlp([sigHash, witnessHash]))`, where `witnessHash` hashes the
+ * concatenated digests of every proof. With `presign`, returns the signature hash.
  *
  * @example
  * ### Basic Usage
@@ -598,7 +587,7 @@ export declare namespace getSignPayload {
  *
  * @param envelope - The transaction envelope to hash.
  * @param options - Hashing options.
- * @returns The transaction hash or signing digest.
+ * @returns The transaction hash or signature hash.
  */
 export function hash(
   envelope: PartialBy<TxEnvelopeEip8141, 'type'>,
@@ -606,32 +595,39 @@ export function hash(
 ): Hex.Hex {
   assert(envelope)
   const body = toTuple(envelope)
-  if (options.presign) {
-    const signatures = body.length === 8 ? body[5] : body[4]
-    for (const [index, entry] of signatures.entries())
-      if (entry[2] === '0x') {
-        // Unsigned protocol-validated entries commit to their scheme's fixed length.
-        const length =
-          entry[3] !== '0x'
-            ? Hex.size(entry[3])
-            : entry[0] === '0x01'
-              ? 65
-              : entry[0] === '0x02'
-                ? 128
-                : 0
-        signatures[index] = [
-          entry[0],
-          entry[1],
-          entry[2],
-          length ? Hex.fromBytes(Bytes.fromNumber(length)) : '0x',
-        ]
-      }
-  }
-  return Hash.keccak256(Hex.concat(serializedType, Rlp.fromHex(body)))
+  const index = body.length - 3
+  const frames = body[index] as Frame.Tuple[]
+  const proofs: Hex.Hex[] = []
+  const elided = frames.map((tuple, i) => {
+    if (!isProof(envelope.frames[i]!)) return tuple
+    const data = tuple[5]
+    const proof = Hex.size(data) === 64 ? '0x' : Hex.slice(data, 64)
+    const size = Hex.size(proof)
+    proofs.push(proof)
+    const claim = [
+      Hex.slice(data, 0, 64),
+      size ? Hex.fromBytes(Bytes.fromNumber(size)) : '0x',
+    ]
+    if (tuple[1] !== '0x') claim.push(Hash.keccak256(proof))
+    return [...tuple.slice(0, 5), claim]
+  })
+  const sigHash = Hash.keccak256(
+    Hex.concat(
+      serializedType,
+      Rlp.fromHex([...body.slice(0, index), elided, ...body.slice(index + 1)]),
+    ),
+  )
+  if (options.presign) return sigHash
+  const witnessHash = Hash.keccak256(
+    Hex.concat('0x', ...proofs.map((proof) => Hash.keccak256(proof))),
+  )
+  return Hash.keccak256(
+    Hex.concat(serializedType, Rlp.fromHex([sigHash, witnessHash])),
+  )
 }
 export declare namespace hash {
   type Options = {
-    /** Whether to compute the canonical signing digest. @default false */
+    /** Whether to compute the canonical signature hash. @default false */
     presign?: boolean | undefined
   }
   type ErrorType =
@@ -754,14 +750,12 @@ function toTuple(envelope: PartialBy<TxEnvelopeEip8141, 'type'>) {
     quantity(envelope.nonce),
     envelope.sender,
     envelope.frames.map((frame) => Frame.toTuple(frame)),
-    (envelope.signatures ?? []).map((entry) => FrameSignature.toTuple(entry)),
     [quantity(envelope.maxFee), quantity(envelope.maxPriorityFeePerGas)],
     envelope.blobVersionedHashes ?? [],
   ] satisfies [
     Hex.Hex,
     Address.Address,
     Frame.Tuple[],
-    FrameSignature.Tuple[],
     Hex.Hex[],
     readonly Hex.Hex[],
   ]
@@ -772,4 +766,8 @@ function toTuple(envelope: PartialBy<TxEnvelopeEip8141, 'type'>) {
         envelope.nonceKeys.map(quantity),
         ...fields,
       ] as const)
+}
+
+function isProof(frame: Frame.Frame) {
+  return frame.mode === Frame.modes.proof || frame.mode === 'proof'
 }

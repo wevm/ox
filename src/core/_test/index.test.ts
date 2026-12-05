@@ -41,7 +41,6 @@ test('exports', () => {
       "Frame",
       "FrameReceipt",
       "FrameRequest",
-      "FrameSignature",
       "Hash",
       "HdKey",
       "Hex",

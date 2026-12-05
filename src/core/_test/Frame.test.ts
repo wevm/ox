@@ -192,7 +192,7 @@ Details: executionGas must be an unsigned 64-bit integer.]`,
     { stateGas: null },
     { value: null },
     { mode: -1 },
-    { mode: 3 },
+    { mode: 4 },
     { mode: 0.5 },
     { mode: NaN },
     { mode: 'unknown' },
@@ -225,6 +225,124 @@ Details: executionGas must be an unsigned 64-bit integer.]`,
 
   test('leaves batch adjacency to the envelope', () => {
     expect(() => Frame.assert({ ...frame, flags: 4, mode: 2 })).not.toThrow()
+  })
+})
+
+describe('fromProof', () => {
+  const key = '0x70997970c51812dc3a010c7d01b50e0d17dc79c8'
+
+  test('defaults a protocol verifier claim to the signature hash and a placeholder proof', () => {
+    const frame = Frame.fromProof({ key, verifier: 'secp256k1' })
+    expect({
+      ...frame,
+      data: `${frame.data!.slice(0, 20)}…`,
+    }).toMatchInlineSnapshot(`
+      {
+        "data": "0x000000000000000000…",
+        "executionGas": 3100n,
+        "mode": 3,
+        "to": "0x00000000000000000000000000000000000081a1",
+      }
+    `)
+    expect(Frame.toProof(frame)).toEqual({
+      commit: false,
+      key: `0x${'00'.repeat(12)}${key.slice(2)}`,
+      message: undefined,
+      proof: `0x${'00'.repeat(65)}`,
+      verifier: Frame.verifiers.secp256k1,
+    })
+  })
+
+  test.each([
+    ['secp256k1', 3_100n, 65],
+    ['p256', 7_000n, 128],
+    ['leanSphincs', 13_300n, 7740],
+  ] as const)('sizes the %s placeholder and gas', (verifier, gas, size) => {
+    const frame = Frame.fromProof({ key, verifier })
+    expect(frame.executionGas).toBe(gas)
+    expect((frame.data!.length - 2) / 2).toBe(64 + size)
+  })
+
+  test('accepts a verifier address and leaves contract verifier gas to the node', () => {
+    expect(
+      Frame.fromProof({
+        commit: true,
+        key,
+        message: `0x${'ab'.repeat(32)}`,
+        proof: '0xc0ffee',
+        verifier: '0x1111111111111111111111111111111111111111',
+      }),
+    ).toEqual({
+      data: `0x${'00'.repeat(12)}${key.slice(2)}${'ab'.repeat(32)}c0ffee`,
+      flags: 8,
+      mode: 3,
+      to: '0x1111111111111111111111111111111111111111',
+    })
+    expect(
+      Frame.fromProof({
+        key,
+        verifier: '0x00000000000000000000000000000000000081A3',
+      }).executionGas,
+    ).toBe(13_300n)
+  })
+
+  test('rejects a committed proof over the signature hash', () => {
+    expect(() =>
+      Frame.fromProof({ commit: true, key, verifier: 'secp256k1' }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Frame.InvalidError: Invalid frame.
+
+Details: A committed proof requires an explicit message.]`,
+    )
+  })
+})
+
+describe('proof frames', () => {
+  const data = `0x${'11'.repeat(32)}${'00'.repeat(32)}` as const
+
+  test.each([
+    [
+      { data: '0x', mode: 3 },
+      'Proof frame data must start with a non-zero 32-byte key and a 32-byte message.',
+    ],
+    [
+      { data: `0x${'00'.repeat(64)}`, mode: 3 },
+      'Proof frame data must start with a non-zero 32-byte key and a 32-byte message.',
+    ],
+    [
+      { data, flags: 1, mode: 3 },
+      'Proof frames only accept the commitProof flag.',
+    ],
+    [
+      { data, mode: 3, stateGas: 1n },
+      'Proof frames cannot have a state gas budget.',
+    ],
+    [{ data, mode: 3, value: 1n }, 'Only SENDER frames can transfer value.'],
+    [
+      { flags: 'commitProof', mode: 'sender' },
+      'Only proof frames can commit to their proof.',
+    ],
+  ] as const)('rejects invalid proof frame %#', (fields, details) => {
+    expect(() => Frame.assert(fields as Frame.Frame)).toThrow(details)
+  })
+
+  test('round-trips through the tuple encoding', () => {
+    const frame = Frame.fromProof({
+      key: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+      verifier: 'p256',
+    })
+    expect(Frame.fromTuple(Frame.toTuple(frame))).toEqual({
+      ...frame,
+      flags: 0,
+      stateGas: 0n,
+      value: 0n,
+    })
+  })
+
+  test('toProof rejects other frames', () => {
+    expect(() => Frame.toProof({ mode: 'verify' })).toThrow(
+      'Expected a proof frame with a verifier target.',
+    )
   })
 })
 

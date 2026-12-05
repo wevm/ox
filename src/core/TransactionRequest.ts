@@ -3,7 +3,6 @@ import type * as Address from './Address.js'
 import * as Authorization from './Authorization.js'
 import type * as Errors from './Errors.js'
 import * as FrameRequest from './FrameRequest.js'
-import * as FrameSignature from './FrameSignature.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
 import type { Compute } from './internal/types.js'
@@ -15,7 +14,6 @@ export type TransactionRequest<
   numberType = number,
   type extends string = string,
   frame = FrameRequest.FrameRequest<bigintType>,
-  signature = FrameSignature.FrameSignature,
 > = Compute<{
   /** EIP-2930 Access List. */
   accessList?: AccessList.AccessList | undefined
@@ -53,8 +51,6 @@ export type TransactionRequest<
   nonce?: bigintType | undefined
   /** EIP-8250 nonce domains. `nonce` is their shared sequence; `[]` selects the legacy account nonce, and omitted keys preserve EIP-8141 encoding. */
   nonceKeys?: readonly bigintType[] | undefined
-  /** Frame signature entries for EIP-8141 transactions. */
-  signatures?: readonly signature[] | undefined
   /** Transaction recipient */
   to?: Address.Address | null | undefined
   /** Transaction type */
@@ -64,13 +60,7 @@ export type TransactionRequest<
 }>
 
 /** RPC representation of a {@link ox#TransactionRequest.TransactionRequest}. */
-export type Rpc = TransactionRequest<
-  Hex.Hex,
-  Hex.Hex,
-  string,
-  FrameRequest.Rpc,
-  FrameSignature.Rpc
->
+export type Rpc = TransactionRequest<Hex.Hex, Hex.Hex, string, FrameRequest.Rpc>
 
 /**
  * Converts a {@link ox#TransactionRequest.Rpc} to a {@link ox#TransactionRequest.TransactionRequest}.
@@ -98,8 +88,6 @@ export function fromRpc(request: Rpc): TransactionRequest {
   if (typeof request.chainId !== 'undefined')
     request_.chainId = Hex.toNumber(request.chainId)
   if (request.frames) request_.frames = request.frames.map(FrameRequest.fromRpc)
-  if (request.signatures)
-    request_.signatures = request.signatures.map(FrameSignature.fromRpc)
   if (typeof request.gas !== 'undefined')
     request_.gas = Hex.toBigInt(request.gas)
   if (typeof request.gasPrice !== 'undefined')
@@ -133,7 +121,6 @@ export declare namespace fromRpc {
   export type ErrorType =
     | FrameNonce.InvalidError
     | FrameRequest.fromRpc.ErrorType
-    | FrameSignature.fromRpc.ErrorType
     | Authorization.fromRpcList.ErrorType
     | Hex.toNumber.ErrorType
     | Hex.toBigInt.ErrorType
@@ -203,8 +190,6 @@ export function toRpc(request: TransactionRequest): Rpc {
   if (typeof request.from !== 'undefined') request_rpc.from = request.from
   if (request.frames)
     request_rpc.frames = request.frames.map(FrameRequest.toRpc)
-  if (request.signatures)
-    request_rpc.signatures = request.signatures.map(FrameSignature.toRpc)
   if (typeof request.gas !== 'undefined')
     request_rpc.gas = Hex.fromNumber(request.gas)
   if (typeof request.gasPrice !== 'undefined')
@@ -245,7 +230,6 @@ export declare namespace toRpc {
   export type ErrorType =
     | FrameNonce.InvalidError
     | FrameRequest.toRpc.ErrorType
-    | FrameSignature.toRpc.ErrorType
     | Authorization.toRpcList.ErrorType
     | Hex.fromNumber.ErrorType
     | Errors.GlobalErrorType

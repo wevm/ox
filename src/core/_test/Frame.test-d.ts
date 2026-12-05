@@ -67,6 +67,7 @@ test('flags accept numbers and a strict named union', () => {
     | 'approveExecution'
     | 'approveExecutionAndPayment'
     | 'atomicBatch'
+    | 'commitProof'
   >()
   // @ts-expect-error Unknown flag names are not supported.
   Frame.from({ ...input, flags: 'unknown' })
@@ -83,7 +84,7 @@ test('mode accepts numbers and a strict named union', () => {
   })
   expectTypeOf(frame.mode).toEqualTypeOf<'sender'>()
   expectTypeOf<Frame.Mode>().toEqualTypeOf<
-    number | 'default' | 'verify' | 'sender'
+    number | 'default' | 'verify' | 'sender' | 'proof'
   >()
 })
 
