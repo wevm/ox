@@ -1,6 +1,6 @@
 import * as Hex from '../Hex.js'
 
-/** Splits frames into their leading proof frames (mode 3) and the rest, reading each frame's hex mode. */
+// Splits frames into their leading proof frames (mode 3) and the rest, reading each frame's hex mode.
 export function split<frame>(
   frames: readonly frame[],
   mode: (frame: frame) => unknown,
