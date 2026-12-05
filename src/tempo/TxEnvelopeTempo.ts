@@ -189,7 +189,10 @@ export function assert(envelope: PartialBy<TxEnvelopeTempo, 'type'>) {
   // Calls must not be empty
   if (!calls || calls.length === 0) throw new CallsEmptyError()
 
-  if (envelope.signature && envelope.signature.type === 'slhDsa256')
+  if (
+    envelope.signature &&
+    SignatureEnvelope.getType(envelope.signature) === 'slhDsa256'
+  )
     throw new SignatureEnvelope.InvalidApprovalError({
       reason:
         'SLH-DSA-256s cannot be a standalone transaction sender; use a configV1 configurable account',

@@ -1292,8 +1292,9 @@ function assertScopes(scopes: readonly Scope[]): void {
 function assertSignature<bigintType, numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<bigintType, numberType>,
 ): asserts signature is Signature<bigintType, numberType> {
-  if (signature.type === 'keychain' || signature.type === 'slhDsa256')
-    throw new InvalidSignatureTypeError(signature.type)
+  const type = SignatureEnvelope.getType(signature)
+  if (type === 'keychain' || type === 'slhDsa256')
+    throw new InvalidSignatureTypeError(type)
 }
 
 function isAbsent(value: unknown): boolean {

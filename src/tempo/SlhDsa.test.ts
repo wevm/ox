@@ -535,22 +535,38 @@ describe('TIP-1190 edge cases and regressions', () => {
       signature: dummySig256,
       type: 'slhDsa256',
     })
-    for (const sig of [env128, env256]) {
+    const untagged128 = {
+      publicKey: pk128,
+      signature: dummySig128,
+    }
+    const untagged256 = {
+      publicKey: pk256,
+      signature: dummySig256,
+    }
+    const unsigned = {
+      address: ecdsaAddr,
+      chainId: 1,
+      nonce: 0n,
+    }
+    for (const sig of [env128, env256, untagged128, untagged256]) {
       const signed = {
-        address: ecdsaAddr,
-        chainId: 1,
-        nonce: 0n,
+        ...unsigned,
         signature: sig,
       } as any
       expect(() => AuthorizationTempo.from(signed)).toThrow(
         SignatureEnvelope.InvalidApprovalError,
       )
+      expect(() =>
+        AuthorizationTempo.from(unsigned, { signature: sig as any }),
+      ).toThrow(SignatureEnvelope.InvalidApprovalError)
       expect(() => AuthorizationTempo.toRpc(signed)).toThrow(
         SignatureEnvelope.InvalidApprovalError,
       )
       expect(() => AuthorizationTempo.toTuple(signed)).toThrow(
         SignatureEnvelope.InvalidApprovalError,
       )
+    }
+    for (const sig of [env128, env256]) {
       expect(() =>
         AuthorizationTempo.fromRpc({
           address: ecdsaAddr,
@@ -560,6 +576,39 @@ describe('TIP-1190 edge cases and regressions', () => {
         } as any),
       ).toThrow(SignatureEnvelope.InvalidApprovalError)
     }
+
+    // Untagged SLH-DSA-256s is also rejected by TxEnvelopeTempo and KeyAuthorization.
+    expect(() =>
+      TxEnvelopeTempo.from({
+        calls: [{ to: ecdsaAddr }],
+        chainId: 1,
+        signature: untagged256 as any,
+      }),
+    ).toThrow(SignatureEnvelope.InvalidApprovalError)
+    expect(() =>
+      TxEnvelopeTempo.assert({
+        calls: [{ to: ecdsaAddr }],
+        chainId: 1,
+        signature: untagged256 as any,
+        type: 'tempo',
+      }),
+    ).toThrow(SignatureEnvelope.InvalidApprovalError)
+    expect(() =>
+      KeyAuthorization.from({
+        address: ecdsaAddr,
+        chainId: 1n,
+        signature: untagged256 as any,
+        type: 'secp256k1',
+      }),
+    ).toThrow(KeyAuthorization.InvalidSignatureTypeError)
+    expect(() =>
+      KeyAuthorization.toTuple({
+        address: ecdsaAddr,
+        chainId: 1n,
+        signature: untagged256 as any,
+        type: 'secp256k1',
+      }),
+    ).toThrow(KeyAuthorization.InvalidSignatureTypeError)
   })
 
   test(
