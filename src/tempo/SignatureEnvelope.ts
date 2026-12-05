@@ -352,7 +352,8 @@ export type SlhDsa128 = {
 export type SlhDsa128Rpc = {
   publicKey: Hex.Hex
   signature: Hex.Hex
-  type: 'slhDsa128'
+  /** The node tags SLH-DSA-SHAKE-128s signatures `slhDsa128s`. */
+  type: 'slhDsa128s'
 }
 
 /** SLH-DSA-SHAKE-256s HashSLH-DSA signature envelope (type `0x07`, 29,857 bytes, TIP-1190). */
@@ -1782,7 +1783,7 @@ export function fromRpc(envelope: SignatureEnvelopeRpc): SignatureEnvelope {
     }
   }
 
-  if (envelope.type === 'slhDsa128') {
+  if (envelope.type === 'slhDsa128s') {
     const result = {
       publicKey: envelope.publicKey,
       signature: envelope.signature,
@@ -2234,7 +2235,7 @@ export function toRpc<const envelope extends toRpc.Input>(
     return {
       publicKey: slh.publicKey,
       signature: slh.signature,
-      type: 'slhDsa128',
+      type: 'slhDsa128s',
     } as never
   }
 
