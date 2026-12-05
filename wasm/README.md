@@ -5,7 +5,7 @@ miner, which has its own `scripts/build-mine-wasm.ts`.
 
 | target   | artifact                           | consumed by                                                                  |
 | -------- | ---------------------------------- | ---------------------------------------------------------------------------- |
-| `slhdsa` | `src/wasm/internal/slhdsa.wasm.ts` | `src/wasm/SlhDsa*.ts` (`ox/wasm` `SlhDsaSha2_128s`, `SlhDsaShake256s`)       |
+| `slhdsa` | `src/wasm/internal/slhdsa.wasm.ts` | `src/wasm/SlhDsa*.ts` (`ox/wasm` `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaShake256s`)       |
 
 The 0.x line has no pinned WASM toolchain. `slhdsa` is built on `main` with
 its reproducible toolchain, and these sources are copied from there byte for
