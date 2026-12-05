@@ -603,13 +603,20 @@ describe('assert/validate', () => {
 test('exports', () => {
   expect(Object.keys(AccountConfig)).toMatchInlineSnapshot(`
     [
+      "maxConfigV1Bytes",
       "maxOwnerSignatureBytes",
+      "slhDsa128SignatureBytes",
+      "slhDsa256SignatureBytes",
+      "maxSlhDsaTxWireBytes",
+      "maxVerifierConfigSignatureBytes",
       "maxOwners",
       "maxSignatures",
       "maxThreshold",
       "maxVersion",
       "signatureTypeByte",
       "zeroSalt",
+      "isV1",
+      "toOwnerId",
       "assert",
       "from",
       "fromRpc",

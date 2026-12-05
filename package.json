@@ -555,6 +555,16 @@
       "types": "./dist/core/Siwe.d.ts",
       "default": "./dist/core/Siwe.js"
     },
+    "./SlhDsaSha2_128s": {
+      "src": "./src/core/SlhDsaSha2_128s.ts",
+      "types": "./dist/core/SlhDsaSha2_128s.d.ts",
+      "default": "./dist/core/SlhDsaSha2_128s.js"
+    },
+    "./SlhDsaShake256s": {
+      "src": "./src/core/SlhDsaShake256s.ts",
+      "types": "./dist/core/SlhDsaShake256s.d.ts",
+      "default": "./dist/core/SlhDsaShake256s.js"
+    },
     "./Solidity": {
       "src": "./src/core/Solidity.ts",
       "types": "./dist/core/Solidity.d.ts",

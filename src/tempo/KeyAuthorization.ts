@@ -75,7 +75,7 @@ export type KeyAuthorization<
    */
   scopes?: readonly Scope[] | undefined
   /** Key type (secp256k1, P256, WebAuthn, or configurable account). */
-  type: SignatureEnvelope.Type | 'configurable'
+  type: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'configurable'
   /**
    * Optional 32-byte witness bound into the signing hash.
    *
@@ -88,26 +88,21 @@ export type KeyAuthorization<
   witness?: Hex.Hex | undefined
 } & (signed extends true
   ? {
-      signature:
-        | SignatureEnvelope.Primitive<numberType>
-        | SignatureEnvelope.Configurable<numberType>
+      signature: Signature<numberType>
     }
   : {
-      signature?:
-        | SignatureEnvelope.Primitive<numberType>
-        | SignatureEnvelope.Configurable<numberType>
-        | undefined
+      signature?: Signature<numberType> | undefined
     })
 
 /** Signature that can authorize an access key. */
 export type Signature<numberType = number> =
-  | SignatureEnvelope.Primitive<numberType>
+  | Exclude<SignatureEnvelope.Primitive<numberType>, { type: 'slhDsa256' }>
   | SignatureEnvelope.Configurable<numberType>
 
 /** RPC-formatted signature that can authorize an access key. */
 export type SignatureRpc =
   | SignatureEnvelope.ConfigurableRpc
-  | SignatureEnvelope.PrimitiveRpc
+  | Exclude<SignatureEnvelope.PrimitiveRpc, { type: 'slhDsa256' }>
 
 /** Input type for a Key Authorization. */
 export type Input = KeyAuthorization<false, bigint, number>
@@ -131,12 +126,15 @@ export type Rpc = {
   isAdmin?: boolean | null | undefined
   /** Key identifier. */
   keyId: Address.Address
-  /** Key type. Configurable accounts use the node's `configurableAccount` key type. */
-  keyType: SignatureEnvelope.Type | 'configurableAccount'
+  /** Key type. Configurable accounts use the node's `configurableAccount` key type, and SLH-DSA-SHAKE-128s keys its `slhDsa128s`. */
+  keyType:
+    | Exclude<SignatureEnvelope.Type, 'slhDsa128' | 'slhDsa256'>
+    | 'configurableAccount'
+    | 'slhDsa128s'
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
   limits?: readonly RpcTokenLimit[] | null | undefined
   /** Primitive or configurable account signature authorizing this key. */
-  signature: SignatureEnvelope.PrimitiveRpc | SignatureEnvelope.ConfigurableRpc
+  signature: SignatureRpc
   /** Optional 32-byte witness (hex). */
   witness?: Hex.Hex | null | undefined
 }
@@ -169,7 +167,10 @@ export type Signed<bigintType = bigint, numberType = number> = KeyAuthorization<
 
 type SignatureValue =
   | SignatureEnvelope.from.ConfigurableFromConfig
-  | UnionPartialBy<SignatureEnvelope.Primitive, 'prehash' | 'type'>
+  | UnionPartialBy<
+      Exclude<SignatureEnvelope.Primitive, { type: 'slhDsa256' }>,
+      'prehash' | 'type'
+    >
   | PartialBy<SignatureEnvelope.Configurable, 'type'>
   | SignatureEnvelope.Secp256k1Flat
   | SignatureEnvelope.Serialized
@@ -501,11 +502,7 @@ export declare namespace from {
     signature extends SignatureValue | undefined = SignatureValue | undefined,
   > = {
     /** The primitive or configurable account signature to attach to the Key Authorization. */
-    signature?:
-      | signature
-      | SignatureEnvelope.Primitive
-      | SignatureEnvelope.Configurable
-      | undefined
+    signature?: signature | Signature | undefined
   }
 
   type ReturnType<
@@ -519,7 +516,7 @@ export declare namespace from {
             ? {
                 signature: Extract<
                   SignatureEnvelope.from.ReturnValue<signature>,
-                  SignatureEnvelope.Primitive | SignatureEnvelope.Configurable
+                  Signature
                 >
               }
             : {})
@@ -567,7 +564,12 @@ export function fromRpc(authorization: Rpc): Signed {
   const witness = authorization.witness ?? undefined
   const isAdmin = authorization.isAdmin ?? undefined
   const account = authorization.account ?? undefined
-  const type = keyType === 'configurableAccount' ? 'configurable' : keyType
+  const type =
+    keyType === 'configurableAccount'
+      ? 'configurable'
+      : keyType === 'slhDsa128s'
+        ? 'slhDsa128'
+        : keyType
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
   assertSignature(signature)
   if (witness !== undefined) assertWitness(witness)
@@ -684,6 +686,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'webAuthn'
       case '0x03':
         return 'configurable'
+      case '0x04':
+        return 'slhDsa128'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -814,6 +818,36 @@ export function getSignPayload(authorization: KeyAuthorization): Hex.Hex {
 
 export declare namespace getSignPayload {
   type ErrorType = hash.ErrorType | Errors.GlobalErrorType
+}
+
+/**
+ * Returns the canonical unsigned RLP bytes `K` of a {@link ox#KeyAuthorization.KeyAuthorization}
+ * used for TIP-1190 HashSLH-DSA signing.
+ *
+ * @example
+ * ```ts twoslash
+ * import { KeyAuthorization } from 'ox/tempo'
+ *
+ * const bytes = KeyAuthorization.getSignBytes({
+ *   address: '0x1234567890123456789012345678901234567890',
+ *   chainId: 42429n,
+ *   type: 'slhDsa128'
+ * })
+ * ```
+ *
+ * @param authorization - The {@link ox#KeyAuthorization.KeyAuthorization}.
+ * @returns The canonical RLP sign bytes.
+ */
+export function getSignBytes(authorization: KeyAuthorization): Hex.Hex {
+  const [authorizationTuple] = toTuple(authorization)
+  return Rlp.fromHex(authorizationTuple)
+}
+
+export declare namespace getSignBytes {
+  type ErrorType =
+    | toTuple.ErrorType
+    | Rlp.fromHex.ErrorType
+    | Errors.GlobalErrorType
 }
 
 /**
@@ -1039,15 +1073,18 @@ export function toRpc(authorization: toRpc.Input): Rpc {
     chainId: chainIdHex === '0x0' ? '0x' : chainIdHex,
     expiry: expiry != null ? Quantity.fromNumberish(expiry) : null,
     keyId: address,
-    keyType: type === 'configurable' ? 'configurableAccount' : type,
+    keyType:
+      type === 'configurable'
+        ? 'configurableAccount'
+        : type === 'slhDsa128'
+          ? 'slhDsa128s'
+          : type,
     limits: limits?.map(({ token, limit, period }) => ({
       token,
       limit: Quantity.fromNumberish(limit),
       ...(period ? { period: Quantity.fromNumberish(period) } : {}),
     })),
-    signature: SignatureEnvelope.toRpc(signature) as
-      | SignatureEnvelope.PrimitiveRpc
-      | SignatureEnvelope.ConfigurableRpc,
+    signature: SignatureEnvelope.toRpc(signature) as SignatureRpc,
     ...(allowedCalls ? { allowedCalls } : {}),
     ...(witness !== undefined ? { witness } : {}),
     ...(isAdmin ? { isAdmin: true } : {}),
@@ -1127,6 +1164,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x02'
       case 'configurable':
         return '0x03'
+      case 'slhDsa128':
+        return '0x04'
       default:
         throw new Error(`Invalid key type: ${authorization.type}`)
     }
@@ -1259,10 +1298,8 @@ function assertScopes(scopes: readonly Scope[]): void {
 
 function assertSignature<numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<numberType>,
-): asserts signature is
-  | SignatureEnvelope.Primitive<numberType>
-  | SignatureEnvelope.Configurable<numberType> {
-  if (signature.type === 'keychain')
+): asserts signature is Signature<numberType> {
+  if (signature.type === 'keychain' || signature.type === 'slhDsa256')
     throw new InvalidSignatureTypeError(signature.type)
 }
 

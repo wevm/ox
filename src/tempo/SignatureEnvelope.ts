@@ -1,5 +1,6 @@
 import * as Address from '../core/Address.js'
-import type * as Bytes from '../core/Bytes.js'
+import { shake256 } from '@noble/hashes/sha3.js'
+import * as Bytes from '../core/Bytes.js'
 import * as Errors from '../core/Errors.js'
 import * as Hex from '../core/Hex.js'
 import type {
@@ -15,6 +16,8 @@ import * as ox_P256 from '../core/P256.js'
 import type * as PublicKey from '../core/PublicKey.js'
 import * as Rlp from '../core/Rlp.js'
 import * as ox_Secp256k1 from '../core/Secp256k1.js'
+import * as ox_SlhDsaShake128s from '../core/SlhDsaShake128s.js'
+import * as ox_SlhDsaShake256s from '../core/SlhDsaShake256s.js'
 import * as Signature from '../core/Signature.js'
 import type * as WebAuthnP256 from '../core/WebAuthnP256.js'
 import * as ox_WebAuthnP256 from '../core/WebAuthnP256.js'
@@ -27,6 +30,26 @@ const serializedWebAuthnType = '0x02'
 const serializedKeychainType = '0x03'
 const serializedKeychainV2Type = '0x04'
 const serializedConfigurableType = '0x05'
+const serializedSlhDsa128Type = '0x06'
+const serializedSlhDsa256Type = '0x07'
+
+const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
+const slhDsa256OwnerDomain = 'tempo:slh-dsa:shake-256s:owner:v1'
+const zeroPrefix12 = '0x000000000000000000000000'
+
+/** FIPS 205 HashSLH-DSA domain-separation context strings by Tempo signing role (TIP-1190). */
+export const slhDsaContext = {
+  configurableKeyAuthorization: 'tempo:configurable-account:key-auth:v1',
+  configurableKeychainMessage: 'tempo:configurable-account:keychain-message:v1',
+  configurableKeychainTx: 'tempo:configurable-account:keychain:v1',
+  configurableMessage: 'tempo:configurable-account:message:v1',
+  configurableTx: 'tempo:configurable-account:tx:v1',
+  keyAuthorization: 'tempo:key-auth:v1',
+  keychainMessage: 'tempo:keychain:message:v1',
+  keychainTx: 'tempo:keychain:tx:v1',
+  message: 'tempo:message:v1',
+  tx: 'tempo:tx:v1',
+} as const
 
 /**
  * Maximum WebAuthn signature size in bytes, excluding the type identifier
@@ -88,16 +111,21 @@ export type GetType<
               }
             ? 'secp256k1'
             : envelope extends {
-                  userAddress: Address.Address
+                  publicKey: Hex.Hex
+                  signature: Hex.Hex
                 }
-              ? 'keychain'
+              ? 'slhDsa128' | 'slhDsa256'
               : envelope extends {
-                    account: Address.Address
-                    config: AccountConfig.Input
-                    signatures: any
+                    userAddress: Address.Address
                   }
-                ? 'configurable'
-                : never
+                ? 'keychain'
+                : envelope extends {
+                      account: Address.Address
+                      config: AccountConfig.Input
+                      signatures: any
+                    }
+                  ? 'configurable'
+                  : never
 
 /**
  * Represents a signature envelope that can contain different signature types.
@@ -129,6 +157,8 @@ export type SignatureEnvelope<numberType = number> = OneOf<
   | Secp256k1<numberType>
   | P256<numberType>
   | WebAuthn<numberType>
+  | SlhDsa128
+  | SlhDsa256
   | Keychain<numberType>
   | Configurable<numberType>
 >
@@ -137,16 +167,29 @@ export type SignatureEnvelope<numberType = number> = OneOf<
  * RPC-formatted signature envelope.
  */
 export type SignatureEnvelopeRpc =
-  | OneOf<Secp256k1Rpc | P256Rpc | WebAuthnRpc | KeychainRpc>
+  | OneOf<
+      | Secp256k1Rpc
+      | P256Rpc
+      | WebAuthnRpc
+      | SlhDsa128Rpc
+      | SlhDsa256Rpc
+      | KeychainRpc
+    >
   | ConfigurableRpc
 
 /** Primitive signature envelope accepted by protocol sidecars. */
 export type Primitive<numberType = number> = OneOf<
-  Secp256k1<numberType> | P256<numberType> | WebAuthn<numberType>
+  | Secp256k1<numberType>
+  | P256<numberType>
+  | WebAuthn<numberType>
+  | SlhDsa128
+  | SlhDsa256
 >
 
 /** RPC-formatted primitive signature envelope. */
-export type PrimitiveRpc = OneOf<Secp256k1Rpc | P256Rpc | WebAuthnRpc>
+export type PrimitiveRpc = OneOf<
+  Secp256k1Rpc | P256Rpc | WebAuthnRpc | SlhDsa128Rpc | SlhDsa256Rpc
+>
 
 /**
  * Keychain signature version.
@@ -251,11 +294,48 @@ export type WebAuthnRpc = {
   webauthnData: Hex.Hex
 }
 
+/** SLH-DSA-SHAKE-128s HashSLH-DSA signature envelope (type `0x06`, 7,889 bytes, TIP-1190). */
+export type SlhDsa128 = {
+  /** Raw 32-byte FIPS 205 public key (`PK.seed || PK.root`). */
+  publicKey: Hex.Hex
+  /** Raw 7,856-byte FIPS 205 HashSLH-DSA-SHAKE-128s signature. */
+  signature: Hex.Hex
+  type: 'slhDsa128'
+}
+
+export type SlhDsa128Rpc = {
+  publicKey: Hex.Hex
+  signature: Hex.Hex
+  /** The node tags SLH-DSA-SHAKE-128s signatures `slhDsa128s`. */
+  type: 'slhDsa128s'
+}
+
+/** SLH-DSA-SHAKE-256s HashSLH-DSA signature envelope (type `0x07`, 29,857 bytes, TIP-1190). */
+export type SlhDsa256 = {
+  /** Raw 64-byte FIPS 205 public key (`PK.seed || PK.root`). */
+  publicKey: Hex.Hex
+  /** Raw 29,792-byte FIPS 205 HashSLH-DSA-SHAKE-256s signature. */
+  signature: Hex.Hex
+  type: 'slhDsa256'
+}
+
+export type SlhDsa256Rpc = {
+  publicKey: Hex.Hex
+  signature: Hex.Hex
+  type: 'slhDsa256'
+}
+
 /** Hex-encoded serialized signature envelope. */
 export type Serialized = Hex.Hex
 
 /** List of supported signature types. */
-export const types = ['secp256k1', 'p256', 'webAuthn'] as const
+export const types = [
+  'secp256k1',
+  'p256',
+  'webAuthn',
+  'slhDsa128',
+  'slhDsa256',
+] as const
 
 /** Union type of supported signature types. */
 export type Type = (typeof types)[number]
@@ -331,6 +411,55 @@ export function assert(envelope: PartialBy<SignatureEnvelope, 'type'>): void {
     return
   }
 
+  if (type === 'slhDsa128') {
+    const slh = envelope as SlhDsa128
+    const missing: string[] = []
+    if (typeof slh.publicKey !== 'string') missing.push('publicKey')
+    if (typeof slh.signature !== 'string') missing.push('signature')
+    if (missing.length > 0)
+      throw new MissingPropertiesError({ envelope, missing, type: 'slhDsa128' })
+    if (
+      !Hex.validate(slh.publicKey) ||
+      Hex.size(slh.publicKey) !== ox_SlhDsaShake128s.publicKeySize
+    )
+      throw new InvalidApprovalError({
+        reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
+      })
+    if (
+      !Hex.validate(slh.signature) ||
+      Hex.size(slh.signature) !== ox_SlhDsaShake128s.signatureSize
+    )
+      throw new InvalidApprovalError({
+        reason: `SLH-DSA-128s signature must be ${ox_SlhDsaShake128s.signatureSize} bytes`,
+      })
+    return
+  }
+
+  if (type === 'slhDsa256') {
+    const slh = envelope as SlhDsa256
+    const missing: string[] = []
+    if (typeof slh.publicKey !== 'string') missing.push('publicKey')
+    if (typeof slh.signature !== 'string') missing.push('signature')
+    if (missing.length > 0)
+      throw new MissingPropertiesError({ envelope, missing, type: 'slhDsa256' })
+    if (
+      !Hex.validate(slh.publicKey) ||
+      Hex.size(slh.publicKey) !== ox_SlhDsaShake256s.publicKeySize
+    )
+      throw new InvalidApprovalError({
+        reason: `SLH-DSA-256s public key must be ${ox_SlhDsaShake256s.publicKeySize} bytes`,
+      })
+    if (
+      !Hex.validate(slh.signature) ||
+      Hex.size(slh.signature) !== ox_SlhDsaShake256s.signatureSize
+    )
+      throw new InvalidApprovalError({
+        reason: `SLH-DSA-256s signature must be ${ox_SlhDsaShake256s.signatureSize} bytes`,
+      })
+    deriveSlhDsa256OwnerId(slh.publicKey)
+    return
+  }
+
   if (type === 'keychain') {
     const keychain = envelope as Keychain
     assertKeychainInner(keychain)
@@ -364,9 +493,20 @@ function assertKeychainInner(keychain: Keychain): void {
     throw new InvalidApprovalError({
       reason: 'keychain signatures cannot wrap a keychain signature',
     })
-  if (keychain.version === 'v1' && type === 'configurable')
+  if (type === 'slhDsa256')
     throw new InvalidApprovalError({
-      reason: 'configurable access keys require keychain V2',
+      reason:
+        'SLH-DSA-256s cannot be a direct keychain access key; use a configurable account delegate',
+    })
+  if (
+    keychain.version === 'v1' &&
+    (type === 'configurable' || type === 'slhDsa128')
+  )
+    throw new InvalidApprovalError({
+      reason:
+        type === 'slhDsa128'
+          ? 'SLH-DSA-128s access keys require keychain V2'
+          : 'configurable access keys require keychain V2',
     })
 }
 
@@ -399,10 +539,14 @@ function assertConfigurable(envelope: Configurable): void {
     })
 
   AccountConfig.assert(envelope.config)
+  const isV1 = AccountConfig.isV1(envelope.config)
+  const accountOwnerId = AccountConfig.toOwnerId(envelope.account)
   if (
     (envelope.config.version ?? 0n) === 0n &&
     envelope.config.owners.some((owner) =>
-      Address.isEqual(owner.owner, envelope.account),
+      isV1
+        ? Hex.isEqual(owner.owner, accountOwnerId)
+        : Address.isEqual(owner.owner, envelope.account),
     )
   )
     throw new InvalidApprovalError({
@@ -415,9 +559,25 @@ function assertConfigurable(envelope: Configurable): void {
       throw new InvalidApprovalError({
         reason: 'owner approvals must be primitive signatures',
       })
+    if (type === 'slhDsa256' && !isV1)
+      throw new InvalidApprovalError({
+        reason:
+          'SLH-DSA-256s approvals require a configV1 account configuration',
+      })
     assert(inner)
 
-    if (Hex.size(serialize(inner)) > AccountConfig.maxOwnerSignatureBytes)
+    const innerSize = Hex.size(serialize(inner))
+    if (type === 'slhDsa128') {
+      if (innerSize !== AccountConfig.slhDsa128SignatureBytes)
+        throw new InvalidApprovalError({
+          reason: `SLH-DSA-128s owner signature must be ${AccountConfig.slhDsa128SignatureBytes} bytes`,
+        })
+    } else if (type === 'slhDsa256') {
+      if (innerSize !== AccountConfig.slhDsa256SignatureBytes)
+        throw new InvalidApprovalError({
+          reason: `SLH-DSA-256s owner signature must be ${AccountConfig.slhDsa256SignatureBytes} bytes`,
+        })
+    } else if (innerSize > AccountConfig.maxOwnerSignatureBytes)
       throw new InvalidApprovalError({
         reason: `configurable owner signature exceeds ${AccountConfig.maxOwnerSignatureBytes} bytes`,
       })
@@ -464,6 +624,10 @@ export function extractAddress(
   // Configurable signatures have no single signer; the recovered sender is the
   // derived configurable account address.
   if (signature.type === 'configurable') return signature.account
+  if (signature.type === 'slhDsa128')
+    return deriveSlhDsa128Address(signature.publicKey)
+  if (signature.type === 'slhDsa256')
+    throw new CoercionError({ envelope: signature })
   return Address.fromPublicKey(extractPublicKey(options))
 }
 
@@ -482,6 +646,269 @@ export declare namespace extractAddress {
   type ErrorType =
     | Address.fromPublicKey.ErrorType
     | extractPublicKey.ErrorType
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Derives the 20-byte Tempo address of an SLH-DSA-SHAKE-128s (`0x06`) public key (TIP-1190):
+ * `last20(SHAKE256("tempo:slh-dsa:shake-128s:address:v1" || pk, 256))`.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake128s } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = SlhDsaShake128s.createKeyPair()
+ * const address =
+ *   SignatureEnvelope.deriveSlhDsa128Address(publicKey)
+ * ```
+ */
+export function deriveSlhDsa128Address(
+  publicKey: Hex.Hex | Bytes.Bytes,
+): Address.Address {
+  const bytes = Bytes.from(publicKey)
+  if (bytes.length !== ox_SlhDsaShake128s.publicKeySize)
+    throw new InvalidApprovalError({
+      reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
+    })
+  const digest = Hex.fromBytes(
+    shake256(Bytes.concat(Bytes.fromString(slhDsa128AddressDomain), bytes), {
+      dkLen: 32,
+    }),
+  )
+  return Hex.slice(digest, 12)
+}
+
+/**
+ * Derives the 32-byte owner ID of an SLH-DSA-SHAKE-256s (`0x07`) public key (TIP-1190):
+ * `SHAKE256("tempo:slh-dsa:shake-256s:owner:v1" || pk, 256)`.
+ *
+ * Rejects any public key whose derived ID starts with 12 zero bytes.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake256s } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = SlhDsaShake256s.createKeyPair()
+ * const ownerId =
+ *   SignatureEnvelope.deriveSlhDsa256OwnerId(publicKey)
+ * ```
+ */
+export function deriveSlhDsa256OwnerId(
+  publicKey: Hex.Hex | Bytes.Bytes,
+): Hex.Hex {
+  const bytes = Bytes.from(publicKey)
+  if (bytes.length !== ox_SlhDsaShake256s.publicKeySize)
+    throw new InvalidApprovalError({
+      reason: `SLH-DSA-256s public key must be ${ox_SlhDsaShake256s.publicKeySize} bytes`,
+    })
+  const ownerId = Hex.fromBytes(
+    shake256(Bytes.concat(Bytes.fromString(slhDsa256OwnerDomain), bytes), {
+      dkLen: 32,
+    }),
+  )
+  if (Hex.slice(ownerId, 0, 12) === zeroPrefix12)
+    throw new InvalidApprovalError({
+      reason: 'SLH-DSA-256s owner ID cannot start with 12 zero bytes',
+    })
+  return ownerId
+}
+
+/**
+ * Constructs the canonical payload `X` and FIPS 205 ASCII context `ctx` for
+ * any of the Tempo SLH-DSA signing roles defined in TIP-1190 §3.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { payload, context } =
+ *   SignatureEnvelope.getSlhDsaSignPayload({
+ *     role: 'message',
+ *     hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
+ *   })
+ * ```
+ */
+export function getSlhDsaSignPayload(
+  options: getSlhDsaSignPayload.Options,
+): getSlhDsaSignPayload.ReturnType {
+  switch (options.role) {
+    case 'tx':
+      return {
+        context: Bytes.fromString(slhDsaContext.tx),
+        payload: options.transaction,
+      }
+    case 'configurableTx':
+      return {
+        context: Bytes.fromString(slhDsaContext.configurableTx),
+        payload: Hex.concat(
+          options.transaction,
+          options.account,
+          Hex.fromNumber(options.version, { size: 8 }),
+        ),
+      }
+    case 'keychainTx':
+      return {
+        context: Bytes.fromString(slhDsaContext.keychainTx),
+        payload: Hex.concat('0x04', options.transaction, options.userAddress),
+      }
+    case 'configurableKeychainTx':
+      return {
+        context: Bytes.fromString(slhDsaContext.configurableKeychainTx),
+        payload: Hex.concat(
+          '0x04',
+          options.transaction,
+          options.userAddress,
+          options.delegateAccount,
+          Hex.fromNumber(options.version, { size: 8 }),
+        ),
+      }
+    case 'keyAuthorization':
+      return {
+        context: Bytes.fromString(slhDsaContext.keyAuthorization),
+        payload: options.keyAuthorization,
+      }
+    case 'configurableKeyAuthorization':
+      return {
+        context: Bytes.fromString(slhDsaContext.configurableKeyAuthorization),
+        payload: Hex.concat(
+          options.keyAuthorization,
+          options.account,
+          Hex.fromNumber(options.version, { size: 8 }),
+        ),
+      }
+    case 'message':
+      return {
+        context: Bytes.fromString(slhDsaContext.message),
+        payload: options.hash,
+      }
+    case 'configurableMessage':
+      return {
+        context: Bytes.fromString(slhDsaContext.configurableMessage),
+        payload: Hex.concat(
+          options.hash,
+          options.account,
+          Hex.fromNumber(options.version, { size: 8 }),
+        ),
+      }
+    case 'keychainMessage':
+      return {
+        context: Bytes.fromString(slhDsaContext.keychainMessage),
+        payload: Hex.concat('0x04', options.hash, options.account),
+      }
+    case 'configurableKeychainMessage':
+      return {
+        context: Bytes.fromString(slhDsaContext.configurableKeychainMessage),
+        payload: Hex.concat(
+          '0x04',
+          options.hash,
+          options.account,
+          options.delegateAccount,
+          Hex.fromNumber(options.version, { size: 8 }),
+        ),
+      }
+  }
+}
+
+export declare namespace getSlhDsaSignPayload {
+  type Options =
+    | {
+        role: 'tx'
+        transaction: Hex.Hex
+      }
+    | {
+        role: 'configurableTx'
+        account: Address.Address
+        transaction: Hex.Hex
+        version: bigint | number
+      }
+    | {
+        role: 'keychainTx'
+        transaction: Hex.Hex
+        userAddress: Address.Address
+      }
+    | {
+        role: 'configurableKeychainTx'
+        delegateAccount: Address.Address
+        transaction: Hex.Hex
+        userAddress: Address.Address
+        version: bigint | number
+      }
+    | {
+        role: 'keyAuthorization'
+        keyAuthorization: Hex.Hex
+      }
+    | {
+        role: 'configurableKeyAuthorization'
+        account: Address.Address
+        keyAuthorization: Hex.Hex
+        version: bigint | number
+      }
+    | {
+        role: 'message'
+        hash: Hex.Hex
+      }
+    | {
+        role: 'configurableMessage'
+        account: Address.Address
+        hash: Hex.Hex
+        version: bigint | number
+      }
+    | {
+        role: 'keychainMessage'
+        account: Address.Address
+        hash: Hex.Hex
+      }
+    | {
+        role: 'configurableKeychainMessage'
+        account: Address.Address
+        delegateAccount: Address.Address
+        hash: Hex.Hex
+        version: bigint | number
+      }
+
+  type ReturnType = {
+    context: Bytes.Bytes
+    payload: Hex.Hex
+  }
+}
+
+/**
+ * Extracts the 32-byte owner ID of the signer from a {@link ox#SignatureEnvelope.SignatureEnvelope} (TIP-1190).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake256s } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = SlhDsaShake256s.createKeyPair()
+ * const ownerId = SignatureEnvelope.extractOwnerId({
+ *   payload: '0x01',
+ *   signature: {
+ *     publicKey,
+ *     signature: '0x00',
+ *     type: 'slhDsa256'
+ *   }
+ * })
+ * ```
+ */
+export function extractOwnerId(
+  options: extractOwnerId.Options,
+): extractOwnerId.ReturnType {
+  const { signature } = options
+  if (signature.type === 'slhDsa256')
+    return deriveSlhDsa256OwnerId(signature.publicKey)
+  return AccountConfig.toOwnerId(extractAddress(options))
+}
+
+export declare namespace extractOwnerId {
+  type Options = extractAddress.Options
+  type ReturnType = Hex.Hex
+  type ErrorType =
+    | AccountConfig.toOwnerId.ErrorType
+    | extractAddress.ErrorType
+    | InvalidApprovalError
     | Errors.GlobalErrorType
 }
 
@@ -530,6 +957,8 @@ export function extractPublicKey(
       return signature.publicKey
     case 'keychain':
       return extractPublicKey({ payload, signature: signature.inner })
+    case 'slhDsa128':
+    case 'slhDsa256':
     case 'configurable':
       // A configurable signature aggregates multiple owner approvals and has no
       // single public key; recover the configurable account via `extractAddress`.
@@ -726,23 +1155,41 @@ function deserialize_(value: Serialized): SignatureEnvelope {
       account,
       config: AccountConfig.fromTuple(config as unknown as AccountConfig.Tuple),
       signatures: signatures.map((signature) => {
-        if (
-          !Hex.validate(signature) ||
-          Hex.size(signature) > AccountConfig.maxOwnerSignatureBytes
-        )
+        if (!Hex.validate(signature))
           throw new InvalidSerializedError({
             reason: 'invalid configurable owner signature',
             serialized,
           })
-        // Reject recursive envelopes before decoding their contents.
-        if (
-          Hex.size(signature) !== 65 &&
-          !['0x01', '0x02'].includes(Hex.slice(signature, 0, 1))
-        )
+        const innerSize = Hex.size(signature)
+        const innerType =
+          innerSize === 65 ? undefined : Hex.slice(signature, 0, 1)
+        if (innerType === serializedSlhDsa128Type) {
+          if (innerSize !== AccountConfig.slhDsa128SignatureBytes)
+            throw new InvalidSerializedError({
+              reason: 'invalid SLH-DSA-128s owner signature length',
+              serialized,
+            })
+        } else if (innerType === serializedSlhDsa256Type) {
+          if (innerSize !== AccountConfig.slhDsa256SignatureBytes)
+            throw new InvalidSerializedError({
+              reason: 'invalid SLH-DSA-256s owner signature length',
+              serialized,
+            })
+        } else if (innerSize > AccountConfig.maxOwnerSignatureBytes) {
+          throw new InvalidSerializedError({
+            reason: 'invalid configurable owner signature',
+            serialized,
+          })
+        } else if (
+          innerSize !== 65 &&
+          innerType !== serializedP256Type &&
+          innerType !== serializedWebAuthnType
+        ) {
           throw new InvalidSerializedError({
             reason: 'owner approvals must be primitive signatures',
             serialized,
           })
+        }
         return deserialize(signature) as Primitive
       }),
     } satisfies Configurable
@@ -750,8 +1197,47 @@ function deserialize_(value: Serialized): SignatureEnvelope {
     return envelope
   }
 
+  if (typeId === serializedSlhDsa128Type) {
+    const expected =
+      ox_SlhDsaShake128s.publicKeySize + ox_SlhDsaShake128s.signatureSize
+    if (dataSize !== expected)
+      throw new InvalidSerializedError({
+        reason: `Invalid SLH-DSA-128s signature envelope size: expected ${expected} bytes, got ${dataSize} bytes`,
+        serialized,
+      })
+    return {
+      publicKey: Hex.slice(data, 0, ox_SlhDsaShake128s.publicKeySize),
+      signature: Hex.slice(data, ox_SlhDsaShake128s.publicKeySize),
+      type: 'slhDsa128',
+    } satisfies SlhDsa128
+  }
+
+  if (typeId === serializedSlhDsa256Type) {
+    const expected =
+      ox_SlhDsaShake256s.publicKeySize + ox_SlhDsaShake256s.signatureSize
+    if (dataSize !== expected)
+      throw new InvalidSerializedError({
+        reason: `Invalid SLH-DSA-256s signature envelope size: expected ${expected} bytes, got ${dataSize} bytes`,
+        serialized,
+      })
+    const publicKey = Hex.slice(data, 0, ox_SlhDsaShake256s.publicKeySize)
+    try {
+      deriveSlhDsa256OwnerId(publicKey)
+    } catch {
+      throw new InvalidSerializedError({
+        reason: 'SLH-DSA-256s owner ID cannot start with 12 zero bytes',
+        serialized,
+      })
+    }
+    return {
+      publicKey,
+      signature: Hex.slice(data, ox_SlhDsaShake256s.publicKeySize),
+      type: 'slhDsa256',
+    } satisfies SlhDsa256
+  }
+
   throw new InvalidSerializedError({
-    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), or ${serializedConfigurableType} (Configurable)`,
+    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), ${serializedConfigurableType} (Configurable), ${serializedSlhDsa128Type} (SLH-DSA-128s), or ${serializedSlhDsa256Type} (SLH-DSA-256s)`,
     serialized,
   })
 }
@@ -959,6 +1445,8 @@ export function from<const value extends from.Value>(
                 const inner = (value as Keychain).inner
                 if (inner.type === 'p256' || inner.type === 'webAuthn')
                   return { keyId: Address.fromPublicKey(inner.publicKey) }
+                if (inner.type === 'slhDsa128')
+                  return { keyId: deriveSlhDsa128Address(inner.publicKey) }
                 if (inner.type === 'secp256k1' && options?.payload)
                   return {
                     keyId: Address.fromPublicKey(
@@ -1003,16 +1491,20 @@ export declare namespace from {
           ? Secp256k1
           : value extends ConfigurableFromConfig
             ? Extract<SignatureEnvelope, { type: 'configurable' }>
-            : IsNarrowable<value, SignatureEnvelope> extends true
-              ? SignatureEnvelope
-              : Assign<
-                  value,
-                  {
-                    readonly type: GetType<value>
-                  } & (GetType<value> extends 'keychain'
-                    ? { keyId?: Address.Address | undefined }
-                    : {})
-                >
+            : value extends SlhDsa128
+              ? Extract<SignatureEnvelope, { type: 'slhDsa128' }>
+              : value extends SlhDsa256
+                ? Extract<SignatureEnvelope, { type: 'slhDsa256' }>
+                : IsNarrowable<value, SignatureEnvelope> extends true
+                  ? SignatureEnvelope
+                  : Assign<
+                      value,
+                      {
+                        readonly type: GetType<value>
+                      } & (GetType<value> extends 'keychain'
+                        ? { keyId?: Address.Address | undefined }
+                        : {})
+                    >
     >
   >
 }
@@ -1098,6 +1590,26 @@ export function fromRpc(envelope: SignatureEnvelopeRpc): SignatureEnvelope {
       },
       type: 'webAuthn',
     }
+  }
+
+  if (envelope.type === 'slhDsa128s') {
+    const result = {
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+      type: 'slhDsa128',
+    } satisfies SlhDsa128
+    assert(result)
+    return result
+  }
+
+  if (envelope.type === 'slhDsa256') {
+    const result = {
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+      type: 'slhDsa256',
+    } satisfies SlhDsa256
+    assert(result)
+    return result
   }
 
   if (
@@ -1204,6 +1716,23 @@ export function getType<
   )
     return 'webAuthn' as never
 
+  // Detect SLH-DSA signature
+  if (
+    'signature' in envelope &&
+    'publicKey' in envelope &&
+    typeof envelope.publicKey === 'string' &&
+    typeof envelope.signature === 'string' &&
+    Hex.validate(envelope.publicKey) &&
+    Hex.validate(envelope.signature)
+  ) {
+    const publicKeySize = Hex.size(envelope.publicKey)
+    const signatureSize = Hex.size(envelope.signature)
+    if (publicKeySize === 32 && signatureSize === 7856)
+      return 'slhDsa128' as never
+    if (publicKeySize === 64 && signatureSize === 29792)
+      return 'slhDsa256' as never
+  }
+
   // Detect Keychain signature
   if ('userAddress' in envelope && 'inner' in envelope)
     return 'keychain' as never
@@ -1296,6 +1825,28 @@ export function serialize(
     )
   }
 
+  if (type === 'slhDsa128') {
+    const slh = envelope as SlhDsa128
+    assert(slh)
+    return Hex.concat(
+      serializedSlhDsa128Type,
+      slh.publicKey,
+      slh.signature,
+      options.magic ? magicBytes : '0x',
+    )
+  }
+
+  if (type === 'slhDsa256') {
+    const slh = envelope as SlhDsa256
+    assert(slh)
+    return Hex.concat(
+      serializedSlhDsa256Type,
+      slh.publicKey,
+      slh.signature,
+      options.magic ? magicBytes : '0x',
+    )
+  }
+
   if (type === 'keychain') {
     const keychain = envelope as Keychain
     assert(keychain)
@@ -1378,7 +1929,7 @@ export function sortApprovals(
   // comparator.
   return signatures
     .map((signature) => ({
-      key: Hex.toBigInt(extractAddress({ payload: digest, signature })),
+      key: Hex.toBigInt(extractOwnerId({ payload: digest, signature })),
       signature,
     }))
     .sort((a, b) => (a.key < b.key ? -1 : a.key > b.key ? 1 : 0))
@@ -1484,26 +2035,46 @@ export function toRpc<const envelope extends toRpc.Input>(
             weight: Number(owner.weight),
           })),
         },
-        signatures: configurable.signatures.map((signature) =>
-          signature.type === 'secp256k1'
-            ? {
-                ...signature,
-                signature: {
-                  ...signature.signature,
-                  yParity: Number(signature.signature.yParity),
-                },
-              }
-            : {
-                ...signature,
-                signature: {
-                  r: signature.signature.r,
-                  s: signature.signature.s,
-                },
+        signatures: configurable.signatures.map((signature) => {
+          if (signature.type === 'slhDsa128' || signature.type === 'slhDsa256')
+            return signature
+          if (signature.type === 'secp256k1')
+            return {
+              ...signature,
+              signature: {
+                ...signature.signature,
+                yParity: Number(signature.signature.yParity),
               },
-        ),
+            }
+          return {
+            ...signature,
+            signature: {
+              r: signature.signature.r,
+              s: signature.signature.s,
+            },
+          }
+        }),
       }),
       1,
     ) as never
+  }
+
+  if (type === 'slhDsa128') {
+    const slh = envelope as SlhDsa128
+    return {
+      publicKey: slh.publicKey,
+      signature: slh.signature,
+      type: 'slhDsa128s',
+    } as never
+  }
+
+  if (type === 'slhDsa256') {
+    const slh = envelope as SlhDsa256
+    return {
+      publicKey: slh.publicKey,
+      signature: slh.signature,
+      type: 'slhDsa256',
+    } as never
   }
 
   throw new CoercionError({ envelope })
@@ -1525,7 +2096,11 @@ export declare namespace toRpc {
             ? KeychainRpc
             : GetType<envelope> extends 'configurable'
               ? ConfigurableRpc
-              : SignatureEnvelopeRpc
+              : GetType<envelope> extends 'slhDsa128'
+                ? SlhDsa128Rpc
+                : GetType<envelope> extends 'slhDsa256'
+                  ? SlhDsa256Rpc
+                  : SignatureEnvelopeRpc
 
   type ErrorType =
     | assert.ErrorType
@@ -1694,16 +2269,85 @@ export function verify(
   signature: SignatureEnvelope,
   parameters: verify.Parameters,
 ): boolean {
-  const { payload } = parameters
+  const { context, payload } = parameters
+  const envelope = from(signature)
+
+  if (envelope.type === 'slhDsa128') {
+    const expectedAddress = (() => {
+      if (parameters.address) return parameters.address
+      if (parameters.ownerId) {
+        if (Hex.slice(parameters.ownerId, 0, 12) !== zeroPrefix12)
+          return undefined
+        return Hex.slice(parameters.ownerId, 12) as Address.Address
+      }
+      if (typeof parameters.publicKey === 'string')
+        return deriveSlhDsa128Address(parameters.publicKey)
+      return undefined
+    })()
+    if (!expectedAddress) return false
+    const envelopeAddress = deriveSlhDsa128Address(envelope.publicKey)
+    if (!Address.isEqual(envelopeAddress, expectedAddress)) return false
+    const ctx =
+      context !== undefined
+        ? typeof context === 'string'
+          ? Hex.validate(context)
+            ? Bytes.fromHex(context)
+            : Bytes.fromString(context)
+          : context
+        : Bytes.fromString(slhDsaContext.message)
+    return ox_SlhDsaShake128s.verify({
+      context: ctx,
+      payload,
+      prehash: 'shake256',
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+    })
+  }
+
+  if (envelope.type === 'slhDsa256') {
+    const expectedOwnerId = (() => {
+      if (parameters.ownerId) return parameters.ownerId
+      if (typeof parameters.publicKey === 'string')
+        return deriveSlhDsa256OwnerId(parameters.publicKey)
+      return undefined
+    })()
+    if (!expectedOwnerId) return false
+    let envelopeOwnerId: Hex.Hex
+    try {
+      envelopeOwnerId = deriveSlhDsa256OwnerId(envelope.publicKey)
+    } catch {
+      return false
+    }
+    if (!Hex.isEqual(envelopeOwnerId, expectedOwnerId)) return false
+    const ctx =
+      context !== undefined
+        ? typeof context === 'string'
+          ? Hex.validate(context)
+            ? Bytes.fromHex(context)
+            : Bytes.fromString(context)
+          : context
+        : Bytes.fromString(slhDsaContext.message)
+    return ox_SlhDsaShake256s.verify({
+      context: ctx,
+      payload,
+      prehash: 'shake256',
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+    })
+  }
 
   const address = (() => {
     if (parameters.address) return parameters.address
-    if (parameters.publicKey) return Address.fromPublicKey(parameters.publicKey)
+    if (parameters.ownerId) {
+      if (Hex.slice(parameters.ownerId, 0, 12) !== zeroPrefix12)
+        return undefined
+      return Hex.slice(parameters.ownerId, 12) as Address.Address
+    }
+    if (parameters.publicKey && typeof parameters.publicKey !== 'string')
+      return Address.fromPublicKey(parameters.publicKey)
     return undefined
   })()
   if (!address) return false
-
-  const envelope = from(signature)
 
   if (envelope.type === 'secp256k1') {
     if (!address) return false
@@ -1745,16 +2389,22 @@ export function verify(
 
 export declare namespace verify {
   type Parameters = {
+    /** Optional FIPS 205 context string/bytes for SLH-DSA verification (defaults to `'tempo:message:v1'`). */
+    context?: Hex.Hex | Bytes.Bytes | string | undefined
     /** Payload that was signed. */
     payload: Hex.Hex | Bytes.Bytes
   } & OneOf<
     | {
         /** Public key that signed the payload. */
-        publicKey: PublicKey.PublicKey
+        publicKey: PublicKey.PublicKey | Hex.Hex
       }
     | {
         /** Address that signed the payload. */
         address: Address.Address
+      }
+    | {
+        /** 32-byte owner ID that signed the payload (TIP-1190). */
+        ownerId: Hex.Hex
       }
   >
 }

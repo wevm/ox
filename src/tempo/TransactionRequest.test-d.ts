@@ -62,10 +62,22 @@ describe('TransactionRequest type', () => {
     expectTypeOf<
       TransactionRequest.TransactionRequest['keyType']
     >().toEqualTypeOf<
-      'configurable' | 'p256' | 'secp256k1' | 'webAuthn' | undefined
+      | 'configurable'
+      | 'p256'
+      | 'secp256k1'
+      | 'slhDsa128'
+      | 'slhDsa256'
+      | 'webAuthn'
+      | undefined
     >()
     expectTypeOf<TransactionRequest.Rpc['keyType']>().toEqualTypeOf<
-      'configurableAccount' | 'p256' | 'secp256k1' | 'webAuthn' | undefined
+      | 'configurableAccount'
+      | 'p256'
+      | 'secp256k1'
+      | 'slhDsa128s'
+      | 'slhDsa256'
+      | 'webAuthn'
+      | undefined
     >()
   })
 })

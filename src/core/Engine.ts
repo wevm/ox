@@ -13,6 +13,8 @@ export type {
   Keystore,
   MlDsa,
   Mnemonic,
+  SlhDsa,
+  SlhDsaPrehash,
 } from './internal/engine.js'
 
 /**
