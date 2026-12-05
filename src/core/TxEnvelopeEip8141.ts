@@ -46,6 +46,12 @@ export type TxEnvelopeEip8141 = {
   signatures?: readonly FrameSignature.FrameSignature[] | undefined
   /** Transaction type. */
   type: Type
+  /**
+   * EIP-8504 witnesses: one leanSPHINCS signature for each entry of
+   * {@link ox#TxEnvelopeEip8141.(getDependencies:function)}, in that order.
+   * Excluded from transaction and signing hashes; serialized in the submission form.
+   */
+  witnesses?: readonly Hex.Hex[] | undefined
 }
 
 /** JSON-RPC representation of an EIP-8141 envelope. */
@@ -231,6 +237,11 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     )
       intrinsic += 6_000n
   }
+  // EIP-8504 prices each distinct dependency's witness in both the intrinsic
+  // cost and the calldata floor.
+  const witnessGas =
+    BigInt(getDependencyKeys(frames).size) * witnessGasPerDependency
+  intrinsic += witnessGas
   for (const entry of signatures) {
     const [scheme, signer, payload, signature] = FrameSignature.toTuple(entry)
     intrinsic += scheme === '0x' ? 100n : scheme === '0x01' ? 2_800n : 6_700n
@@ -333,18 +344,32 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip8141 {
     type,
   }
   if (wrapped) {
-    if (
-      decoded.length !== 5 ||
-      decoded[1] !== '0x01' ||
-      !Array.isArray(decoded[2]) ||
-      !Array.isArray(decoded[3]) ||
-      !Array.isArray(decoded[4])
-    )
-      throw new InvalidError('Expected a version 1 PeerDAS wrapper.')
-    envelope.sidecars = {
-      blobs: decoded[2] as Hex.Hex[],
-      cellProofs: decoded[4] as Hex.Hex[],
-      commitments: decoded[3] as Hex.Hex[],
+    // EIP-8504 submissions append the witness list: `[body, witnesses]`, or
+    // the PeerDAS wrapper's items followed by `witnesses`.
+    const withWitnesses = decoded.length === 2 || decoded.length === 6
+    const witnesses = withWitnesses ? decoded[decoded.length - 1] : undefined
+    if (withWitnesses) {
+      if (
+        !Array.isArray(witnesses) ||
+        witnesses.some((witness) => typeof witness !== 'string')
+      )
+        throw new InvalidError('Expected a witness list.')
+      envelope.witnesses = witnesses as Hex.Hex[]
+    }
+    if (decoded.length !== 2) {
+      if (
+        (decoded.length !== 5 && decoded.length !== 6) ||
+        decoded[1] !== '0x01' ||
+        !Array.isArray(decoded[2]) ||
+        !Array.isArray(decoded[3]) ||
+        !Array.isArray(decoded[4])
+      )
+        throw new InvalidError('Expected a version 1 PeerDAS wrapper.')
+      envelope.sidecars = {
+        blobs: decoded[2] as Hex.Hex[],
+        cellProofs: decoded[4] as Hex.Hex[],
+        commitments: decoded[3] as Hex.Hex[],
+      }
     }
   }
   assert(envelope)
@@ -642,7 +667,69 @@ export declare namespace hash {
 }
 
 /**
- * Serializes an EIP-8141 envelope, including a PeerDAS wrapper when sidecars exist.
+ * Returns the EIP-8504 dependencies of an EIP-8141 transaction, the messages its
+ * proof frames declare as signed under leanSPHINCS keys.
+ *
+ * A zero payload is replaced with the transaction's signing hash. The result is
+ * sorted by payload, then public key, and deduplicated; supply `witnesses` in
+ * this order.
+ *
+ * @example
+ * ### Basic Usage
+ *
+ * ```ts twoslash
+ * import { Frame, TxEnvelopeEip8141 } from 'ox'
+ *
+ * const dependencies = TxEnvelopeEip8141.getDependencies({
+ *   chainId: 1,
+ *   frames: [
+ *     Frame.fromDependencies([
+ *       { publicKey: '0x94432d993a41e34326a119a6694f1700689dd0c5434a4cfec0da0cc01501e5ca' }
+ *     ])
+ *   ],
+ *   sender: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8'
+ * })
+ * ```
+ *
+ * @param envelope - The transaction envelope.
+ * @returns The transaction's dependencies, in witness order.
+ */
+export function getDependencies(
+  envelope: PartialBy<TxEnvelopeEip8141, 'type'>,
+): readonly getDependencies.Dependency[] {
+  const keys = getDependencyKeys(envelope.frames)
+  if (keys.size === 0) return []
+  const zero = Hex.fromNumber(0, { size: 32 })
+  const signPayload = [...keys].some((key) => key.startsWith(zero))
+    ? getSignPayload(envelope).toLowerCase()
+    : undefined
+  const dependencies = new Map<string, getDependencies.Dependency>()
+  for (const key of keys) {
+    const payload = key.slice(0, 66) as Hex.Hex
+    const publicKey = `0x${key.slice(66)}` as Hex.Hex
+    const resolved = payload === zero ? signPayload! : payload
+    dependencies.set(`${resolved}${publicKey.slice(2)}`, {
+      payload: resolved as Hex.Hex,
+      publicKey,
+    })
+  }
+  return [...dependencies.entries()]
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([, dependency]) => dependency)
+}
+export declare namespace getDependencies {
+  type Dependency = {
+    /** The signed 32-byte message. */
+    payload: Hex.Hex
+    /** The 32-byte leanSPHINCS public key. */
+    publicKey: Hex.Hex
+  }
+  type ErrorType = getSignPayload.ErrorType | Errors.GlobalErrorType
+}
+
+/**
+ * Serializes an EIP-8141 envelope, including a PeerDAS wrapper when sidecars exist
+ * and the EIP-8504 submission form when witnesses exist.
  *
  * @example
  * ### Basic Usage
@@ -666,7 +753,15 @@ export function serialize(
 ): Serialized {
   assert(envelope)
   const body = toTuple(envelope)
-  const { sidecars } = envelope
+  const { sidecars, witnesses } = envelope
+  if (witnesses) {
+    if (witnesses.length !== getDependencies(envelope).length)
+      throw new InvalidError(
+        'Expected one witness for each dependency of the transaction.',
+      )
+    for (const witness of witnesses) Hex.assert(witness, { strict: true })
+  }
+  const suffix = witnesses ? [witnesses] : []
   if (sidecars) {
     const { blobs, cellProofs, commitments } = sidecars
     const hashes = envelope.blobVersionedHashes ?? []
@@ -696,9 +791,14 @@ export function serialize(
     }
     return Hex.concat(
       serializedType,
-      Rlp.fromHex([body, '0x01', blobs, commitments, cellProofs]),
+      Rlp.fromHex([body, '0x01', blobs, commitments, cellProofs, ...suffix]),
     ) as Serialized
   }
+  if (witnesses)
+    return Hex.concat(
+      serializedType,
+      Rlp.fromHex([body, witnesses]),
+    ) as Serialized
   return Hex.concat(serializedType, Rlp.fromHex(body)) as Serialized
 }
 export declare namespace serialize {
@@ -745,6 +845,25 @@ export declare namespace validate {
 /** Thrown when an EIP-8141 envelope is structurally invalid. */
 export class InvalidError extends Errors.BaseError {
   override readonly name = 'TxEnvelopeEip8141.InvalidError'
+}
+
+/** Intrinsic gas charged per distinct EIP-8504 dependency for its witness. */
+const witnessGasPerDependency = 495_360n
+
+/**
+ * Lowercase `payload ‖ publicKey` of each declared dependency, before substituting the signing hash.
+ *
+ * @internal
+ */
+function getDependencyKeys(frames: readonly Frame.Frame[]) {
+  const keys = new Set<string>()
+  for (const frame of frames) {
+    if (frame.mode !== 'proof' && frame.mode !== Frame.modes.proof) continue
+    const data = (frame.data ?? '0x').toLowerCase()
+    for (let offset = 2; offset < data.length; offset += 192)
+      keys.add(`0x${data.slice(offset + 64, offset + 192)}`)
+  }
+  return keys
 }
 
 function toTuple(envelope: PartialBy<TxEnvelopeEip8141, 'type'>) {
