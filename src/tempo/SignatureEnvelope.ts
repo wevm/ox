@@ -3,7 +3,6 @@ import { shake256 } from '@noble/hashes/sha3'
 import * as Address from '../core/Address.js'
 import * as Bytes from '../core/Bytes.js'
 import * as Errors from '../core/Errors.js'
-import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
 import type {
   Assign,
@@ -20,7 +19,7 @@ import type * as PublicKey from '../core/PublicKey.js'
 import * as Rlp from '../core/Rlp.js'
 import * as ox_Secp256k1 from '../core/Secp256k1.js'
 import * as Signature from '../core/Signature.js'
-import * as ox_SlhDsaSha2_128s from '../core/SlhDsaSha2_128s.js'
+import * as ox_SlhDsaShake128s from '../core/SlhDsaShake128s.js'
 import * as ox_SlhDsaShake256s from '../core/SlhDsaShake256s.js'
 import type * as WebAuthnP256 from '../core/WebAuthnP256.js'
 import * as ox_WebAuthnP256 from '../core/WebAuthnP256.js'
@@ -37,7 +36,7 @@ const serializedSlhDsa128Type = '0x06'
 const serializedSlhDsa256Type = '0x07'
 const serializedMlDsa87Type = '0x0a'
 
-const slhDsa128AddressDomain = 'tempo:slh-dsa:sha2-128s:address:v1'
+const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
 const slhDsa256OwnerDomain = 'tempo:slh-dsa:shake-256s:owner:v1'
 const mlDsa87AddressDomain = 'tempo:ml-dsa-87:address:v1'
 const mlDsa87OwnerDomain = 'tempo:ml-dsa-87:owner:v1'
@@ -341,11 +340,11 @@ export type WebAuthnRpc = {
   webauthnData: Hex.Hex
 }
 
-/** SLH-DSA-SHA2-128s HashSLH-DSA signature envelope (type `0x06`, 7,889 bytes, TIP-1190). */
+/** SLH-DSA-SHAKE-128s HashSLH-DSA signature envelope (type `0x06`, 7,889 bytes, TIP-1190). */
 export type SlhDsa128 = {
   /** Raw 32-byte FIPS 205 public key (`PK.seed || PK.root`). */
   publicKey: Hex.Hex
-  /** Raw 7,856-byte FIPS 205 HashSLH-DSA-SHA2-128s signature. */
+  /** Raw 7,856-byte FIPS 205 HashSLH-DSA-SHAKE-128s signature. */
   signature: Hex.Hex
   type: 'slhDsa128'
 }
@@ -489,17 +488,17 @@ export function assert(envelope: PartialBy<SignatureEnvelope, 'type'>): void {
       throw new MissingPropertiesError({ envelope, missing, type: 'slhDsa128' })
     if (
       !Hex.validate(slh.publicKey) ||
-      Hex.size(slh.publicKey) !== ox_SlhDsaSha2_128s.publicKeySize
+      Hex.size(slh.publicKey) !== ox_SlhDsaShake128s.publicKeySize
     )
       throw new InvalidApprovalError({
-        reason: `SLH-DSA-128s public key must be ${ox_SlhDsaSha2_128s.publicKeySize} bytes`,
+        reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
       })
     if (
       !Hex.validate(slh.signature) ||
-      Hex.size(slh.signature) !== ox_SlhDsaSha2_128s.signatureSize
+      Hex.size(slh.signature) !== ox_SlhDsaShake128s.signatureSize
     )
       throw new InvalidApprovalError({
-        reason: `SLH-DSA-128s signature must be ${ox_SlhDsaSha2_128s.signatureSize} bytes`,
+        reason: `SLH-DSA-128s signature must be ${ox_SlhDsaShake128s.signatureSize} bytes`,
       })
     return
   }
@@ -743,15 +742,15 @@ export declare namespace extractAddress {
 }
 
 /**
- * Derives the 20-byte Tempo address of an SLH-DSA-SHA2-128s (`0x06`) public key (TIP-1190):
- * `last20(SHA256("tempo:slh-dsa:sha2-128s:address:v1" || pk))`.
+ * Derives the 20-byte Tempo address of an SLH-DSA-SHAKE-128s (`0x06`) public key (TIP-1190):
+ * `last20(SHAKE256("tempo:slh-dsa:shake-128s:address:v1" || pk, 256))`.
  *
  * @example
  * ```ts twoslash
- * import { SlhDsaSha2_128s } from 'ox'
+ * import { SlhDsaShake128s } from 'ox'
  * import { SignatureEnvelope } from 'ox/tempo'
  *
- * const { publicKey } = SlhDsaSha2_128s.createKeyPair()
+ * const { publicKey } = SlhDsaShake128s.createKeyPair()
  * const address = SignatureEnvelope.deriveSlhDsa128Address(publicKey)
  * ```
  */
@@ -759,13 +758,14 @@ export function deriveSlhDsa128Address(
   publicKey: Hex.Hex | Bytes.Bytes,
 ): Address.Address {
   const bytes = Bytes.from(publicKey)
-  if (bytes.length !== ox_SlhDsaSha2_128s.publicKeySize)
+  if (bytes.length !== ox_SlhDsaShake128s.publicKeySize)
     throw new InvalidApprovalError({
-      reason: `SLH-DSA-128s public key must be ${ox_SlhDsaSha2_128s.publicKeySize} bytes`,
+      reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
     })
-  const digest = Hash.sha256(
-    Bytes.concat(Bytes.fromString(slhDsa128AddressDomain), bytes),
-    { as: 'Hex' },
+  const digest = Hex.fromBytes(
+    shake256(Bytes.concat(Bytes.fromString(slhDsa128AddressDomain), bytes), {
+      dkLen: 32,
+    }),
   )
   return Hex.slice(digest, 12)
 }
@@ -1390,15 +1390,15 @@ function deserialize_(value: Serialized): SignatureEnvelope {
 
   if (typeId === serializedSlhDsa128Type) {
     const expected =
-      ox_SlhDsaSha2_128s.publicKeySize + ox_SlhDsaSha2_128s.signatureSize
+      ox_SlhDsaShake128s.publicKeySize + ox_SlhDsaShake128s.signatureSize
     if (dataSize !== expected)
       throw new InvalidSerializedError({
         reason: `Invalid SLH-DSA-128s signature envelope size: expected ${expected} bytes, got ${dataSize} bytes`,
         serialized,
       })
     return {
-      publicKey: Hex.slice(data, 0, ox_SlhDsaSha2_128s.publicKeySize),
-      signature: Hex.slice(data, ox_SlhDsaSha2_128s.publicKeySize),
+      publicKey: Hex.slice(data, 0, ox_SlhDsaShake128s.publicKeySize),
+      signature: Hex.slice(data, ox_SlhDsaShake128s.publicKeySize),
       type: 'slhDsa128',
     } satisfies SlhDsa128
   }
@@ -2459,10 +2459,10 @@ export function verify(
             : Bytes.fromString(context)
           : context
         : Bytes.fromString(slhDsaContext.message)
-    return ox_SlhDsaSha2_128s.verify({
+    return ox_SlhDsaShake128s.verify({
       context: ctx,
       payload,
-      prehash: 'sha256',
+      prehash: 'shake256',
       publicKey: envelope.publicKey,
       signature: envelope.signature,
     })

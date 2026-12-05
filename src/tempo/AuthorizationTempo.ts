@@ -271,13 +271,18 @@ export function from<
 
 /** @internal */
 function assertAuthorizationSignature(
-  signature: Hex.Hex | { type?: string | undefined } | undefined,
+  signature:
+    | Hex.Hex
+    | SignatureEnvelope.from.Value
+    | SignatureEnvelope.SignatureEnvelope
+    | SignatureEnvelope.SignatureEnvelopeRpc
+    | undefined,
 ): void {
   if (!signature) return
   const type =
     typeof signature === 'string'
       ? SignatureEnvelope.deserialize(signature).type
-      : signature.type
+      : SignatureEnvelope.getType(signature)
   if (type === 'slhDsa128' || type === 'slhDsa256')
     throw new SignatureEnvelope.InvalidApprovalError({
       reason:

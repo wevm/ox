@@ -65,7 +65,7 @@ export function deriveSeed(
 export type Primitives = ReturnType<typeof createPrimitives>
 
 /** SLH-DSA modules whose primitives can be overridden. @internal */
-export type Slot = 'SlhDsaSha2_128s' | 'SlhDsaShake256s'
+export type Slot = 'SlhDsaSha2_128s' | 'SlhDsaShake128s' | 'SlhDsaShake256s'
 
 /**
  * Primitives installed in place of the `@noble/post-quantum` defaults, such as
