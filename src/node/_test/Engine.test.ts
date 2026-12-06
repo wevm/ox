@@ -1,12 +1,21 @@
 import { Engine as CoreEngine } from 'ox'
-import { Engine, Hash } from 'ox/node'
+import { Engine, Hash, SlhDsaSha2_128s } from 'ox/node'
 import { describe, expect, test } from 'vp/test'
+
+// Node.js before 24.8 has no SLH-DSA in node:crypto.
+const supported = await SlhDsaSha2_128s.engine().then(
+  () => true,
+  () => false,
+)
+const slhDsa = ['SlhDsaSha2_128s', 'SlhDsaShake256s']
+const withoutSlhDsa = (slots: readonly string[]) =>
+  slots.filter((slot) => !slhDsa.includes(slot))
 
 describe('engine', () => {
   test('behavior: does not install', async () => {
     const engine = await Engine.engine()
 
-    expect(Object.keys(engine)).toMatchInlineSnapshot(`
+    expect(withoutSlhDsa(Object.keys(engine))).toMatchInlineSnapshot(`
       [
         "Ed25519",
         "Hash",
@@ -38,10 +47,9 @@ describe('install', () => {
     expect(Object.keys(Engine.get())).toEqual(Object.keys(engine))
     expect(
       Object.fromEntries(
-        Object.entries(Engine.get()).map(([slot, value]) => [
-          slot,
-          Object.keys(value ?? {}).sort(),
-        ]),
+        Object.entries(Engine.get())
+          .filter(([slot]) => !slhDsa.includes(slot))
+          .map(([slot, value]) => [slot, Object.keys(value ?? {}).sort()]),
       ),
     ).toMatchInlineSnapshot(`
         {
@@ -77,6 +85,43 @@ describe('install', () => {
       `)
   })
 
+  test.runIf(supported)(
+    'behavior: includes the SLH-DSA slots node:crypto supports',
+    async () => {
+      const engine = await Engine.install()
+
+      expect(
+        slhDsa.map((slot) =>
+          Object.keys(engine[slot as keyof typeof engine] ?? {}).sort(),
+        ),
+      ).toMatchInlineSnapshot(`
+        [
+          [
+            "randomSecretKey",
+            "sign",
+            "verify",
+          ],
+          [
+            "randomSecretKey",
+            "sign",
+            "verify",
+          ],
+        ]
+      `)
+    },
+  )
+
+  test.runIf(!supported)(
+    'behavior: omits SLH-DSA where node:crypto lacks it',
+    async () => {
+      const engine = await Engine.install()
+
+      expect(slhDsa.filter((slot) => slot in engine)).toMatchInlineSnapshot(
+        '[]',
+      )
+    },
+  )
+
   test('behavior: leaves unsupported primitives on the default', async () => {
     await Engine.install()
 
@@ -89,7 +134,8 @@ describe('install', () => {
     await Engine.install()
     Engine.set({ Bls: { randomSecretKey: () => new Uint8Array(32) } })
 
-    expect(Object.keys(Engine.get()).sort()).toMatchInlineSnapshot(`
+    expect(withoutSlhDsa(Object.keys(Engine.get())).sort())
+      .toMatchInlineSnapshot(`
       [
         "Bls",
         "Ed25519",

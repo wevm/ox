@@ -4,7 +4,10 @@ import * as Ed25519 from './Ed25519.js'
 import * as Hash from './Hash.js'
 import * as Keystore from './Keystore.js'
 import * as Mnemonic from './Mnemonic.js'
+import { UnsupportedError } from './internal/slhDsa.js'
 import * as P256 from './P256.js'
+import * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
+import * as SlhDsaShake256s from './SlhDsaShake256s.js'
 import * as X25519 from './X25519.js'
 
 export {
@@ -27,13 +30,17 @@ export type {
   HashState,
   Keystore,
   Mnemonic,
+  SlhDsa,
+  SlhDsaPrehash,
 } from '../core/Engine.js'
 
 /**
  * Installs every Node.js implementation this entrypoint provides.
  *
  * Slots initialize in parallel and are installed atomically. Call this once
- * during startup, before any cryptographic operation.
+ * during startup, before any cryptographic operation. The SLH-DSA slots are
+ * included only where `node:crypto` supports SLH-DSA (Node.js 24.8 or later,
+ * with OpenSSL 3.5 or later).
  *
  * @example
  * ```ts twoslash
@@ -47,22 +54,17 @@ export type {
  *
  * @returns The engine that was installed.
  */
-export function install(): Promise<install.ReturnType> {
-  return CoreEngine.install({
-    Ed25519: Ed25519.engine(),
-    Hash: Hash.engine(),
-    Keystore: Keystore.engine(),
-    Mnemonic: Mnemonic.engine(),
-    P256: P256.engine(),
-    X25519: X25519.engine(),
-  })
+export async function install(): Promise<install.ReturnType> {
+  const value = await engine()
+  CoreEngine.set(value)
+  return value
 }
 
 export declare namespace install {
   /** Every slot this entrypoint installs, each with its primitives present. */
   type ReturnType = engine.ReturnType
 
-  type ErrorType = engine.ErrorType | CoreEngine.install.ErrorType
+  type ErrorType = engine.ErrorType | CoreEngine.set.ErrorType
 }
 
 /**
@@ -70,7 +72,8 @@ export declare namespace install {
  * installing it.
  *
  * Reach for this where an engine has to exist as a value, such as a benchmark
- * or an [`Engine.with`](/api/Engine/with) scope.
+ * or an [`Engine.with`](/api/Engine/with) scope. The SLH-DSA slots are present
+ * only where `node:crypto` supports SLH-DSA.
  *
  * @example
  * ```ts twoslash
@@ -86,12 +89,23 @@ export declare namespace install {
  * @returns An engine, ready to install.
  */
 export async function engine(): Promise<engine.ReturnType> {
-  const [ed25519, hash, keystore, mnemonic, p256, x25519] = await Promise.all([
+  const [
+    ed25519,
+    hash,
+    keystore,
+    mnemonic,
+    p256,
+    slhDsaSha2_128s,
+    slhDsaShake256s,
+    x25519,
+  ] = await Promise.all([
     Ed25519.engine(),
     Hash.engine(),
     Keystore.engine(),
     Mnemonic.engine(),
     P256.engine(),
+    supported(SlhDsaSha2_128s.engine()),
+    supported(SlhDsaShake256s.engine()),
     X25519.engine(),
   ])
   return {
@@ -100,6 +114,8 @@ export async function engine(): Promise<engine.ReturnType> {
     Keystore: keystore,
     Mnemonic: mnemonic,
     P256: p256,
+    ...(slhDsaSha2_128s && { SlhDsaSha2_128s: slhDsaSha2_128s }),
+    ...(slhDsaShake256s && { SlhDsaShake256s: slhDsaShake256s }),
     X25519: x25519,
   }
 }
@@ -112,6 +128,10 @@ export declare namespace engine {
     Keystore: Keystore.engine.ReturnType
     Mnemonic: Mnemonic.engine.ReturnType
     P256: P256.engine.ReturnType
+    /** Present where `node:crypto` supports SLH-DSA. */
+    SlhDsaSha2_128s?: SlhDsaSha2_128s.engine.ReturnType | undefined
+    /** Present where `node:crypto` supports SLH-DSA. */
+    SlhDsaShake256s?: SlhDsaShake256s.engine.ReturnType | undefined
     X25519: X25519.engine.ReturnType
   }
 
@@ -123,4 +143,12 @@ export declare namespace engine {
     | P256.engine.ErrorType
     | X25519.engine.ErrorType
     | Errors.GlobalErrorType
+}
+
+// Resolves a slot to `undefined` where this runtime's node:crypto lacks it.
+function supported<slot>(promise: Promise<slot>): Promise<slot | undefined> {
+  return promise.catch((error) => {
+    if (error instanceof UnsupportedError) return undefined
+    throw error
+  })
 }
