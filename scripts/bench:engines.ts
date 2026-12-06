@@ -31,7 +31,10 @@ import * as slhDsaSha2_128s from '../src/core/internal/slhDsaSha2_128s.js'
 import * as slhDsaShake256s from '../src/core/internal/slhDsaShake256s.js'
 import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
-import { engine as nodeSlhDsaSha2_128sEngine } from '../src/node/SlhDsaSha2_128s.js'
+import {
+  engine as nodeSlhDsaSha2_128sEngine,
+  UnsupportedError,
+} from '../src/node/SlhDsaSha2_128s.js'
 import { engine as nodeSlhDsaShake256sEngine } from '../src/node/SlhDsaShake256s.js'
 import { engine as wasmEngine } from '../src/wasm/Engine.js'
 import { engine as wasmKeystoreEngine } from '../src/wasm/Keystore.js'
@@ -696,16 +699,22 @@ for (const [slot, primitives] of Object.entries(engineContract.primitives))
     )
       throw new Error(`Missing benchmark for ${slot}.${primitive}`)
 
+// Node before 24.8 has no SLH-DSA; its rows then report `n/a`.
+const optional = <slot>(promise: Promise<slot>) =>
+  promise.catch((error) => {
+    if (error instanceof UnsupportedError) return undefined
+    throw error
+  })
 const [nodeAggregate, nodeSlhDsaSha2_128s, nodeSlhDsaShake256s] =
   await Promise.all([
     nodeEngine(),
-    nodeSlhDsaSha2_128sEngine(),
-    nodeSlhDsaShake256sEngine(),
+    optional(nodeSlhDsaSha2_128sEngine()),
+    optional(nodeSlhDsaShake256sEngine()),
   ])
-const node = {
+const node: CoreEngine.Engine = {
   ...nodeAggregate,
-  SlhDsaSha2_128s: nodeSlhDsaSha2_128s,
-  SlhDsaShake256s: nodeSlhDsaShake256s,
+  ...(nodeSlhDsaSha2_128s && { SlhDsaSha2_128s: nodeSlhDsaSha2_128s }),
+  ...(nodeSlhDsaShake256s && { SlhDsaShake256s: nodeSlhDsaShake256s }),
 }
 const [wasmAggregate, wasmKeystore] = await Promise.all([
   wasmEngine(),
