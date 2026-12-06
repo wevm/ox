@@ -97,16 +97,19 @@ describe.runIf(supported)('engine', () => {
     const node = await SlhDsaSha2_128s.engine()
     const wasm = await Wasm.engine()
 
-    for (const [message, options] of vectors.slice(0, 4)) {
+    for (const [i, [message, options]] of vectors.slice(0, 4).entries()) {
       const { context } = options as Options
+      // `false` asks for the deterministic variant, which Node cannot produce,
+      // so the engine signs hedged either way.
+      const extraEntropy = i % 2 === 0
       const signature = node.sign(message, keys.secretKey, {
         context,
-        extraEntropy: true,
+        extraEntropy,
       })
 
       expect(signature.length).toBe(Core.signatureSize)
       expect(
-        node.sign(message, keys.secretKey, { context, extraEntropy: true }),
+        node.sign(message, keys.secretKey, { context, extraEntropy }),
       ).not.toEqual(signature)
       expect(
         verifyDefault(signature, message, keys.publicKey, { context }),
@@ -121,18 +124,15 @@ describe.runIf(supported)('engine', () => {
   })
 
   test(
-    'behavior: signs deterministically on the default implementation',
+    'behavior: signs with explicit entropy on the default implementation',
     { timeout: 60_000 },
     async () => {
       const node = await SlhDsaSha2_128s.engine()
-      const options = { context: Uint8Array.of(1, 2, 3), extraEntropy: false }
+      const options = { extraEntropy: new Uint8Array(16).fill(9) }
 
       expect(
         Hash.sha256(node.sign(payload, keys.secretKey, options), { as: 'Hex' }),
-      ).toBe(digests[2])
-      expect(node.sign(payload, keys.secretKey, options)).toEqual(
-        signDefault(payload, keys.secretKey, options),
-      )
+      ).toBe(digests[4])
     },
   )
 
@@ -151,11 +151,14 @@ describe.runIf(supported)('engine', () => {
     const privateKey = Core.fromPrf(new Uint8Array(32), { as: 'Bytes' })
     const publicKey = Core.getPublicKey({ privateKey })
 
-    const signature = Engine.with({ SlhDsaSha2_128s: node }, () =>
-      Core.sign({ as: 'Bytes', extraEntropy: true, payload, privateKey }),
-    )
+    const [a, b] = Engine.with({ SlhDsaSha2_128s: node }, () => [
+      Core.sign({ as: 'Bytes', payload, privateKey }),
+      Core.sign({ as: 'Bytes', payload, privateKey }),
+    ])
 
-    expect(Core.verify({ payload, publicKey, signature })).toBe(true)
+    expect(a).not.toEqual(b)
+    expect(Core.verify({ payload, publicKey, signature: a })).toBe(true)
+    expect(Core.verify({ payload, publicKey, signature: b })).toBe(true)
   })
 
   test('error: rejects invalid key sizes', async () => {

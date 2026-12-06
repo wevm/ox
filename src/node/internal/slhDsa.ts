@@ -24,10 +24,11 @@ export type Parameters = {
  *
  * Node exposes only hedged pure SLH-DSA: it draws its own randomness and
  * offers neither the deterministic variant, caller-supplied randomness,
- * HashSLH-DSA, nor seeded key generation. Signing with `extraEntropy: true`
- * and verifying without `prehash` run in OpenSSL; every other combination of
- * options runs on Ox's default implementation, so installing this engine never
- * changes a result.
+ * HashSLH-DSA, nor seeded key generation. This engine therefore always signs
+ * hedged in OpenSSL, including when `extraEntropy` is `false`: signatures stay
+ * valid FIPS 205 signatures, but are no longer reproducible. Signing with
+ * explicit entropy bytes or a `prehash`, and verifying with a `prehash`, run on
+ * Ox's default implementation.
  *
  * @internal
  */
@@ -120,7 +121,8 @@ export async function engine(
     },
     sign(payload, privateKey, options) {
       const { context, extraEntropy, prehash } = options
-      if (extraEntropy !== true || prehash)
+      // Explicit entropy fixes the randomizer, which Node cannot accept.
+      if (typeof extraEntropy !== 'boolean' || prehash)
         return fallback.sign(payload, privateKey, options)
       const key = toPrivateKey(privateKey)
       return new Uint8Array(

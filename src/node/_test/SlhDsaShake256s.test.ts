@@ -52,9 +52,10 @@ describe.runIf(supported)('engine', () => {
   test('behavior: hedged signatures verify under every engine', async () => {
     const node = await SlhDsaShake256s.engine()
     const wasm = await Wasm.engine()
+    // `false` still signs hedged: Node has no deterministic variant.
     const signature = node.sign(payload, keys.secretKey, {
       context,
-      extraEntropy: true,
+      extraEntropy: false,
     })
 
     expect(signature.length).toBe(SlhDsaShake256s.signatureSize)
