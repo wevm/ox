@@ -34,7 +34,8 @@ describe.runIf(supported)('engine', () => {
     })
     const fromNode = node.sign(payload, secretKey, {
       context,
-      extraEntropy: true,
+      // `false` still signs hedged: Node has no deterministic variant.
+      extraEntropy: false,
     })
 
     for (const signature of [fromWasm, fromNode]) {

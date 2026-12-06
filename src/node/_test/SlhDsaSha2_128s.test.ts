@@ -93,18 +93,20 @@ describe.runIf(supported)('engine', () => {
     const wasm = await Wasm.engine()
     const { publicKey, secretKey } = wasm.keygen(new Uint8Array(48).fill(1))
 
-    for (const { context, payload } of vectors().slice(0, 4) as readonly {
-      context?: Uint8Array
-      payload: Uint8Array
-    }[]) {
-      const signature = node.sign(payload, secretKey, {
-        context,
-        extraEntropy: true,
-      })
+    for (const [i, { context, payload }] of (
+      vectors().slice(0, 4) as readonly {
+        context?: Uint8Array
+        payload: Uint8Array
+      }[]
+    ).entries()) {
+      // `false` asks for the deterministic variant, which Node cannot produce,
+      // so the engine signs hedged either way.
+      const extraEntropy = i % 2 === 0
+      const signature = node.sign(payload, secretKey, { context, extraEntropy })
 
       expect(signature.length).toBe(Core.signatureSize)
       expect(
-        node.sign(payload, secretKey, { context, extraEntropy: true }),
+        node.sign(payload, secretKey, { context, extraEntropy }),
       ).not.toEqual(signature)
       expect(defaults.verify(signature, payload, publicKey, { context })).toBe(
         true,
@@ -115,7 +117,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test(
-    'behavior: signs deterministically on the default implementation',
+    'behavior: signs with explicit entropy on the default implementation',
     { timeout: 120_000 },
     async () => {
       const { privateKey } = await signVectors()
@@ -124,12 +126,11 @@ describe.runIf(supported)('engine', () => {
       expect(
         Hash.sha256(
           node.sign(payload, privateKey, {
-            context: Uint8Array.of(1, 2, 3),
-            extraEntropy: false,
+            extraEntropy: new Uint8Array(16).fill(9),
           }),
           { as: 'Hex' },
         ),
-      ).toBe(digests[2])
+      ).toBe(digests[4])
     },
   )
 
@@ -147,10 +148,13 @@ describe.runIf(supported)('engine', () => {
     await SlhDsaSha2_128s.install()
     const privateKey = Core.randomPrivateKey({ as: 'Bytes' })
     const publicKey = Core.getPublicKey({ privateKey })
-    const signature = Core.sign({ extraEntropy: true, payload, privateKey })
+    const a = Core.sign({ payload, privateKey })
+    const b = Core.sign({ payload, privateKey })
 
     expect(overrides.SlhDsaSha2_128s).toBeDefined()
-    expect(Core.verify({ payload, publicKey, signature })).toBe(true)
+    expect(a).not.toBe(b)
+    expect(Core.verify({ payload, publicKey, signature: a })).toBe(true)
+    expect(Core.verify({ payload, publicKey, signature: b })).toBe(true)
 
     SlhDsaSha2_128s.uninstall()
 

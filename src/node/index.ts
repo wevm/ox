@@ -1,6 +1,7 @@
 /**
  * Node.js implementations of Ox's SLH-DSA-SHA2-128s primitives, backed by OpenSSL
- * through `node:crypto`. Requires Node.js 24.8 or later.
+ * through `node:crypto`. Signs with fresh randomness. Requires Node.js 24.8 or
+ * later.
  *
  * @example
  * ```ts twoslash
@@ -11,7 +12,6 @@
  * await Node.install()
  *
  * SlhDsaSha2_128s.sign({
- *   extraEntropy: true,
  *   payload: '0xdeadbeef',
  *   privateKey: '0x...',
  * })
@@ -23,7 +23,8 @@ export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
 
 /**
  * Node.js implementations of Ox's SLH-DSA-SHAKE-128s primitives, backed by OpenSSL
- * through `node:crypto`. Requires Node.js 24.8 or later.
+ * through `node:crypto`. Signs with fresh randomness. Requires Node.js 24.8 or
+ * later.
  *
  * @example
  * ```ts twoslash
@@ -34,7 +35,6 @@ export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
  * await Node.install()
  *
  * SlhDsaShake128s.sign({
- *   extraEntropy: true,
  *   payload: '0xdeadbeef',
  *   privateKey: '0x...',
  * })
@@ -46,7 +46,8 @@ export * as SlhDsaShake128s from './SlhDsaShake128s.js'
 
 /**
  * Node.js implementations of Ox's SLH-DSA-SHAKE-256s primitives, backed by OpenSSL
- * through `node:crypto`. Requires Node.js 24.8 or later.
+ * through `node:crypto`. Signs with fresh randomness. Requires Node.js 24.8 or
+ * later.
  *
  * @example
  * ```ts twoslash
@@ -57,7 +58,6 @@ export * as SlhDsaShake128s from './SlhDsaShake128s.js'
  * await Node.install()
  *
  * SlhDsaShake256s.sign({
- *   extraEntropy: true,
  *   payload: '0xdeadbeef',
  *   privateKey: '0x...',
  * })

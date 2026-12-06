@@ -59,7 +59,8 @@ describe.runIf(supported)('engine', () => {
     const context = Uint8Array.of(1, 2, 3)
     const signature = node.sign(payload, privateKey, {
       context,
-      extraEntropy: true,
+      // `false` still signs hedged: Node has no deterministic variant.
+      extraEntropy: false,
     })
 
     expect(signature.length).toBe(Core.signatureSize)
