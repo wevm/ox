@@ -23,7 +23,12 @@ const randomSecretKeyDefault: Complete<SlhDsa>['randomSecretKey'] = () => {
   }
 }
 
-const signDefault: Complete<SlhDsa>['sign'] = (
+/**
+ * Ox's default `sign`, for engines that implement only some of its options.
+ *
+ * @internal
+ */
+export const signDefault: Complete<SlhDsa>['sign'] = (
   payload,
   privateKey,
   options,
@@ -40,7 +45,12 @@ const signDefault: Complete<SlhDsa>['sign'] = (
   return slh_dsa_shake_256s.sign(payload, privateKey, opts)
 }
 
-const verifyDefault: Complete<SlhDsa>['verify'] = (
+/**
+ * Ox's default `verify`, for engines that implement only some of its options.
+ *
+ * @internal
+ */
+export const verifyDefault: Complete<SlhDsa>['verify'] = (
   signature,
   payload,
   publicKey,

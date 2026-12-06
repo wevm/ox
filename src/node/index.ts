@@ -114,6 +114,56 @@ export * as Mnemonic from './Mnemonic.js'
 export * as P256 from './P256.js'
 
 /**
+ * Ox's SLH-DSA-SHA2-128s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto`. Requires Node.js 24.8 or later.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_128s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
+ *
+ * SlhDsaSha2_128s.sign({
+ *   extraEntropy: true,
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
+
+/**
+ * Ox's SLH-DSA-SHAKE-256s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto`. Requires Node.js 24.8 or later.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaShake256s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaShake256s: SlhDsaShake256s.engine()
+ * })
+ *
+ * SlhDsaShake256s.sign({
+ *   extraEntropy: true,
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaShake256s from './SlhDsaShake256s.js'
+
+/**
  * Ox's X25519 API and its supported Node.js engine primitives.
  *
  * @example

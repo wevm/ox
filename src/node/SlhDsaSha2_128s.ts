@@ -1,0 +1,56 @@
+import type * as Errors from '../core/Errors.js'
+import { signDefault, verifyDefault } from '../core/internal/slhDsaSha2_128s.js'
+import * as slhDsa from './internal/slhDsa.js'
+
+export * from '../core/SlhDsaSha2_128s.js'
+export { UnsupportedError } from './internal/slhDsa.js'
+
+/**
+ * Creates a Node.js implementation of the [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s) engine
+ * slot, backed by OpenSSL through `node:crypto`, without installing it.
+ *
+ * Node signs only with its own randomness, so `sign` runs in OpenSSL when
+ * `extraEntropy` is `true`, and `verify` runs in OpenSSL for pure (non-prehash)
+ * signatures. Deterministic signing, caller-supplied entropy, and HashSLH-DSA
+ * stay on Ox's default implementation, as do seeded key generation and public
+ * key extraction.
+ *
+ * Requires Node.js 24.8 or later built with OpenSSL 3.5 or later; elsewhere the
+ * promise rejects with `UnsupportedError`.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_128s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
+ *
+ * SlhDsaSha2_128s.sign({
+ *   extraEntropy: true,
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @returns The Node.js implementation of part of the `SlhDsaSha2_128s` slot.
+ */
+export function engine(): Promise<engine.ReturnType> {
+  return slhDsa.engine({
+    fallback: { sign: signDefault, verify: verifyDefault },
+    n: 16,
+    name: 'SLH-DSA-SHA2-128s',
+    oid: 0x14,
+    signatureSize: 7856,
+    type: 'slh-dsa-sha2-128s',
+  })
+}
+
+export declare namespace engine {
+  /** Every `SlhDsaSha2_128s` primitive this module implements. */
+  type ReturnType = slhDsa.engine.ReturnType
+
+  type ErrorType = slhDsa.UnsupportedError | Errors.GlobalErrorType
+}
