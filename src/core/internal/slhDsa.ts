@@ -89,6 +89,72 @@ export function createPrimitives(
   signer: SphincsSigner,
   publicKeySize: number,
 ) {
+  const defaults = createDefaults(signer, publicKeySize)
+  return {
+    getPublicKey(privateKey: Uint8Array): Uint8Array {
+      return (overrides[slot]?.getPublicKey ?? defaults.getPublicKey)(
+        privateKey,
+      )
+    },
+    keygen(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array } {
+      return (overrides[slot]?.keygen ?? defaults.keygen)(seed)
+    },
+    randomSecretKey(): Uint8Array {
+      return (overrides[slot]?.randomSecretKey ?? defaults.randomSecretKey)()
+    },
+    sign(
+      payload: Uint8Array,
+      privateKey: Uint8Array,
+      options: SignOptions,
+    ): Uint8Array {
+      return (overrides[slot]?.sign ?? defaults.sign)(
+        payload,
+        privateKey,
+        options,
+      )
+    },
+    verify(
+      signature: Uint8Array,
+      payload: Uint8Array,
+      publicKey: Uint8Array,
+      options: VerifyOptions,
+    ): boolean {
+      return (overrides[slot]?.verify ?? defaults.verify)(
+        signature,
+        payload,
+        publicKey,
+        options,
+      )
+    },
+  }
+}
+
+/** Options every SLH-DSA `sign` primitive takes. @internal */
+export type SignOptions = {
+  /** Context string for domain separation, at most 255 bytes. */
+  context?: Uint8Array | undefined
+  /** Extra entropy for hedged signing, `true` for random, `false` for deterministic. */
+  extraEntropy: boolean | Uint8Array
+  /** Optional HashSLH-DSA prehash algorithm. */
+  prehash?: Prehash | undefined
+}
+
+/** Options every SLH-DSA `verify` primitive takes. @internal */
+export type VerifyOptions = {
+  /** Context string for domain separation, at most 255 bytes. */
+  context?: Uint8Array | undefined
+  /** Optional HashSLH-DSA prehash algorithm. */
+  prehash?: Prehash | undefined
+}
+
+/**
+ * Builds SLH-DSA primitives backed by `@noble/post-quantum` v0.4.x alone,
+ * ignoring {@link overrides}. Engines that implement only some options fall
+ * back to these.
+ *
+ * @internal
+ */
+export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
   const runtimeSigner = signer as unknown as RuntimeSigner
   const prehashCache = new Map<Prehash, RuntimeSigner>()
 
@@ -103,18 +169,12 @@ export function createPrimitives(
 
   return {
     getPublicKey(privateKey: Uint8Array): Uint8Array {
-      const override = overrides[slot]?.getPublicKey
-      if (override) return override(privateKey)
       return privateKey.slice(privateKey.length - publicKeySize)
     },
     keygen(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array } {
-      const override = overrides[slot]?.keygen
-      if (override) return override(seed)
       return runtimeSigner.keygen(seed)
     },
     randomSecretKey(): Uint8Array {
-      const override = overrides[slot]?.randomSecretKey
-      if (override) return override()
       const seed = randomBytes(runtimeSigner.seedLen)
       try {
         return runtimeSigner.keygen(seed).secretKey
@@ -125,14 +185,8 @@ export function createPrimitives(
     sign(
       payload: Uint8Array,
       privateKey: Uint8Array,
-      options: {
-        context?: Uint8Array | undefined
-        extraEntropy: boolean | Uint8Array
-        prehash?: Prehash | undefined
-      },
+      options: SignOptions,
     ): Uint8Array {
-      const override = overrides[slot]?.sign
-      if (override) return override(payload, privateKey, options)
       const { context, extraEntropy, prehash } = options
       const random =
         extraEntropy === false
@@ -153,13 +207,8 @@ export function createPrimitives(
       signature: Uint8Array,
       payload: Uint8Array,
       publicKey: Uint8Array,
-      options: {
-        context?: Uint8Array | undefined
-        prehash?: Prehash | undefined
-      },
+      options: VerifyOptions,
     ): boolean {
-      const override = overrides[slot]?.verify
-      if (override) return override(signature, payload, publicKey, options)
       const { context, prehash } = options
       if (prehash)
         return getPrehashSigner(prehash).verify(
