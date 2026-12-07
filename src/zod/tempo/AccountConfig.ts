@@ -4,22 +4,15 @@ import * as z_Address from '../Address.js'
 import * as z_Hex from '../Hex.js'
 import * as z from 'zod/mini'
 
-/** Account config format tag schema (`0` for `configV0`, `1` for `configV1`). */
-export const Format = z.union([
-  /* @__PURE__ */ z.literal(0),
-  /* @__PURE__ */ z.literal(1),
-])
-
-/** Account config owner schema (20-byte address or 32-byte owner ID). */
+/** Account config owner schema. */
 export const Owner = z.object({
-  owner: /* @__PURE__ */ z.union([z_Address.Address, z_Hex.Hex32]),
+  owner: z_Address.Address,
   weight: /* @__PURE__ */ z.number(),
 })
 
 /** Account configuration domain schema. */
 export const Config = /* @__PURE__ */ z
   .object({
-    format: /* @__PURE__ */ z.optional(Format),
     owners: /* @__PURE__ */ z.readonly(/* @__PURE__ */ z.array(Owner)),
     salt: z_Hex.Hex,
     threshold: /* @__PURE__ */ z.number(),
@@ -35,7 +28,6 @@ export const Config = /* @__PURE__ */ z
 /** Account configuration RPC schema. */
 export const Rpc = /* @__PURE__ */ z
   .object({
-    format: /* @__PURE__ */ z.optional(Format),
     owners: /* @__PURE__ */ z.readonly(/* @__PURE__ */ z.array(Owner)),
     salt: z_Hex.Hex,
     threshold: /* @__PURE__ */ z.number(),

@@ -184,12 +184,6 @@ export function assert(envelope: PartialBy<TxEnvelopeTempo, 'type'>) {
   // Calls must not be empty
   if (!calls || calls.length === 0) throw new CallsEmptyError()
 
-  if (envelope.signature && envelope.signature.type === 'slhDsa256')
-    throw new SignatureEnvelope.InvalidApprovalError({
-      reason:
-        'SLH-DSA-256s cannot be a standalone transaction sender; use a configV1 configurable account',
-    })
-
   // validBefore and validAfter must be non-negative safe integers if set
   for (const [name, value] of [
     ['validBefore', validBefore],
@@ -580,18 +574,16 @@ export function from<
     typeof envelope === 'string' ? deserialize(envelope) : envelope
   ) as TxEnvelopeTempo
 
-  const resolved = {
+  assert(envelope_)
+
+  return {
     ...envelope_,
     ...(signature ? { signature: SignatureEnvelope.from(signature) } : {}),
     ...(feePayerSignature
       ? { feePayerSignature: Signature.from(feePayerSignature) }
       : {}),
     type: 'tempo',
-  } as TxEnvelopeTempo
-
-  assert(resolved)
-
-  return resolved as never
+  } as never
 }
 
 export declare namespace from {
@@ -719,11 +711,6 @@ export function serialize(
   const signature = rawSignature
     ? SignatureEnvelope.from(rawSignature)
     : undefined
-  if (signature?.type === 'slhDsa256')
-    throw new SignatureEnvelope.InvalidApprovalError({
-      reason:
-        'SLH-DSA-256s cannot be a standalone transaction sender; use a configV1 configurable account',
-    })
 
   const authorizationTupleList =
     AuthorizationTempo.toTupleList(authorizationList)

@@ -14,7 +14,6 @@ export const Type = z.union([
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
   /* @__PURE__ */ z.literal('slhDsa128'),
-  /* @__PURE__ */ z.literal('slhDsa256'),
 ])
 
 /** Keychain signature version schema. */
@@ -108,32 +107,11 @@ const SlhDsa128Signature = /* @__PURE__ */ z_Hex.Hex.check(
   ),
 )
 
-const SlhDsa256PublicKey = /* @__PURE__ */ z_Hex.Hex.check(
-  /* @__PURE__ */ z.refine(
-    (value) => core_Hex.size(value) === 64,
-    'expected 64 bytes',
-  ),
-)
-
-const SlhDsa256Signature = /* @__PURE__ */ z_Hex.Hex.check(
-  /* @__PURE__ */ z.refine(
-    (value) => core_Hex.size(value) === 29792,
-    'expected 29792 bytes',
-  ),
-)
-
 /** RPC SLH-DSA-128s signature envelope schema. The node tags it `slhDsa128s`. */
 export const SlhDsa128Rpc = z.object({
   publicKey: z_Hex.Hex32,
   signature: SlhDsa128Signature,
   type: /* @__PURE__ */ z.literal('slhDsa128s'),
-})
-
-/** RPC SLH-DSA-256s signature envelope schema. */
-export const SlhDsa256Rpc = z.object({
-  publicKey: SlhDsa256PublicKey,
-  signature: SlhDsa256Signature,
-  type: /* @__PURE__ */ z.literal('slhDsa256'),
 })
 
 /** RPC primitive signature envelope schema. */
@@ -142,7 +120,6 @@ export const PrimitiveRpc = z.union([
   P256Rpc,
   WebAuthnRpc,
   SlhDsa128Rpc,
-  SlhDsa256Rpc,
 ])
 
 /** RPC keychain signature envelope schema. */
@@ -187,7 +164,6 @@ export const Rpc = z.union([
   P256Rpc,
   WebAuthnRpc,
   SlhDsa128Rpc,
-  SlhDsa256Rpc,
   KeychainRpc,
   ConfigurableRpc,
 ])
@@ -224,21 +200,8 @@ export const SlhDsa128 = z.object({
   type: /* @__PURE__ */ z.literal('slhDsa128'),
 })
 
-/** SLH-DSA-256s signature envelope schema. */
-export const SlhDsa256 = z.object({
-  publicKey: SlhDsa256PublicKey,
-  signature: SlhDsa256Signature,
-  type: /* @__PURE__ */ z.literal('slhDsa256'),
-})
-
 /** Primitive signature envelope schema. */
-export const Primitive = z.union([
-  Secp256k1,
-  P256,
-  WebAuthn,
-  SlhDsa128,
-  SlhDsa256,
-])
+export const Primitive = z.union([Secp256k1, P256, WebAuthn, SlhDsa128])
 
 /** Keychain signature envelope schema. */
 export const Keychain = /* @__PURE__ */ z
@@ -289,7 +252,6 @@ export const Domain = z.union([
   P256,
   WebAuthn,
   SlhDsa128,
-  SlhDsa256,
   Keychain,
   Configurable,
 ])
@@ -354,8 +316,7 @@ function fromRpc(
     }
   }
 
-  if (value.type === 'slhDsa128s' || value.type === 'slhDsa256')
-    return core_SignatureEnvelope.fromRpc(value)
+  if (value.type === 'slhDsa128s') return core_SignatureEnvelope.fromRpc(value)
 
   const keychain = value as core_SignatureEnvelope.KeychainRpc
   return {
@@ -408,8 +369,7 @@ function toRpc(
     }
   }
 
-  if (value.type === 'slhDsa128' || value.type === 'slhDsa256')
-    return core_SignatureEnvelope.toRpc(value)
+  if (value.type === 'slhDsa128') return core_SignatureEnvelope.toRpc(value)
 
   if (value.type === 'configurable')
     return core_SignatureEnvelope.toRpc(

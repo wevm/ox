@@ -11,9 +11,7 @@ const slhDsaAuthorizationMessage =
 
 const isSupportedAuthorizationSignature = (value: string | { type: string }) =>
   typeof value === 'string' ||
-  (value.type !== 'slhDsa128' &&
-    value.type !== 'slhDsa128s' &&
-    value.type !== 'slhDsa256')
+  (value.type !== 'slhDsa128' && value.type !== 'slhDsa128s')
 
 const AuthorizationSignatureRpc = /* @__PURE__ */ z_SignatureEnvelope.Rpc.check(
   /* @__PURE__ */ z.refine(

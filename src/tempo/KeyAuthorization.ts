@@ -75,7 +75,7 @@ export type KeyAuthorization<
    */
   scopes?: readonly Scope[] | undefined
   /** Key type (secp256k1, P256, WebAuthn, or configurable account). */
-  type: Exclude<SignatureEnvelope.Type, 'slhDsa256'> | 'configurable'
+  type: SignatureEnvelope.Type | 'configurable'
   /**
    * Optional 32-byte witness bound into the signing hash.
    *
@@ -96,13 +96,13 @@ export type KeyAuthorization<
 
 /** Signature that can authorize an access key. */
 export type Signature<numberType = number> =
-  | Exclude<SignatureEnvelope.Primitive<numberType>, { type: 'slhDsa256' }>
+  | SignatureEnvelope.Primitive<numberType>
   | SignatureEnvelope.Configurable<numberType>
 
 /** RPC-formatted signature that can authorize an access key. */
 export type SignatureRpc =
   | SignatureEnvelope.ConfigurableRpc
-  | Exclude<SignatureEnvelope.PrimitiveRpc, { type: 'slhDsa256' }>
+  | SignatureEnvelope.PrimitiveRpc
 
 /** Input type for a Key Authorization. */
 export type Input = KeyAuthorization<false, bigint, number>
@@ -128,7 +128,7 @@ export type Rpc = {
   keyId: Address.Address
   /** Key type. Configurable accounts use the node's `configurableAccount` key type, and SLH-DSA-SHAKE-128s keys its `slhDsa128s`. */
   keyType:
-    | Exclude<SignatureEnvelope.Type, 'slhDsa128' | 'slhDsa256'>
+    | Exclude<SignatureEnvelope.Type, 'slhDsa128'>
     | 'configurableAccount'
     | 'slhDsa128s'
   /** Token spending limits (`null`/`undefined` = unlimited, `[]` = no spending allowed). */
@@ -167,10 +167,7 @@ export type Signed<bigintType = bigint, numberType = number> = KeyAuthorization<
 
 type SignatureValue =
   | SignatureEnvelope.from.ConfigurableFromConfig
-  | UnionPartialBy<
-      Exclude<SignatureEnvelope.Primitive, { type: 'slhDsa256' }>,
-      'prehash' | 'type'
-    >
+  | UnionPartialBy<SignatureEnvelope.Primitive, 'prehash' | 'type'>
   | PartialBy<SignatureEnvelope.Configurable, 'type'>
   | SignatureEnvelope.Secp256k1Flat
   | SignatureEnvelope.Serialized
@@ -1299,7 +1296,7 @@ function assertScopes(scopes: readonly Scope[]): void {
 function assertSignature<numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<numberType>,
 ): asserts signature is Signature<numberType> {
-  if (signature.type === 'keychain' || signature.type === 'slhDsa256')
+  if (signature.type === 'keychain')
     throw new InvalidSignatureTypeError(signature.type)
 }
 

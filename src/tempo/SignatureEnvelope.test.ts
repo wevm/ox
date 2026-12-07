@@ -561,7 +561,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize('0xdeadbeef'),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), 0x06 (SLH-DSA-128s), or 0x07 (SLH-DSA-256s)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xdeadbeef]
       `,
@@ -809,7 +809,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize(unknownType),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), 0x06 (SLH-DSA-128s), or 0x07 (SLH-DSA-256s)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
       `,
@@ -1369,18 +1369,6 @@ describe('getType', () => {
       expect(SignatureEnvelope.from(untagged)).toEqual({
         ...untagged,
         type: 'slhDsa128',
-      })
-    })
-
-    test('behavior: infers slhDsa256 from publicKey and signature sizes', () => {
-      const untagged = {
-        publicKey: ('0x' + '33'.repeat(64)) as `0x${string}`,
-        signature: ('0x' + '44'.repeat(29792)) as `0x${string}`,
-      }
-      expect(SignatureEnvelope.getType(untagged)).toBe('slhDsa256')
-      expect(SignatureEnvelope.from(untagged)).toEqual({
-        ...untagged,
-        type: 'slhDsa256',
       })
     })
   })
@@ -3178,7 +3166,6 @@ describe('types', () => {
       'p256',
       'webAuthn',
       'slhDsa128',
-      'slhDsa256',
     ])
   })
 })

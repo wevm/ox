@@ -258,28 +258,6 @@ describe('KeyAuthorization', () => {
       } as never).success,
     ).toBe(false)
   })
-  test('rejects direct slhDsa256 signatures on decode and encode', () => {
-    const slhDsa256Rpc = {
-      publicKey: ('0x' + '11'.repeat(64)) as `0x${string}`,
-      signature: ('0x' + '22'.repeat(29792)) as `0x${string}`,
-      type: 'slhDsa256',
-    } as const
-    expect(
-      z.safeDecode(z_KeyAuthorization.KeyAuthorization, {
-        ...rpc,
-        signature: slhDsa256Rpc,
-      } as never).success,
-    ).toBe(false)
-
-    const authorization = core_KeyAuthorization.fromRpc(rpc)
-    expect(
-      z.safeEncode(z_KeyAuthorization.KeyAuthorization, {
-        ...authorization,
-        signature: slhDsa256Rpc,
-      } as never).success,
-    ).toBe(false)
-  })
-
   test('round-trips account-bound configurable grants', () => {
     const signature = core_SignatureEnvelope.from({
       account: '0x2222222222222222222222222222222222222222',

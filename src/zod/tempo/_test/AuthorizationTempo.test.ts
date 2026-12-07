@@ -79,12 +79,7 @@ describe('AuthorizationTempo', () => {
       signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
       type: 'slhDsa128' as const,
     }
-    const slh256Sig = {
-      publicKey: ('0x' + '33'.repeat(64)) as `0x${string}`,
-      signature: ('0x' + '44'.repeat(29792)) as `0x${string}`,
-      type: 'slhDsa256' as const,
-    }
-    for (const signature of [slh128Sig, slh256Sig]) {
+    for (const signature of [slh128Sig]) {
       const rpcAuth = {
         address: signedRpc.address,
         chainId: signedRpc.chainId,
