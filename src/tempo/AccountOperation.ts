@@ -180,6 +180,7 @@ export async function selectApprovals(
     approvals,
     hash,
     keyAuthorization,
+    message,
     transaction,
     userAddress,
   } = options
@@ -187,6 +188,10 @@ export async function selectApprovals(
     throw new InvalidApprovalError({ reason: 'account is invalid' })
   if (!Hash.validate(hash))
     throw new InvalidApprovalError({ reason: 'hash is invalid' })
+  if ([transaction, keyAuthorization, message].filter(Boolean).length > 1)
+    throw new InvalidApprovalError({
+      reason: 'only one of transaction, keyAuthorization or message is allowed',
+    })
   const config = AccountConfig.from(options.config)
   return selectApprovals_internal({
     account,
@@ -194,6 +199,7 @@ export async function selectApprovals(
     config,
     hash,
     keyAuthorization,
+    message,
     transaction,
     userAddress,
   })
@@ -212,6 +218,12 @@ export declare namespace selectApprovals {
     hash: Hex.Hex
     /** Optional serialized unsigned key authorization for SLH-DSA approval verification. */
     keyAuthorization?: Hex.Hex | undefined
+    /**
+     * Optional message hash for SLH-DSA approval verification. With
+     * `userAddress`, the configurable account signs it as an access key of
+     * `userAddress` (TIP-1111).
+     */
+    message?: Hex.Hex | undefined
     /** Optional serialized unsigned Tempo transaction for SLH-DSA approval verification. */
     transaction?: Hex.Hex | undefined
     /** Parent account when the configurable account signs as its access key. */
@@ -635,6 +647,34 @@ async function selectApprovals_internal(
         version: options.config.version,
       })
     }
+    if (options.message) {
+      const { message, userAddress } = options
+      const expectedHash = AccountConfig.getSignPayload({
+        account: options.account,
+        config: options.config,
+        payload: userAddress
+          ? Hash.keccak256(Hex.concat('0x04', message, userAddress))
+          : message,
+      })
+      if (expectedHash.toLowerCase() !== options.hash.toLowerCase())
+        throw new InvalidApprovalError({
+          reason: 'message does not match the operation hash',
+        })
+      return userAddress
+        ? SignatureEnvelope.getSlhDsaSignPayload({
+            account: userAddress,
+            delegateAccount: options.account,
+            hash: message,
+            role: 'configurableKeychainMessage',
+            version: options.config.version,
+          })
+        : SignatureEnvelope.getSlhDsaSignPayload({
+            account: options.account,
+            hash: message,
+            role: 'configurableMessage',
+            version: options.config.version,
+          })
+    }
     return undefined
   })()
   const valid: SelectedApproval[] = []
@@ -645,7 +685,7 @@ async function selectApprovals_internal(
       if (isSlhDsa && !slhDsaSign)
         throw new InvalidApprovalError({
           reason:
-            'SLH-DSA approvals require operation signing bytes (transaction or keyAuthorization)',
+            'SLH-DSA approvals require operation signing bytes (transaction, keyAuthorization or message)',
         })
       if (
         !SignatureEnvelope.verify(signature, {

@@ -319,7 +319,7 @@ describe('selectApprovals', () => {
         hash,
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: SLH-DSA approvals require operation signing bytes (transaction or keyAuthorization).]`,
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: SLH-DSA approvals require operation signing bytes (transaction, keyAuthorization or message).]`,
     )
   })
 })
