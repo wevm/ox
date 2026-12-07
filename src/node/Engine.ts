@@ -40,9 +40,11 @@ export type {
  * Installs every Node.js implementation this entrypoint provides.
  *
  * Slots initialize in parallel and are installed atomically. Call this once
- * during startup, before any cryptographic operation. The SLH-DSA slots are
- * included only where `node:crypto` supports SLH-DSA (Node.js 24.8 or later,
- * with OpenSSL 3.5 or later).
+ * during startup, before any cryptographic operation. The SLH-DSA slots use
+ * the optional [fastslhdsa](https://github.com/gakonst/fastslhdsa) peer
+ * dependency when it is installed, otherwise `node:crypto` where it supports
+ * SLH-DSA (Node.js 24.8 or later, with OpenSSL 3.5 or later), and are left out
+ * elsewhere.
  *
  * @example
  * ```ts twoslash
@@ -75,7 +77,7 @@ export declare namespace install {
  *
  * Reach for this where an engine has to exist as a value, such as a benchmark
  * or an [`Engine.with`](/api/Engine/with) scope. The SLH-DSA slots are present
- * only where `node:crypto` supports SLH-DSA.
+ * only where fastslhdsa is installed or `node:crypto` supports SLH-DSA.
  *
  * @example
  * ```ts twoslash
@@ -136,13 +138,13 @@ export declare namespace engine {
     Keystore: Keystore.engine.ReturnType
     Mnemonic: Mnemonic.engine.ReturnType
     P256: P256.engine.ReturnType
-    /** Present where `node:crypto` supports SLH-DSA. */
+    /** Present where fastslhdsa is installed or `node:crypto` supports SLH-DSA. */
     SlhDsaSha2_128s?: SlhDsaSha2_128s.engine.ReturnType | undefined
-    /** Present where `node:crypto` supports SLH-DSA. */
+    /** Present where fastslhdsa is installed or `node:crypto` supports SLH-DSA. */
     SlhDsaSha2_256s?: SlhDsaSha2_256s.engine.ReturnType | undefined
-    /** Present where `node:crypto` supports SLH-DSA. */
+    /** Present where fastslhdsa is installed or `node:crypto` supports SLH-DSA. */
     SlhDsaShake128s?: SlhDsaShake128s.engine.ReturnType | undefined
-    /** Present where `node:crypto` supports SLH-DSA. */
+    /** Present where fastslhdsa is installed or `node:crypto` supports SLH-DSA. */
     SlhDsaShake256s?: SlhDsaShake256s.engine.ReturnType | undefined
     X25519: X25519.engine.ReturnType
   }

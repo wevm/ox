@@ -15,9 +15,11 @@ test('every implemented primitive is present', () => {
   >()
 })
 
-test('unsupported primitives are absent', () => {
+test('seeded keygen is optional, and getPublicKey is absent', () => {
+  expectTypeOf<Slot['keygen']>().toEqualTypeOf<
+    NonNullable<Engine.SlhDsa['keygen']> | undefined
+  >()
   expectTypeOf<Slot>().not.toHaveProperty('getPublicKey')
-  expectTypeOf<Slot>().not.toHaveProperty('keygen')
 })
 
 test('the result is the raw slot', () => {
