@@ -294,31 +294,35 @@ describe('selectApprovals', () => {
       `[AccountOperation.InvalidApprovalError: Invalid operation approval: signature is from non-owner 0xd3a9f047ad43d7e2e4e7e491f1fe2e657a2651b6.]`,
     )
   })
-  test('error: rejects an slhDsa payload for another operation', async () => {
+  test('error: rejects SLH-DSA approvals without operation bytes', async () => {
+    const publicKey = Hex.padLeft('0x01', 32)
+    const owner = SignatureEnvelope.deriveSlhDsa128Address(publicKey)
+    const config = AccountConfig.from({
+      owners: [{ owner, weight: 1 }],
+      threshold: 1,
+    })
+    const account = AccountConfig.getAddress(config)
     const hash = AccountOperation.getHash({
       account,
-      config: currentConfig,
+      config,
       transaction,
       type: 'transaction',
     })
-    const slhDsa = SignatureEnvelope.getSlhDsaSignPayload({
-      hash: `0x${'01'.repeat(32)}`,
-      role: 'configurableMessage',
-      account,
-      version: currentConfig.version,
+    const approval = SignatureEnvelope.serialize({
+      publicKey,
+      signature: Hex.padLeft('0x', 7856),
+      type: 'slhDsa128',
     })
 
     await expect(
       AccountOperation.selectApprovals({
         account,
-        approvals: [signApproval(owners[0]!, hash)],
-        config: currentConfig,
+        approvals: [approval],
+        config,
         hash,
-        slhDsa,
-        transaction,
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: slhDsa does not match the operation signing bytes.]`,
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: SLH-DSA approvals require operation signing bytes (transaction or keyAuthorization).]`,
     )
   })
 })
