@@ -82,6 +82,8 @@ It supplies the following partial slots:
 - `Mnemonic`: BIP-39 seed derivation.
 - `Secp256k1`: public-key derivation, shared-secret calculation, recovery,
   signing, and verification.
+- `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and
+  `SlhDsaShake256s`: key generation, signing, and verification.
 - `Ed25519`: public-key derivation, signing, verification, and private-key
   conversion to X25519.
 - `X25519`: public-key derivation and shared-secret calculation.
@@ -154,7 +156,13 @@ It supplies the following partial slots:
 - `Ed25519`: public-key derivation, signing, and private-key conversion to
   X25519.
 - `P256`: public-key derivation.
+- `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and
+  `SlhDsaShake256s`: random key generation, signing (always hedged), and
+  verification, on Node.js 24.8 or later built with OpenSSL 3.5 or later.
 - `X25519`: public-key derivation and shared-secret calculation.
+
+For faster SLH-DSA, install [`FastSlhDsa`](/node/crypto/FastSlhDsa) after
+`Engine.install()`; see [Work with SLH-DSA](/guides/crypto/slh-dsa).
 
 Other operations keep their current implementation, or use Ox's default when
 no earlier override exists. Node's `sha3-256` is not Ethereum Keccak256 and
