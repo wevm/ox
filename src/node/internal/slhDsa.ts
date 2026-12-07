@@ -1,7 +1,6 @@
 import * as crypto from 'node:crypto'
 import * as Errors from '../../core/Errors.js'
 import type * as SlhDsa from '../../core/internal/slhDsa.js'
-import * as fastslhdsa from './fastslhdsa.js'
 
 /** A FIPS 205 parameter set, as `node:crypto` names and encodes it. */
 export type Parameters = {
@@ -164,64 +163,6 @@ export declare namespace engine {
   type ReturnType = Pick<Complete, 'randomSecretKey' | 'sign' | 'verify'>
 }
 
-/**
- * Picks the SLH-DSA implementation for one parameter set: fastslhdsa when it
- * is installed, otherwise `node:crypto`. `backend` selects one of them and
- * rejects when it is unavailable.
- *
- * @internal
- */
-export async function select(
-  parameters: Parameters & Omit<fastslhdsa.Parameters, 'threads'>,
-  options: select.Options,
-): Promise<select.ReturnType> {
-  const { backend, threads = 1 } = options
-  const { fallback, name, set } = parameters
-  if (backend !== 'node:crypto') {
-    const slot = await fastslhdsa.engine({ fallback, set, threads })
-    if (slot) return slot
-    if (backend === 'fastslhdsa')
-      throw new UnsupportedError({ backend: 'fastslhdsa', name })
-  }
-  return engine(parameters)
-}
-
-export declare namespace select {
-  /** Options for {@link select}. */
-  type Options =
-    | {
-        /**
-         * Implementation to use. By default fastslhdsa when it is installed,
-         * otherwise `node:crypto`.
-         */
-        backend?: 'fastslhdsa' | undefined
-        /**
-         * Threads each fastslhdsa signature uses, from 1 to 16, or `'auto'`
-         * for `min(logical CPUs, 8)`. The calling thread counts as one.
-         *
-         * @default 1
-         */
-        threads?: fastslhdsa.Threads | undefined
-      }
-    | {
-        /** Implementation to use. */
-        backend: 'node:crypto'
-        /** `node:crypto` signs on one thread. */
-        threads?: undefined
-      }
-
-  /** Every SLH-DSA primitive the chosen implementation provides. */
-  type ReturnType = engine.ReturnType & {
-    /** Seeded key generation, which only fastslhdsa provides. */
-    keygen?: engine.Complete['keygen']
-    /** Reusable signers, which only fastslhdsa provides. */
-    signer?: engine.Complete['signer']
-  }
-}
-
-/** An `ox/node` SLH-DSA implementation. */
-export type Backend = 'fastslhdsa' | 'node:crypto'
-
 // DER definite-length encoding, for lengths below 65536.
 function derLength(length: number): number[] {
   if (length < 0x80) return [length]
@@ -230,36 +171,19 @@ function derLength(length: number): number[] {
 }
 
 /**
- * Thrown when no requested SLH-DSA implementation is available: `node:crypto`
- * lacks the parameter set, or fastslhdsa is not installed.
+ * Thrown when `node:crypto` in this runtime lacks an SLH-DSA parameter set.
  *
  * @internal
  */
 export class UnsupportedError extends Errors.BaseError {
   override readonly name = 'SlhDsa.UnsupportedError'
 
-  constructor({
-    backend = 'node:crypto',
-    name,
-  }: {
-    backend?: Backend | undefined
-    name: string
-  }) {
-    super(
-      backend === 'fastslhdsa'
-        ? `fastslhdsa is not available for ${name}.`
-        : `node:crypto in this runtime does not support ${name}.`,
-      {
-        metaMessages:
-          backend === 'fastslhdsa'
-            ? [
-                'Install the optional fastslhdsa peer dependency, which needs Zig 0.17.1 to build:',
-                'pnpm add "github:gakonst/fastslhdsa#path:/bindings/node"',
-              ]
-            : [
-                'SLH-DSA needs Node.js 24.8 or later, built with OpenSSL 3.5 or later, or the optional fastslhdsa peer dependency.',
-              ],
-      },
-    )
+  constructor({ name }: { name: string }) {
+    super(`node:crypto in this runtime does not support ${name}.`, {
+      metaMessages: [
+        'SLH-DSA needs Node.js 24.8 or later, built with OpenSSL 3.5 or later.',
+        'Or install the optional fastslhdsa peer dependency and use FastSlhDsa from ox/node.',
+      ],
+    })
   }
 }
