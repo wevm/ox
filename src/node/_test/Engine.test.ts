@@ -97,9 +97,11 @@ describe('install', () => {
 
       expect(
         slhDsa.map((slot) =>
-          // fastslhdsa, when installed, adds seeded `keygen`.
+          // fastslhdsa, when installed, adds seeded `keygen` and `signer`.
           Object.keys(engine[slot as keyof typeof engine] ?? {})
-            .filter((primitive) => primitive !== 'keygen')
+            .filter(
+              (primitive) => primitive !== 'keygen' && primitive !== 'signer',
+            )
             .sort(),
         ),
       ).toMatchInlineSnapshot(`

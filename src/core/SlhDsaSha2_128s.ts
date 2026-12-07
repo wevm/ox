@@ -98,7 +98,9 @@ export declare namespace createKeyPair {
  * ```ts twoslash
  * import { SlhDsaSha2_128s } from 'ox'
  *
- * const signer = SlhDsaSha2_128s.createSigner({ privateKey: '0x...' })
+ * const signer = SlhDsaSha2_128s.createSigner({
+ *   privateKey: '0x...'
+ * })
  * const signature = signer.sign({ payload: '0xdeadbeef' })
  * signer.close()
  * ```
@@ -123,7 +125,7 @@ export function createSigner(options: createSigner.Options): Signer {
     try {
       return engine.signer(key)
     } finally {
-      if ('seed' in key) key.seed.fill(0)
+      if ('seed' in key) key.seed?.fill(0)
     }
   })()
   let closed = false
