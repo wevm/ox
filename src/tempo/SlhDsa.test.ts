@@ -29,7 +29,13 @@ const sigs128 = JSON.parse(
     resolve(__dirname, '../../test/tempo/slhDsa128Signature.json'),
     'utf8',
   ),
-) as { configurableTx: Hex.Hex; message: Hex.Hex }
+) as {
+  configurableKeychainMessage: Hex.Hex
+  configurableMessage: Hex.Hex
+  configurableTx: Hex.Hex
+  hash: Hex.Hex
+  message: Hex.Hex
+}
 
 const dummySig128 = Hex.fromBytes(
   new Uint8Array(SlhDsaShake128s.signatureSize).fill(0xab),
@@ -436,5 +442,135 @@ describe('TIP-1190 edge cases and regressions', () => {
       approvals: [approval128],
     })
     expect(finalTx.startsWith('0x76')).toBe(true)
+  })
+
+  test('AccountOperation verifies SLH-DSA approvals for configurable messages', async () => {
+    const config = AccountConfig.from({
+      owners: [
+        { owner: addr128, weight: 1 },
+        { owner: ecdsaAddr, weight: 1 },
+      ],
+      threshold: 1,
+    })
+    const account = AccountConfig.getAddress(config)
+    const message = sigs128.hash
+    const approval = SignatureEnvelope.serialize({
+      publicKey: pk128,
+      signature: sigs128.configurableMessage,
+      type: 'slhDsa128',
+    })
+    const hash = AccountConfig.getSignPayload({
+      account,
+      config,
+      payload: message,
+    })
+
+    const selection = await AccountOperation.selectApprovals({
+      account,
+      approvals: [approval],
+      config,
+      hash,
+      message,
+    })
+    expect(selection.selectedApprovals).toEqual([approval])
+    expect(selection.weight).toBe(1)
+
+    // A message the hash does not commit to.
+    await expect(
+      AccountOperation.selectApprovals({
+        account,
+        approvals: [approval],
+        config,
+        hash,
+        message: Hex.padLeft('0x01', 32),
+      }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: message does not match the operation hash.]`,
+    )
+  })
+
+  test('AccountOperation verifies SLH-DSA approvals for configurable keychain messages', async () => {
+    const config = AccountConfig.from({
+      owners: [
+        { owner: addr128, weight: 1 },
+        { owner: ecdsaAddr, weight: 1 },
+      ],
+      threshold: 1,
+    })
+    const account = AccountConfig.getAddress(config)
+    const userAddress = '0x2222222222222222222222222222222222222222'
+    const message = sigs128.hash
+    const approval = SignatureEnvelope.serialize({
+      publicKey: pk128,
+      signature: sigs128.configurableKeychainMessage,
+      type: 'slhDsa128',
+    })
+    const hash = AccountConfig.getSignPayload({
+      account,
+      config,
+      payload: Hash.keccak256(Hex.concat('0x04', message, userAddress)),
+    })
+
+    const selection = await AccountOperation.selectApprovals({
+      account,
+      approvals: [approval],
+      config,
+      hash,
+      message,
+      userAddress,
+    })
+    expect(selection.selectedApprovals).toEqual([approval])
+    expect(selection.weight).toBe(1)
+
+    // The plain message approval signs another payload.
+    await expect(
+      AccountOperation.selectApprovals({
+        account,
+        approvals: [
+          SignatureEnvelope.serialize({
+            publicKey: pk128,
+            signature: sigs128.configurableMessage,
+            type: 'slhDsa128',
+          }),
+        ],
+        config,
+        hash,
+        message,
+        userAddress,
+      }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: signature from owner 0x7ba1daddb0a85501988ec1b8515f5875a74ada28 is invalid.]`,
+    )
+
+    // Another parent account.
+    await expect(
+      AccountOperation.selectApprovals({
+        account,
+        approvals: [approval],
+        config,
+        hash,
+        message,
+        userAddress: '0x3333333333333333333333333333333333333333',
+      }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: message does not match the operation hash.]`,
+    )
+
+    // Only one operation is allowed.
+    await expect(
+      AccountOperation.selectApprovals({
+        account,
+        approvals: [approval],
+        config,
+        hash,
+        message,
+        transaction: TxEnvelopeTempo.serialize(
+          TxEnvelopeTempo.from({ calls: [{ to: ecdsaAddr }], chainId: 4217 }),
+        ),
+        userAddress,
+      }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[AccountOperation.InvalidApprovalError: Invalid operation approval: only one of transaction, keyAuthorization or message is allowed.]`,
+    )
   })
 })
