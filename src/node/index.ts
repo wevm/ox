@@ -22,6 +22,29 @@
 export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
 
 /**
+ * Node.js implementations of Ox's SLH-DSA-SHA2-256s primitives, backed by OpenSSL
+ * through `node:crypto`. Signs with fresh randomness. Requires Node.js 24.8 or
+ * later.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { SlhDsaSha2_256s } from 'ox'
+ * import { SlhDsaSha2_256s as Node } from 'ox/node'
+ *
+ * await Node.install()
+ *
+ * SlhDsaSha2_256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...',
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_256s from './SlhDsaSha2_256s.js'
+
+/**
  * Node.js implementations of Ox's SLH-DSA-SHAKE-128s primitives, backed by OpenSSL
  * through `node:crypto`. Signs with fresh randomness. Requires Node.js 24.8 or
  * later.

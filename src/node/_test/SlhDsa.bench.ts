@@ -1,10 +1,17 @@
-import { SlhDsaSha2_128s, SlhDsaShake128s, SlhDsaShake256s } from 'ox'
+import {
+  SlhDsaSha2_128s,
+  SlhDsaSha2_256s,
+  SlhDsaShake128s,
+  SlhDsaShake256s,
+} from 'ox'
 import { bench, describe } from 'vitest'
 import { createDefaults } from '../../core/internal/slhDsa.js'
 import * as WasmSha2_128s from '../../wasm/SlhDsaSha2_128s.js'
+import * as WasmSha2_256s from '../../wasm/SlhDsaSha2_256s.js'
 import * as WasmShake128s from '../../wasm/SlhDsaShake128s.js'
 import * as WasmShake256s from '../../wasm/SlhDsaShake256s.js'
 import * as NodeSha2_128s from '../SlhDsaSha2_128s.js'
+import * as NodeSha2_256s from '../SlhDsaSha2_256s.js'
 import * as NodeShake128s from '../SlhDsaShake128s.js'
 import * as NodeShake256s from '../SlhDsaShake256s.js'
 
@@ -18,6 +25,7 @@ const payload = new Uint8Array(32)
 for (const [name, core, wasmEngine, nodeEngine, n] of [
   ['SlhDsaSha2_128s', SlhDsaSha2_128s, WasmSha2_128s, NodeSha2_128s, 16],
   ['SlhDsaShake128s', SlhDsaShake128s, WasmShake128s, NodeShake128s, 16],
+  ['SlhDsaSha2_256s', SlhDsaSha2_256s, WasmSha2_256s, NodeSha2_256s, 32],
   ['SlhDsaShake256s', SlhDsaShake256s, WasmShake256s, NodeShake256s, 32],
 ] as const) {
   const engines = {
