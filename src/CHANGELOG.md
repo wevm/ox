@@ -1,5 +1,13 @@
 # ox
 
+## 0.16.2
+
+### Patch Changes
+
+- [#766](https://github.com/wevm/ox/pull/766) [`9ca262c`](https://github.com/wevm/ox/commit/9ca262c21638ab30bc7f980658895b027746fdb2) Thanks [@jxom](https://github.com/jxom)! - Removed the experimental `LeanSphincs` module, which shipped before it was ready for use.
+
+- [#769](https://github.com/wevm/ox/pull/769) [`227bbc8`](https://github.com/wevm/ox/commit/227bbc89d60115dcf099df9e5a3deae61c1412bc) Thanks [@jxom](https://github.com/jxom)! - Fixed `Registration.create` (and `WebAuthnP256.createCredential`) failing when `getPublicKey()` returns `null` or a key the platform cannot import, as seen in Safari on iOS, by reading the public key from the attestation object's authenticator data, and stopped wrapping `Registration.CreateFailedError` in itself.
+
 ## 0.16.1
 
 ### Patch Changes
