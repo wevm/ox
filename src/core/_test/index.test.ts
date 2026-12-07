@@ -55,6 +55,8 @@ test('exports', () => {
       "Kzg",
       "Log",
       "MlDsa44",
+      "MlDsa65",
+      "MlDsa87",
       "Mnemonic",
       "P256",
       "PersonalMessage",

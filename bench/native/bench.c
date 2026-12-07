@@ -60,6 +60,42 @@ int ox_mldsa44_verify(
     uint32_t,
     const uint8_t *
 );
+int ox_mldsa65_get_public_key(const uint8_t *, uint8_t *);
+int ox_mldsa65_sign(
+    const uint8_t *,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint8_t *
+);
+int ox_mldsa65_verify(
+    const uint8_t *,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *
+);
+int ox_mldsa87_get_public_key(const uint8_t *, uint8_t *);
+int ox_mldsa87_sign(
+    const uint8_t *,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint8_t *
+);
+int ox_mldsa87_verify(
+    const uint8_t *,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *
+);
 int ox_slhdsa_keygen(uint32_t, const uint8_t *, uint8_t *, uint8_t *);
 int ox_slhdsa_sign(
     uint32_t,
@@ -415,24 +451,45 @@ static void run_ed25519_verify(void *opaque) {
     );
 }
 
-struct mldsa44_context {
+// One ML-DSA parameter set, sized for ML-DSA-87.
+struct mldsa_context {
+    int (*get_public_key)(const uint8_t *, uint8_t *);
+    int (*sign)(
+        const uint8_t *,
+        const uint8_t *,
+        uint32_t,
+        const uint8_t *,
+        uint32_t,
+        const uint8_t *,
+        uint8_t *
+    );
+    int (*verify)(
+        const uint8_t *,
+        const uint8_t *,
+        uint32_t,
+        const uint8_t *,
+        uint32_t,
+        const uint8_t *
+    );
+    size_t public_key_size;
+    size_t signature_size;
     uint8_t seed[32];
-    uint8_t public_key[1312];
+    uint8_t public_key[2592];
     uint8_t payload[32];
     uint8_t random[32];
-    uint8_t signature[2420];
-    uint8_t output[2420];
+    uint8_t signature[4627];
+    uint8_t output[4627];
     int valid;
 };
 
-static void run_mldsa44_get_public_key(void *opaque) {
-    struct mldsa44_context *context = opaque;
-    CHECK(ox_mldsa44_get_public_key(context->seed, context->output));
+static void run_mldsa_get_public_key(void *opaque) {
+    struct mldsa_context *context = opaque;
+    CHECK(context->get_public_key(context->seed, context->output));
 }
 
-static void run_mldsa44_sign(void *opaque) {
-    struct mldsa44_context *context = opaque;
-    CHECK(ox_mldsa44_sign(
+static void run_mldsa_sign(void *opaque) {
+    struct mldsa_context *context = opaque;
+    CHECK(context->sign(
         context->seed,
         context->payload,
         sizeof(context->payload),
@@ -443,9 +500,9 @@ static void run_mldsa44_sign(void *opaque) {
     ));
 }
 
-static void run_mldsa44_verify(void *opaque) {
-    struct mldsa44_context *context = opaque;
-    context->valid = ox_mldsa44_verify(
+static void run_mldsa_verify(void *opaque) {
+    struct mldsa_context *context = opaque;
+    context->valid = context->verify(
         context->signature,
         context->payload,
         sizeof(context->payload),
@@ -453,6 +510,35 @@ static void run_mldsa44_verify(void *opaque) {
         0,
         context->public_key
     );
+}
+
+static void bench_mldsa(
+    const char *name,
+    struct mldsa_context *context,
+    double warmup_ms,
+    double budget_ms,
+    unsigned int repeat_count
+) {
+    char primitive[64];
+
+    fill(context->seed, sizeof(context->seed), 97);
+    fill(context->payload, sizeof(context->payload), 251);
+    run_mldsa_get_public_key(context);
+    memcpy(context->public_key, context->output, context->public_key_size);
+    run_mldsa_sign(context);
+    memcpy(context->signature, context->output, context->signature_size);
+    run_mldsa_verify(context);
+    CHECK(context->valid);
+
+    snprintf(primitive, sizeof(primitive), "%s.getPublicKey", name);
+    row(primitive, 32, run_mldsa_get_public_key, context,
+        warmup_ms, budget_ms, repeat_count);
+    snprintf(primitive, sizeof(primitive), "%s.sign", name);
+    row(primitive, 32, run_mldsa_sign, context,
+        warmup_ms, budget_ms, repeat_count);
+    snprintf(primitive, sizeof(primitive), "%s.verify", name);
+    row(primitive, 32, run_mldsa_verify, context,
+        warmup_ms, budget_ms, repeat_count);
 }
 
 // One parameter set of the slhdsa-c artifact, sized for SHAKE-256s (n = 32).
@@ -827,22 +913,30 @@ int main(void) {
     row("ed25519.verify", 32, run_ed25519_verify, &ed25519,
         warmup_ms, budget_ms, repeat_count);
 
-    static struct mldsa44_context mldsa44;
-    fill(mldsa44.seed, sizeof(mldsa44.seed), 97);
-    fill(mldsa44.payload, sizeof(mldsa44.payload), 251);
-    run_mldsa44_get_public_key(&mldsa44);
-    memcpy(mldsa44.public_key, mldsa44.output, sizeof(mldsa44.public_key));
-    run_mldsa44_sign(&mldsa44);
-    memcpy(mldsa44.signature, mldsa44.output, sizeof(mldsa44.signature));
-    run_mldsa44_verify(&mldsa44);
-    CHECK(mldsa44.valid);
-
-    row("mldsa44.getPublicKey", 32, run_mldsa44_get_public_key, &mldsa44,
-        warmup_ms, budget_ms, repeat_count);
-    row("mldsa44.sign", 32, run_mldsa44_sign, &mldsa44,
-        warmup_ms, budget_ms, repeat_count);
-    row("mldsa44.verify", 32, run_mldsa44_verify, &mldsa44,
-        warmup_ms, budget_ms, repeat_count);
+    static struct mldsa_context mldsa44 = {
+        .get_public_key = ox_mldsa44_get_public_key,
+        .sign = ox_mldsa44_sign,
+        .verify = ox_mldsa44_verify,
+        .public_key_size = 1312,
+        .signature_size = 2420,
+    };
+    bench_mldsa("mldsa44", &mldsa44, warmup_ms, budget_ms, repeat_count);
+    static struct mldsa_context mldsa65 = {
+        .get_public_key = ox_mldsa65_get_public_key,
+        .sign = ox_mldsa65_sign,
+        .verify = ox_mldsa65_verify,
+        .public_key_size = 1952,
+        .signature_size = 3309,
+    };
+    bench_mldsa("mldsa65", &mldsa65, warmup_ms, budget_ms, repeat_count);
+    static struct mldsa_context mldsa87 = {
+        .get_public_key = ox_mldsa87_get_public_key,
+        .sign = ox_mldsa87_sign,
+        .verify = ox_mldsa87_verify,
+        .public_key_size = 2592,
+        .signature_size = 4627,
+    };
+    bench_mldsa("mldsa87", &mldsa87, warmup_ms, budget_ms, repeat_count);
 
     static struct slhdsa_context slhdsa_sha2_128s = {
         .n = 16, .set = 0, .signature_size = 7856,

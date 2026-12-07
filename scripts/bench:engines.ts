@@ -24,6 +24,8 @@ import * as engineContract from '../src/core/internal/engine.js'
 import * as hash from '../src/core/internal/hash.js'
 import * as keystore from '../src/core/internal/keystore.js'
 import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
+import * as mlDsa65 from '../src/core/internal/mlDsa65.js'
+import * as mlDsa87 from '../src/core/internal/mlDsa87.js'
 import * as mnemonic from '../src/core/internal/mnemonic.js'
 import * as p256 from '../src/core/internal/p256.js'
 import * as secp256k1 from '../src/core/internal/secp256k1.js'
@@ -161,6 +163,8 @@ const cTargetNames = new Set([
   'crypto25519',
   'hashes',
   'mldsa44',
+  'mldsa65',
+  'mldsa87',
   'scrypt',
   'secp256k1',
   'slhdsa',
@@ -170,6 +174,8 @@ const cSourceOverrides = {
   'wasm/src/crypto25519.c': 'bench/native/crypto25519.c',
   'wasm/src/hashes.c': 'bench/native/hashes.c',
   'wasm/src/mldsa44.c': 'bench/native/mldsa44.c',
+  'wasm/src/mldsa65.c': 'bench/native/mldsa65.c',
+  'wasm/src/mldsa87.c': 'bench/native/mldsa87.c',
   'wasm/src/ox_rt.c': 'bench/native/runtime.c',
   'wasm/src/scrypt.c': 'bench/native/scrypt.c',
   'wasm/src/secp256k1.c': 'bench/native/secp256k1.c',
@@ -178,13 +184,17 @@ const cSourceOverrides = {
 const cTargets: readonly Target[] = wasmTargets.filter((target) =>
   cTargetNames.has(target.name),
 )
+// Each ML-DSA override is a whole translation unit with its own parameter set,
+// so its defines and the shared mldsa-native source stay out of the command.
+const cSelfContained = (target: Target) => target.name.startsWith('mldsa')
+const mldsaNative = 'wasm/vendor/mldsa-native/mldsa/mldsa_native.c'
 
 /** Native C rows, or `undefined` where a C compiler is unavailable. */
 function c() {
   const directory = mkdtempSync(join(tmpdir(), 'ox-bench-native-'))
   const binary = join(directory, 'bench')
   const defines = cTargets.flatMap((target) =>
-    Object.entries(target.defines ?? {}).map(
+    Object.entries(cSelfContained(target) ? {} : (target.defines ?? {})).map(
       ([key, value]) => `-D${key}=${value}`,
     ),
   )
@@ -199,6 +209,7 @@ function c() {
   ]
   const sources = cTargets
     .flatMap((target) => target.sources)
+    .filter((source) => source !== mldsaNative)
     .map(
       (source) =>
         cSourceOverrides[source as keyof typeof cSourceOverrides] ?? source,
@@ -509,37 +520,41 @@ async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
   keystore.scryptAsync(password, salt, scryptOptions),
 )
 
-const mlDsa44PrivateKey = bytes(32, 97)
-const mlDsa44PublicKey = mlDsa44.getPublicKey(mlDsa44PrivateKey)
-const mlDsa44SignOptions = { extraEntropy: false } as const
-const mlDsa44Signature = mlDsa44.sign(
-  payload,
-  mlDsa44PrivateKey,
-  mlDsa44SignOptions,
-)
+for (const [slot, mlDsa, key] of [
+  ['MlDsa44', mlDsa44, 'mldsa44'],
+  ['MlDsa65', mlDsa65, 'mldsa65'],
+  ['MlDsa87', mlDsa87, 'mldsa87'],
+] as const) {
+  const privateKey = bytes(32, 97)
+  const publicKey = mlDsa.getPublicKey(privateKey)
+  const signOptions = { extraEntropy: false } as const
+  const signature = mlDsa.sign(payload, privateKey, signOptions)
 
-sync(
-  'MlDsa44',
-  'getPublicKey',
-  '32 B seed',
-  () => mlDsa44.getPublicKey(mlDsa44PrivateKey),
-  { cKey: 'mldsa44.getPublicKey:32' },
-)
-sync('MlDsa44', 'randomSecretKey', '32 B seed', mlDsa44.randomSecretKey)
-sync(
-  'MlDsa44',
-  'sign',
-  '32 B message',
-  () => mlDsa44.sign(payload, mlDsa44PrivateKey, mlDsa44SignOptions),
-  { cKey: 'mldsa44.sign:32' },
-)
-sync(
-  'MlDsa44',
-  'verify',
-  '32 B message',
-  () => mlDsa44.verify(mlDsa44Signature, payload, mlDsa44PublicKey, {}),
-  { cKey: 'mldsa44.verify:32' },
-)
+  sync(
+    slot,
+    'getPublicKey',
+    '32 B seed',
+    () => mlDsa.getPublicKey(privateKey),
+    {
+      cKey: `${key}.getPublicKey:32`,
+    },
+  )
+  sync(slot, 'randomSecretKey', '32 B seed', mlDsa.randomSecretKey)
+  sync(
+    slot,
+    'sign',
+    '32 B message',
+    () => mlDsa.sign(payload, privateKey, signOptions),
+    { cKey: `${key}.sign:32` },
+  )
+  sync(
+    slot,
+    'verify',
+    '32 B message',
+    () => mlDsa.verify(signature, payload, publicKey, {}),
+    { cKey: `${key}.verify:32` },
+  )
+}
 
 // SLH-DSA signing takes hundreds of milliseconds per call in every engine, so
 // each sign and verify runs once per batch. Signing is hedged: node:crypto

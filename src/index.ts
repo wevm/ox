@@ -2031,6 +2031,86 @@ export * as Log from './core/Log.js'
 export * as MlDsa44 from './core/MlDsa44.js'
 
 /**
+ * Utilities for working with ML-DSA-65 signatures and key pairs, as defined in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+ *
+ * ML-DSA is a post-quantum digital signature scheme, standardized by NIST as the
+ * primary quantum-resistant replacement for elliptic-curve signatures. The `65`
+ * parameter set targets NIST security category 3 (192-bit classical security).
+ *
+ * Private keys are the 32-byte FIPS 204 seed. Public keys are 1,952 bytes and
+ * signatures are 3,309 bytes.
+ *
+ * @example
+ * ### Creating Key Pairs
+ *
+ * ```ts twoslash
+ * import { MlDsa65 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa65.createKeyPair()
+ * ```
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { MlDsa65 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa65.createKeyPair()
+ * const payload = '0xdeadbeef'
+ *
+ * const signature = MlDsa65.sign({ payload, privateKey })
+ * const isValid = MlDsa65.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa65 from './core/MlDsa65.js'
+
+/**
+ * Utilities for working with ML-DSA-87 signatures and key pairs, as defined in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+ *
+ * ML-DSA is a post-quantum digital signature scheme, standardized by NIST as the
+ * primary quantum-resistant replacement for elliptic-curve signatures. The `87`
+ * parameter set targets NIST security category 5 (256-bit classical security).
+ *
+ * Private keys are the 32-byte FIPS 204 seed. Public keys are 2,592 bytes and
+ * signatures are 4,627 bytes.
+ *
+ * @example
+ * ### Creating Key Pairs
+ *
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * ```
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * const payload = '0xdeadbeef'
+ *
+ * const signature = MlDsa87.sign({ payload, privateKey })
+ * const isValid = MlDsa87.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa87 from './core/MlDsa87.js'
+
+/**
  * Utility functions for generating and working with [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) mnemonics.
  *
  * :::info

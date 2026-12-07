@@ -66,7 +66,7 @@ footprint:
       '*:P256*': 20kB
       '*:Ed25519*': 20kB
       '*:X25519*': 20kB
-      '*:MlDsa44*': 20kB
+      '*:MlDsa*': 20kB
       '*:Signature*': 22kB
       '*:TransactionEnvelope*': 22kB
       '*:TxEnvelope*': 22kB
@@ -191,6 +191,8 @@ speed:
       '*:Bls.*': 45ms
       '*:BlsPoint.*': 1.5ms
       '*:MlDsa44.*': 8ms
+      '*:MlDsa65.*': 10ms
+      '*:MlDsa87.*': 18ms
       # Ordering approvals recovers each signer once.
       'ox/tempo:SignatureEnvelope.sortApprovals': 7ms
       'ox/tempo:AccountOperation.selectApprovals': 7ms
@@ -225,6 +227,8 @@ speed:
       '*:Bls.*': 36MB
       '*:BlsPoint.*': 1.5MB
       '*:MlDsa44.*': 4MB
+      '*:MlDsa65.*': 6MB
+      '*:MlDsa87.*': 8MB
       'ox/tempo:SignatureEnvelope.sortApprovals': 4.5MB
       'ox/tempo:AccountOperation.selectApprovals': 4.5MB
       '*:*.recover*': 2.3MB

@@ -1,5 +1,5 @@
 ---
-description: Generate keys, sign, and verify with post-quantum ML-DSA-44.
+description: Generate keys, sign, and verify with post-quantum ML-DSA-44, ML-DSA-65, and ML-DSA-87.
 ---
 
 import { Card, Cards } from 'vocs'
@@ -8,11 +8,20 @@ import { Card, Cards } from 'vocs'
 
 ## Overview
 
-[`MlDsa44`](/api/MlDsa44) implements ML-DSA-44 (FIPS 204, the standardized Dilithium2) — a
-lattice-based signature scheme that stays secure against quantum attackers. The private key is
-a compact 32-byte seed; the public key is 1,312 bytes and signatures are 2,420 bytes. The
-default implementation can be swapped for a faster backend via
-[engines](/guides/runtime/engines).
+ML-DSA (FIPS 204, the standardized Dilithium) is a lattice-based signature scheme that stays
+secure against quantum attackers. Ox has a module for each of its three parameter sets. They
+share one API, and differ in security level and size:
+
+| Module                    | NIST category | Public key  | Signature   |
+| ------------------------- | ------------- | ----------- | ----------- |
+| [`MlDsa44`](/api/MlDsa44) | 2             | 1,312 bytes | 2,420 bytes |
+| [`MlDsa65`](/api/MlDsa65) | 3             | 1,952 bytes | 3,309 bytes |
+| [`MlDsa87`](/api/MlDsa87) | 5             | 2,592 bytes | 4,627 bytes |
+
+Every private key is a compact 32-byte seed. The default implementation can be swapped for a
+faster backend via [engines](/guides/runtime/engines).
+
+The examples below use `MlDsa44`; swap in `MlDsa65` or `MlDsa87` for a higher security level.
 
 ## Recipes
 
@@ -78,11 +87,18 @@ Signing is deterministic by default. Pass `extraEntropy: true` to `sign` for the
 204 variant, which protects against fault attacks and randomness-reuse pitfalls at the cost of
 reproducibility.
 
+### Pick a Parameter Set
+
+`MlDsa44` is the smallest and fastest, and suits most applications. Choose `MlDsa65` or
+`MlDsa87` when a protocol or policy requires NIST category 3 or 5. A private key belongs to one
+parameter set. To derive keys for several sets from one root seed, call each module's
+[`fromSeed`](/guides/crypto/seed-key-derivation), which applies its own derivation domain.
+
 ### Budget for Signature Size
 
-At 2,420 bytes per signature and 1,312 bytes per public key, ML-DSA payloads are two orders of
-magnitude larger than ECDSA. Plan storage and calldata costs accordingly before committing to
-onchain verification.
+At 2,420 to 4,627 bytes per signature and 1,312 to 2,592 bytes per public key, ML-DSA payloads
+are two orders of magnitude larger than ECDSA. Plan storage and calldata costs accordingly
+before committing to onchain verification.
 
 ## See More
 
@@ -102,7 +118,7 @@ onchain verification.
   <Card
     icon="lucide:key-round"
     title="Derive Secrets with PRF"
-    description="Derive an ML-DSA-44 key from a WebAuthn passkey."
+    description="Derive an ML-DSA key from a WebAuthn passkey."
     to="/guides/webauthn/prf"
   />
   <Card

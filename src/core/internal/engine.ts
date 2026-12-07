@@ -159,8 +159,8 @@ export type Eddsa = {
 }
 
 /**
- * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`
- * slot.
+ * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`,
+ * `MlDsa65`, and `MlDsa87` slots.
  *
  * Private keys cross this boundary in their 32-byte seed form (`ξ`), never as
  * the expanded secret key -- the seed is the canonical interchange form, and an
@@ -432,6 +432,10 @@ export type Engine = {
   Keystore?: Keystore | undefined
   /** Implementation for [`MlDsa44`](/api/MlDsa44). */
   MlDsa44?: MlDsa | undefined
+  /** Implementation for [`MlDsa65`](/api/MlDsa65). */
+  MlDsa65?: MlDsa | undefined
+  /** Implementation for [`MlDsa87`](/api/MlDsa87). */
+  MlDsa87?: MlDsa | undefined
   /** Implementation for [`Mnemonic`](/api/Mnemonic). */
   Mnemonic?: Mnemonic | undefined
   /** Implementation for [`P256`](/api/P256). */
@@ -474,6 +478,8 @@ export const slots = [
   'Hash',
   'Keystore',
   'MlDsa44',
+  'MlDsa65',
+  'MlDsa87',
   'Mnemonic',
   'P256',
   'Secp256k1',
@@ -526,6 +532,8 @@ export const primitives = {
     'scryptAsync',
   ],
   MlDsa44: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
+  MlDsa65: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
+  MlDsa87: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   Mnemonic: ['toSeed'],
   P256: [
     'getPublicKey',

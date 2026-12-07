@@ -4,6 +4,8 @@ import * as Ed25519 from './Ed25519.js'
 import * as Hash from './Hash.js'
 import * as keystore from './internal/keystore.js'
 import * as MlDsa44 from './MlDsa44.js'
+import * as MlDsa65 from './MlDsa65.js'
+import * as MlDsa87 from './MlDsa87.js'
 import * as Mnemonic from './Mnemonic.js'
 import * as Secp256k1 from './Secp256k1.js'
 import * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
@@ -66,6 +68,8 @@ export async function install(): Promise<install.ReturnType> {
     Hash: Hash.engine(),
     Keystore: keystore.engine(),
     MlDsa44: MlDsa44.engine(),
+    MlDsa65: MlDsa65.engine(),
+    MlDsa87: MlDsa87.engine(),
     Mnemonic: Mnemonic.engine(),
     Secp256k1: Secp256k1.engine(),
     SlhDsaSha2_128s: SlhDsaSha2_128s.engine(),
@@ -112,6 +116,8 @@ export async function engine(): Promise<engine.ReturnType> {
     hash,
     keystoreEngine,
     mlDsa44,
+    mlDsa65,
+    mlDsa87,
     mnemonic,
     secp256k1,
     slhDsaSha2_128s,
@@ -124,6 +130,8 @@ export async function engine(): Promise<engine.ReturnType> {
     Hash.engine(),
     keystore.engine(),
     MlDsa44.engine(),
+    MlDsa65.engine(),
+    MlDsa87.engine(),
     Mnemonic.engine(),
     Secp256k1.engine(),
     SlhDsaSha2_128s.engine(),
@@ -137,6 +145,8 @@ export async function engine(): Promise<engine.ReturnType> {
     Hash: hash,
     Keystore: keystoreEngine,
     MlDsa44: mlDsa44,
+    MlDsa65: mlDsa65,
+    MlDsa87: mlDsa87,
     Mnemonic: mnemonic,
     Secp256k1: secp256k1,
     SlhDsaSha2_128s: slhDsaSha2_128s,
@@ -156,6 +166,8 @@ export declare namespace engine {
       pbkdf2Sha256: NonNullable<CoreEngine.Keystore['pbkdf2Sha256']>
     }
     MlDsa44: MlDsa44.engine.ReturnType
+    MlDsa65: MlDsa65.engine.ReturnType
+    MlDsa87: MlDsa87.engine.ReturnType
     Mnemonic: Mnemonic.engine.ReturnType
     Secp256k1: Secp256k1.engine.ReturnType
     SlhDsaSha2_128s: SlhDsaSha2_128s.engine.ReturnType
