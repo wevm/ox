@@ -3,11 +3,11 @@
 #include "sha3_api.h"
 #include "slh_dsa.h"
 
-// SLH-DSA (FIPS 205) over slhdsa-c, for the SHA2-128s and SHAKE-256s parameter
-// sets. Every export takes the parameter set as its first argument, so one
-// artifact serves both slots. Randomness for hedged signing is supplied by the
-// caller (a null `random` selects the deterministic variant), so the artifact
-// needs no entropy import.
+// SLH-DSA (FIPS 205) over slhdsa-c, for the SHA2-128s, SHAKE-128s, SHA2-256s,
+// and SHAKE-256s parameter sets. Every export takes the parameter set as its
+// first argument, so one artifact serves every slot. Randomness for hedged
+// signing is supplied by the caller (a null `random` selects the deterministic
+// variant), so the artifact needs no entropy import.
 //
 // Pure SLH-DSA (Algorithm 22 and 24) passes the context through to slhdsa-c.
 // HashSLH-DSA (Algorithm 23 and 25) is formatted here rather than through
@@ -20,6 +20,8 @@
 
 #define SET_SHA2_128S 0
 #define SET_SHAKE_256S 1
+#define SET_SHAKE_128S 2
+#define SET_SHA2_256S 3
 
 #define PREHASH_NONE 0
 #define PREHASH_SHA256 1
@@ -34,6 +36,8 @@
 static const slh_param_t *param(uint32_t set) {
     if (set == SET_SHA2_128S) return &slh_dsa_sha2_128s;
     if (set == SET_SHAKE_256S) return &slh_dsa_shake_256s;
+    if (set == SET_SHAKE_128S) return &slh_dsa_shake_128s;
+    if (set == SET_SHA2_256S) return &slh_dsa_sha2_256s;
     return 0;
 }
 

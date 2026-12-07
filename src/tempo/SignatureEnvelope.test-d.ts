@@ -45,24 +45,12 @@ test('preserves SLH-DSA envelope and RPC types', () => {
     signature: '0x02',
     type: 'slhDsa128',
   })
-  const slh256 = SignatureEnvelope.from({
-    publicKey: '0x03',
-    signature: '0x04',
-    type: 'slhDsa256',
-  })
 
   expectTypeOf(slh128).toMatchTypeOf<SignatureEnvelope.SlhDsa128>()
-  expectTypeOf(slh256).toMatchTypeOf<SignatureEnvelope.SlhDsa256>()
   expectTypeOf(
     SignatureEnvelope.toRpc(slh128),
   ).toEqualTypeOf<SignatureEnvelope.SlhDsa128Rpc>()
-  expectTypeOf(
-    SignatureEnvelope.toRpc(slh256),
-  ).toEqualTypeOf<SignatureEnvelope.SlhDsa256Rpc>()
   expectTypeOf<
     SignatureEnvelope.GetType<typeof slh128>
   >().toEqualTypeOf<'slhDsa128'>()
-  expectTypeOf<
-    SignatureEnvelope.GetType<typeof slh256>
-  >().toEqualTypeOf<'slhDsa256'>()
 })

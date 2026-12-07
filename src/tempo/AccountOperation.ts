@@ -557,7 +557,7 @@ async function selectApprovals_internal(
 ): Promise<selectApprovals.ReturnValue> {
   const owners = new Map(
     options.config.owners.map((owner) => [
-      AccountConfig.toOwnerId(owner.owner).toLowerCase(),
+      owner.owner.toLowerCase(),
       { address: owner.owner, weight: Number(owner.weight) },
     ]),
   )
@@ -568,16 +568,16 @@ async function selectApprovals_internal(
       throw new InvalidApprovalError({
         reason: 'only primitive signatures can approve an account operation',
       })
-    const ownerId = SignatureEnvelope.extractOwnerId({
+    const address = SignatureEnvelope.extractAddress({
       payload: options.hash,
       signature,
     })
-    const owner = owners.get(ownerId.toLowerCase())
+    const owner = owners.get(address.toLowerCase())
     if (!owner)
       throw new InvalidApprovalError({
-        reason: `signature is from non-owner ${AccountConfig.isV1(options.config) ? ownerId : signature.type === 'slhDsa256' ? ownerId : SignatureEnvelope.extractAddress({ payload: options.hash, signature })}`,
+        reason: `signature is from non-owner ${address}`,
       })
-    const key = ownerId.toLowerCase()
+    const key = address.toLowerCase()
     const group = groups.get(key)
     if (group) group.signatures.push(signature)
     else
@@ -647,8 +647,7 @@ async function selectApprovals_internal(
   const retained: RetainedApproval[] = []
   for (const group of groups.values()) {
     const signatures = group.signatures.map((signature) => {
-      const isSlhDsa =
-        signature.type === 'slhDsa128' || signature.type === 'slhDsa256'
+      const isSlhDsa = signature.type === 'slhDsa128'
       if (isSlhDsa && !slhDsaSign)
         throw new InvalidApprovalError({
           reason:
@@ -656,9 +655,7 @@ async function selectApprovals_internal(
         })
       if (
         !SignatureEnvelope.verify(signature, {
-          ...(AccountConfig.isV1(options.config)
-            ? { ownerId: AccountConfig.toOwnerId(group.address) }
-            : { address: group.address }),
+          address: group.address,
           ...(isSlhDsa
             ? { context: slhDsaSign!.context, payload: slhDsaSign!.payload }
             : { payload: options.hash }),
@@ -797,7 +794,7 @@ function assertBase(operation: Operation, config: AccountConfig.Config): void {
     })
   const owners = new Map(
     config.owners.map((owner) => [
-      AccountConfig.toOwnerId(owner.owner).toLowerCase(),
+      owner.owner.toLowerCase(),
       Number(owner.weight),
     ]),
   )
@@ -814,11 +811,11 @@ function assertBase(operation: Operation, config: AccountConfig.Config): void {
       approval as SignatureEnvelope.Serialized,
       config,
     )
-    const ownerId = SignatureEnvelope.extractOwnerId({
+    const address = SignatureEnvelope.extractAddress({
       payload: operation.hash,
       signature,
     })
-    const key = ownerId.toLowerCase()
+    const key = address.toLowerCase()
     const weight = owners.get(key)
     if (weight === undefined)
       throw new InvalidOperationError({
@@ -1126,7 +1123,7 @@ function assertSelectedApprovals(
     payload: KeyAuthorization_.getSignPayload(authorization),
   })
   const addresses = selected.map((signature) =>
-    SignatureEnvelope.extractOwnerId({ payload: digest, signature }),
+    SignatureEnvelope.extractAddress({ payload: digest, signature }),
   )
   for (let index = 1; index < addresses.length; index++) {
     const previous = Hex.toBigInt(addresses[index - 1]!)
@@ -1208,12 +1205,12 @@ function sameConfig(a: AccountConfig.Config, b: AccountConfig.Config): boolean {
     ) &&
     configA.threshold === configB.threshold &&
     configA.version === configB.version &&
-    AccountConfig.isV1(configA) === AccountConfig.isV1(configB) &&
     configA.owners.length === configB.owners.length &&
     configA.owners.every((owner, index) => {
       const other = configB.owners[index]!
       return (
-        Hex.isEqual(owner.owner, other.owner) && owner.weight === other.weight
+        Address.isEqual(owner.owner, other.owner) &&
+        owner.weight === other.weight
       )
     })
   )

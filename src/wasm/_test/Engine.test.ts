@@ -14,6 +14,8 @@ describe('engine', () => {
         "Mnemonic",
         "Secp256k1",
         "SlhDsaSha2_128s",
+        "SlhDsaSha2_256s",
+        "SlhDsaShake128s",
         "SlhDsaShake256s",
         "X25519",
       ]
@@ -47,6 +49,8 @@ describe('install', () => {
         "Mnemonic",
         "Secp256k1",
         "SlhDsaSha2_128s",
+        "SlhDsaSha2_256s",
+        "SlhDsaShake128s",
         "SlhDsaShake256s",
         "X25519",
       ]
@@ -112,6 +116,18 @@ describe('install', () => {
           "verify",
         ],
         "SlhDsaSha2_128s": [
+          "keygen",
+          "randomSecretKey",
+          "sign",
+          "verify",
+        ],
+        "SlhDsaSha2_256s": [
+          "keygen",
+          "randomSecretKey",
+          "sign",
+          "verify",
+        ],
+        "SlhDsaShake128s": [
           "keygen",
           "randomSecretKey",
           "sign",

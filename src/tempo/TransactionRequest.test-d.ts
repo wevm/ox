@@ -66,7 +66,6 @@ describe('TransactionRequest type', () => {
       | 'p256'
       | 'secp256k1'
       | 'slhDsa128'
-      | 'slhDsa256'
       | 'webAuthn'
       | undefined
     >()
@@ -74,8 +73,7 @@ describe('TransactionRequest type', () => {
       | 'configurableAccount'
       | 'p256'
       | 'secp256k1'
-      | 'slhDsa128'
-      | 'slhDsa256'
+      | 'slhDsa128s'
       | 'webAuthn'
       | undefined
     >()

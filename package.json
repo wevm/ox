@@ -567,6 +567,16 @@
       "types": "./dist/core/SlhDsaSha2_128s.d.ts",
       "default": "./dist/core/SlhDsaSha2_128s.js"
     },
+    "./SlhDsaSha2_256s": {
+      "src": "./src/core/SlhDsaSha2_256s.ts",
+      "types": "./dist/core/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/core/SlhDsaSha2_256s.js"
+    },
+    "./SlhDsaShake128s": {
+      "src": "./src/core/SlhDsaShake128s.ts",
+      "types": "./dist/core/SlhDsaShake128s.d.ts",
+      "default": "./dist/core/SlhDsaShake128s.js"
+    },
     "./SlhDsaShake256s": {
       "src": "./src/core/SlhDsaShake256s.ts",
       "types": "./dist/core/SlhDsaShake256s.d.ts",
@@ -986,6 +996,16 @@
       "src": "./src/wasm/SlhDsaSha2_128s.ts",
       "types": "./dist/wasm/SlhDsaSha2_128s.d.ts",
       "default": "./dist/wasm/SlhDsaSha2_128s.js"
+    },
+    "./wasm/SlhDsaSha2_256s": {
+      "src": "./src/wasm/SlhDsaSha2_256s.ts",
+      "types": "./dist/wasm/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/wasm/SlhDsaSha2_256s.js"
+    },
+    "./wasm/SlhDsaShake128s": {
+      "src": "./src/wasm/SlhDsaShake128s.ts",
+      "types": "./dist/wasm/SlhDsaShake128s.d.ts",
+      "default": "./dist/wasm/SlhDsaShake128s.js"
     },
     "./wasm/SlhDsaShake256s": {
       "src": "./src/wasm/SlhDsaShake256s.ts",

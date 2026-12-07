@@ -18,7 +18,7 @@ export type PrimitiveApproval = {
   keyData?: Hex.Hex | undefined
   /** Signature type to model. Omission uses a maximum-size WebAuthn signature. */
   keyType?: SignatureEnvelope.Type | undefined
-  /** Configured owner address (20 bytes for configV0) or 32-byte owner ID (configV1). */
+  /** Configured owner address. */
   owner: Address.Address
 }
 
@@ -142,12 +142,10 @@ function assertApprovals(approvals: readonly unknown[]) {
 /** @internal */
 function deserializeConfig(config: Hex.Hex): AccountConfig.Config {
   const tuple = Rlp.toHex(config)
-  if (!Array.isArray(tuple) || (tuple.length !== 4 && tuple.length !== 5))
+  if (!Array.isArray(tuple) || tuple.length !== 4)
     throw new InvalidSimulationError({ reason: 'invalid config encoding' })
-  const isV1 = tuple.length === 5
-  const [salt, version, threshold, owners, formatTag] = tuple
+  const [salt, version, threshold, owners] = tuple
   if (
-    (isV1 && formatTag !== '0x01') ||
     Array.isArray(salt) ||
     Hex.size(salt) !== 32 ||
     Array.isArray(version) ||
@@ -161,10 +159,7 @@ function deserializeConfig(config: Hex.Hex): AccountConfig.Config {
         !Array.isArray(owner) ||
         owner.length !== 2 ||
         owner.some(Array.isArray) ||
-        (isV1
-          ? !Hex.validate(owner[0] as Hex.Hex) ||
-            Hex.size(owner[0] as Hex.Hex) !== 32
-          : !Address.validate(owner[0])) ||
+        !Address.validate(owner[0]) ||
         Hex.size(owner[1] as Hex.Hex) > 1,
     )
   )
@@ -178,7 +173,7 @@ function deserializeConfig(config: Hex.Hex): AccountConfig.Config {
 
 /** @internal */
 function serializeConfig(config: AccountConfig.Input): Hex.Hex {
-  return Rlp.fromHex(AccountConfig.toTuple(config) as never)
+  return Rlp.fromHex(AccountConfig.toTuple(config))
 }
 
 /**
