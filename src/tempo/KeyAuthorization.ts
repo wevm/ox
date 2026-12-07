@@ -90,7 +90,7 @@ export type KeyAuthorization<
        */
       account?: addressType | undefined
       /** Primitive key type. */
-      type: Exclude<SignatureEnvelope.Type, 'slhDsa256'>
+      type: SignatureEnvelope.Type
     }
   | {
       /**
@@ -161,9 +161,7 @@ export type Rpc = {
       /** Optional account address binding. When present, must equal the transaction sender. */
       account?: Address.Address | null | undefined
       /** Primitive key type. The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`. */
-      keyType:
-        | Exclude<SignatureEnvelope.Type, 'slhDsa128' | 'slhDsa256'>
-        | 'slhDsa128s'
+      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa128'> | 'slhDsa128s'
     }
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
@@ -1301,9 +1299,8 @@ function assertScopes(scopes: readonly Scope[]): void {
 function assertSignature<bigintType, numberType>(
   signature: SignatureEnvelope.SignatureEnvelope<bigintType, numberType>,
 ): asserts signature is Signature<bigintType, numberType> {
-  const type = SignatureEnvelope.getType(signature)
-  if (type === 'keychain' || type === 'slhDsa256')
-    throw new InvalidSignatureTypeError(type)
+  if (signature.type === 'keychain')
+    throw new InvalidSignatureTypeError(signature.type)
 }
 
 function isAbsent(value: unknown): boolean {

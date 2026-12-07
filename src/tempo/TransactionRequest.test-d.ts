@@ -26,20 +26,13 @@ test('RPC requests use encoded account configurations', () => {
 
 test('maps the configurable key type to the RPC configurableAccount key type', () => {
   expectTypeOf(request.keyType).toEqualTypeOf<
-    | 'configurable'
-    | 'p256'
-    | 'secp256k1'
-    | 'slhDsa128'
-    | 'slhDsa256'
-    | 'webAuthn'
-    | undefined
+    'configurable' | 'p256' | 'secp256k1' | 'slhDsa128' | 'webAuthn' | undefined
   >()
   expectTypeOf(rpc.keyType).toEqualTypeOf<
     | 'configurableAccount'
     | 'p256'
     | 'secp256k1'
     | 'slhDsa128s'
-    | 'slhDsa256'
     | 'webAuthn'
     | undefined
   >()
