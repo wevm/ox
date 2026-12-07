@@ -239,18 +239,16 @@ export default defineConfig({
               },
               { text: 'Hash Data', link: '/guides/crypto/hashing' },
               {
-                text: 'Post-Quantum Signatures (ML-DSA)',
-                link: '/guides/crypto/ml-dsa',
-              },
-              {
                 text: 'Work with AES-GCM',
                 link: '/guides/crypto/encryption',
               },
+              { text: 'Work with ML-DSA', link: '/guides/crypto/ml-dsa' },
               { text: 'Work with P256', link: '/guides/crypto/p256' },
               {
                 text: 'Work with Secp256k1',
                 link: '/guides/crypto/secp256k1',
               },
+              { text: 'Work with SLH-DSA', link: '/guides/crypto/slh-dsa' },
               {
                 text: 'Work with WebCryptoP256',
                 link: '/guides/crypto/webcrypto-p256',

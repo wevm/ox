@@ -40,6 +40,28 @@ export * as Engine from './Engine.js'
 export * as Ed25519 from './Ed25519.js'
 
 /**
+ * SLH-DSA engines backed by [fastslhdsa](https://github.com/gakonst/fastslhdsa),
+ * an optional peer dependency with a native addon, for all four parameter sets.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { SlhDsaShake128s } from 'ox'
+ * import { FastSlhDsa } from 'ox/node'
+ *
+ * await FastSlhDsa.install({ threads: 'auto' })
+ *
+ * SlhDsaShake128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as FastSlhDsa from './FastSlhDsa.js'
+
+/**
  * Ox's hash API and its supported Node.js engine primitives.
  *
  * @example
@@ -112,6 +134,106 @@ export * as Mnemonic from './Mnemonic.js'
  * @category Crypto
  */
 export * as P256 from './P256.js'
+
+/**
+ * Ox's SLH-DSA-SHA2-128s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness. For fastslhdsa, use `FastSlhDsa`.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_128s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
+ *
+ * SlhDsaSha2_128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
+
+/**
+ * Ox's SLH-DSA-SHA2-256s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness. For fastslhdsa, use `FastSlhDsa`.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_256s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_256s: SlhDsaSha2_256s.engine()
+ * })
+ *
+ * SlhDsaSha2_256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_256s from './SlhDsaSha2_256s.js'
+
+/**
+ * Ox's SLH-DSA-SHAKE-128s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness. For fastslhdsa, use `FastSlhDsa`.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaShake128s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaShake128s: SlhDsaShake128s.engine()
+ * })
+ *
+ * SlhDsaShake128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaShake128s from './SlhDsaShake128s.js'
+
+/**
+ * Ox's SLH-DSA-SHAKE-256s API and its Node.js engine primitives, backed by
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness. For fastslhdsa, use `FastSlhDsa`.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaShake256s } from 'ox/node'
+ *
+ * await Engine.install({
+ *   SlhDsaShake256s: SlhDsaShake256s.engine()
+ * })
+ *
+ * SlhDsaShake256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as SlhDsaShake256s from './SlhDsaShake256s.js'
 
 /**
  * Ox's X25519 API and its supported Node.js engine primitives.

@@ -255,7 +255,7 @@ describe('set', () => {
       `
       [Engine.UnknownSlotError: \`Keccak\` is not a valid engine slot.
 
-      Valid slots: Bls, Ed25519, Hash, Keystore, MlDsa44, Mnemonic, P256, Secp256k1, X25519]
+      Valid slots: Bls, Ed25519, Hash, Keystore, MlDsa44, Mnemonic, P256, Secp256k1, SlhDsaSha2_128s, SlhDsaSha2_256s, SlhDsaShake128s, SlhDsaShake256s, X25519]
     `,
     )
   })
@@ -336,7 +336,7 @@ describe('reset', () => {
       .toThrowErrorMatchingInlineSnapshot(`
       [Engine.UnknownSlotError: \`Hsah\` is not a valid engine slot.
 
-      Valid slots: Bls, Ed25519, Hash, Keystore, MlDsa44, Mnemonic, P256, Secp256k1, X25519]
+      Valid slots: Bls, Ed25519, Hash, Keystore, MlDsa44, Mnemonic, P256, Secp256k1, SlhDsaSha2_128s, SlhDsaSha2_256s, SlhDsaShake128s, SlhDsaShake256s, X25519]
     `)
 
     // The override the caller meant to remove is still installed, which is the

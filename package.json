@@ -19,6 +19,7 @@
     "dist:package": "node --import tsx ./scripts/dist:package.ts",
     "exports:update": "node --import tsx ./scripts/exports:update.ts",
     "exports:internal-types": "node --import tsx ./scripts/exports:internal-types.ts",
+    "fastslhdsa:setup": "node ./scripts/fastslhdsa:setup.ts",
     "knip": "knip --production",
     "postinstall": "git submodule update --init --recursive && pnpm contracts:build && pnpm dev",
     "preinstall": "pnpx only-allow pnpm",
@@ -172,6 +173,12 @@
       "path": "./dist/wasm/MlDsa44.js",
       "import": "{ engine }",
       "limit": "24 kB"
+    },
+    {
+      "name": "import { engine } from 'ox/wasm/SlhDsaSha2_128s'",
+      "path": "./dist/wasm/SlhDsaSha2_128s.js",
+      "import": "{ engine }",
+      "limit": "24 kB"
     }
   ],
   "[!start-pkg]": "",
@@ -207,7 +214,8 @@
     "src",
     "wasm/vendor/c-kzg-4844/LICENSE",
     "wasm/vendor/c-kzg-4844/blst/LICENSE",
-    "wasm/vendor/mldsa-native/LICENSE"
+    "wasm/vendor/mldsa-native/LICENSE",
+    "wasm/vendor/slhdsa-c/LICENSE"
   ],
   "dependencies": {
     "@adraffy/ens-normalize.ts": "^1.0.0",
@@ -222,9 +230,13 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "fastslhdsa": "^0.1.0",
     "typescript": ">=5.4.0"
   },
   "peerDependenciesMeta": {
+    "fastslhdsa": {
+      "optional": true
+    },
     "typescript": {
       "optional": true
     }
@@ -555,6 +567,26 @@
       "types": "./dist/core/Siwe.d.ts",
       "default": "./dist/core/Siwe.js"
     },
+    "./SlhDsaSha2_128s": {
+      "src": "./src/core/SlhDsaSha2_128s.ts",
+      "types": "./dist/core/SlhDsaSha2_128s.d.ts",
+      "default": "./dist/core/SlhDsaSha2_128s.js"
+    },
+    "./SlhDsaSha2_256s": {
+      "src": "./src/core/SlhDsaSha2_256s.ts",
+      "types": "./dist/core/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/core/SlhDsaSha2_256s.js"
+    },
+    "./SlhDsaShake128s": {
+      "src": "./src/core/SlhDsaShake128s.ts",
+      "types": "./dist/core/SlhDsaShake128s.d.ts",
+      "default": "./dist/core/SlhDsaShake128s.js"
+    },
+    "./SlhDsaShake256s": {
+      "src": "./src/core/SlhDsaShake256s.ts",
+      "types": "./dist/core/SlhDsaShake256s.d.ts",
+      "default": "./dist/core/SlhDsaShake256s.js"
+    },
     "./Solidity": {
       "src": "./src/core/Solidity.ts",
       "types": "./dist/core/Solidity.d.ts",
@@ -745,6 +777,11 @@
       "types": "./dist/node/Engine.d.ts",
       "default": "./dist/node/Engine.js"
     },
+    "./node/FastSlhDsa": {
+      "src": "./src/node/FastSlhDsa.ts",
+      "types": "./dist/node/FastSlhDsa.d.ts",
+      "default": "./dist/node/FastSlhDsa.js"
+    },
     "./node/Hash": {
       "src": "./src/node/Hash.ts",
       "types": "./dist/node/Hash.d.ts",
@@ -764,6 +801,26 @@
       "src": "./src/node/P256.ts",
       "types": "./dist/node/P256.d.ts",
       "default": "./dist/node/P256.js"
+    },
+    "./node/SlhDsaSha2_128s": {
+      "src": "./src/node/SlhDsaSha2_128s.ts",
+      "types": "./dist/node/SlhDsaSha2_128s.d.ts",
+      "default": "./dist/node/SlhDsaSha2_128s.js"
+    },
+    "./node/SlhDsaSha2_256s": {
+      "src": "./src/node/SlhDsaSha2_256s.ts",
+      "types": "./dist/node/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/node/SlhDsaSha2_256s.js"
+    },
+    "./node/SlhDsaShake128s": {
+      "src": "./src/node/SlhDsaShake128s.ts",
+      "types": "./dist/node/SlhDsaShake128s.d.ts",
+      "default": "./dist/node/SlhDsaShake128s.js"
+    },
+    "./node/SlhDsaShake256s": {
+      "src": "./src/node/SlhDsaShake256s.ts",
+      "types": "./dist/node/SlhDsaShake256s.d.ts",
+      "default": "./dist/node/SlhDsaShake256s.js"
     },
     "./node/X25519": {
       "src": "./src/node/X25519.ts",
@@ -954,6 +1011,26 @@
       "src": "./src/wasm/Secp256k1.ts",
       "types": "./dist/wasm/Secp256k1.d.ts",
       "default": "./dist/wasm/Secp256k1.js"
+    },
+    "./wasm/SlhDsaSha2_128s": {
+      "src": "./src/wasm/SlhDsaSha2_128s.ts",
+      "types": "./dist/wasm/SlhDsaSha2_128s.d.ts",
+      "default": "./dist/wasm/SlhDsaSha2_128s.js"
+    },
+    "./wasm/SlhDsaSha2_256s": {
+      "src": "./src/wasm/SlhDsaSha2_256s.ts",
+      "types": "./dist/wasm/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/wasm/SlhDsaSha2_256s.js"
+    },
+    "./wasm/SlhDsaShake128s": {
+      "src": "./src/wasm/SlhDsaShake128s.ts",
+      "types": "./dist/wasm/SlhDsaShake128s.d.ts",
+      "default": "./dist/wasm/SlhDsaShake128s.js"
+    },
+    "./wasm/SlhDsaShake256s": {
+      "src": "./src/wasm/SlhDsaShake256s.ts",
+      "types": "./dist/wasm/SlhDsaShake256s.d.ts",
+      "default": "./dist/wasm/SlhDsaShake256s.js"
     },
     "./wasm/X25519": {
       "src": "./src/wasm/X25519.ts",

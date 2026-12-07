@@ -1,0 +1,32 @@
+import { expectTypeOf, test } from 'vp/test'
+import type * as Engine from '../../core/Engine.js'
+import * as core_SlhDsaSha2_128s from '../../core/SlhDsaSha2_128s.js'
+import * as NodeSlhDsaSha2_128s from '../SlhDsaSha2_128s.js'
+
+type Slot = Awaited<ReturnType<typeof NodeSlhDsaSha2_128s.engine>>
+
+test('every implemented primitive is present', () => {
+  expectTypeOf<Slot['randomSecretKey']>().toEqualTypeOf<() => Uint8Array>()
+  expectTypeOf<Slot['sign']>().toEqualTypeOf<
+    NonNullable<Engine.SlhDsa['sign']>
+  >()
+  expectTypeOf<Slot['verify']>().toEqualTypeOf<
+    NonNullable<Engine.SlhDsa['verify']>
+  >()
+})
+
+test('seeded keygen, signers, and getPublicKey are absent', () => {
+  expectTypeOf<Slot>().not.toHaveProperty('keygen')
+  expectTypeOf<Slot>().not.toHaveProperty('signer')
+  expectTypeOf<Slot>().not.toHaveProperty('getPublicKey')
+})
+
+test('the result is the raw slot', () => {
+  expectTypeOf<{ SlhDsaSha2_128s: Slot }>().toExtend<Engine.Engine>()
+})
+
+test('the Node namespace exposes the public SlhDsaSha2_128s API', () => {
+  expectTypeOf(NodeSlhDsaSha2_128s.sign).toEqualTypeOf(
+    core_SlhDsaSha2_128s.sign,
+  )
+})
