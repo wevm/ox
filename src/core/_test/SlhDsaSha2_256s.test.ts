@@ -150,6 +150,19 @@ describe('createSigner', () => {
   })
   afterAll(() => Wasm.uninstall())
 
+  test('behavior: holds its own copy of a Buffer private key', () => {
+    const buffer = Buffer.from(Hex.toBytes(privateKey))
+    const signer = SlhDsaSha2_256s.createSigner({ privateKey: buffer })
+    const signature = signer.sign({ payload })
+    signer.close()
+    expect(Hex.fromBytes(buffer)).toBe(privateKey)
+
+    const other = SlhDsaSha2_256s.createSigner({ privateKey: buffer })
+    buffer.fill(0)
+    expect(other.sign({ payload })).toBe(signature)
+    other.close()
+  })
+
   test('behavior: signs like sign, from a private key or its seed', () => {
     const fromKey = SlhDsaSha2_256s.createSigner({ privateKey })
     const fromSeed = SlhDsaSha2_256s.createSigner({ seed })

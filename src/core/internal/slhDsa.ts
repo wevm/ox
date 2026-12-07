@@ -123,7 +123,7 @@ export function createPrimitives(
       const secretKey =
         'seed' in key
           ? primitives.keygen(key.seed).secretKey
-          : key.privateKey.slice()
+          : Uint8Array.from(key.privateKey)
       return {
         close() {
           secretKey.fill(0)
