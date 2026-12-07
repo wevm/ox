@@ -60,6 +60,29 @@ int ox_mldsa44_verify(
     uint32_t,
     const uint8_t *
 );
+int ox_slhdsa_keygen(uint32_t, const uint8_t *, uint8_t *, uint8_t *);
+int ox_slhdsa_sign(
+    uint32_t,
+    const uint8_t *,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    uint32_t,
+    const uint8_t *,
+    uint8_t *
+);
+int ox_slhdsa_verify(
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    const uint8_t *,
+    uint32_t,
+    uint32_t,
+    const uint8_t *
+);
 void ox_mnemonic_to_seed(
     const uint8_t *, uint32_t, const uint8_t *, uint32_t, uint8_t *);
 void ox_pbkdf2_sha256(
@@ -432,6 +455,89 @@ static void run_mldsa44_verify(void *opaque) {
     );
 }
 
+// One parameter set of the slhdsa-c artifact, sized for SHAKE-256s (n = 32).
+struct slhdsa_context {
+    uint32_t set;
+    uint32_t n;
+    uint32_t signature_size;
+    uint8_t seed[96];
+    uint8_t secret_key[128];
+    uint8_t public_key[64];
+    uint8_t payload[32];
+    uint8_t random[32];
+    uint8_t signature[29792];
+    uint8_t output[29792];
+    int valid;
+};
+
+static void run_slhdsa_keygen(void *opaque) {
+    struct slhdsa_context *context = opaque;
+    CHECK(ox_slhdsa_keygen(
+        context->set, context->seed, context->output, context->output + 128));
+}
+
+static void run_slhdsa_sign(void *opaque) {
+    struct slhdsa_context *context = opaque;
+    CHECK(ox_slhdsa_sign(
+        context->set,
+        context->secret_key,
+        context->payload,
+        sizeof(context->payload),
+        NULL,
+        0,
+        0,
+        context->random,
+        context->output
+    ));
+}
+
+static void run_slhdsa_verify(void *opaque) {
+    struct slhdsa_context *context = opaque;
+    context->valid = ox_slhdsa_verify(
+        context->set,
+        context->signature,
+        context->signature_size,
+        context->payload,
+        sizeof(context->payload),
+        NULL,
+        0,
+        0,
+        context->public_key
+    );
+}
+
+static void bench_slhdsa(
+    const char *name,
+    struct slhdsa_context *context,
+    double warmup_ms,
+    double budget_ms,
+    unsigned int repeat_count
+) {
+    char primitive[64];
+    const uint32_t n = context->n;
+
+    fill(context->seed, 3 * n, 97);
+    fill(context->payload, sizeof(context->payload), 251);
+    fill(context->random, n, 53);
+    CHECK(ox_slhdsa_keygen(
+        context->set, context->seed, context->secret_key,
+        context->public_key));
+    run_slhdsa_sign(context);
+    memcpy(context->signature, context->output, context->signature_size);
+    run_slhdsa_verify(context);
+    CHECK(context->valid);
+
+    snprintf(primitive, sizeof(primitive), "%s.keygen", name);
+    row_batch(primitive, 3 * n, run_slhdsa_keygen, context, 1,
+        warmup_ms, budget_ms, repeat_count);
+    snprintf(primitive, sizeof(primitive), "%s.sign", name);
+    row_batch(primitive, 32, run_slhdsa_sign, context, 1,
+        warmup_ms, budget_ms, repeat_count);
+    snprintf(primitive, sizeof(primitive), "%s.verify", name);
+    row_batch(primitive, 32, run_slhdsa_verify, context, 1,
+        warmup_ms, budget_ms, repeat_count);
+}
+
 struct pbkdf2_context {
     uint8_t password[16];
     uint8_t salt[36];
@@ -736,6 +842,27 @@ int main(void) {
     row("mldsa44.sign", 32, run_mldsa44_sign, &mldsa44,
         warmup_ms, budget_ms, repeat_count);
     row("mldsa44.verify", 32, run_mldsa44_verify, &mldsa44,
+        warmup_ms, budget_ms, repeat_count);
+
+    static struct slhdsa_context slhdsa_sha2_128s = {
+        .n = 16, .set = 0, .signature_size = 7856,
+    };
+    bench_slhdsa("slhDsaSha2_128s", &slhdsa_sha2_128s,
+        warmup_ms, budget_ms, repeat_count);
+    static struct slhdsa_context slhdsa_shake_256s = {
+        .n = 32, .set = 1, .signature_size = 29792,
+    };
+    bench_slhdsa("slhDsaShake256s", &slhdsa_shake_256s,
+        warmup_ms, budget_ms, repeat_count);
+    static struct slhdsa_context slhdsa_shake_128s = {
+        .n = 16, .set = 2, .signature_size = 7856,
+    };
+    bench_slhdsa("slhDsaShake128s", &slhdsa_shake_128s,
+        warmup_ms, budget_ms, repeat_count);
+    static struct slhdsa_context slhdsa_sha2_256s = {
+        .n = 32, .set = 3, .signature_size = 29792,
+    };
+    bench_slhdsa("slhDsaSha2_256s", &slhdsa_sha2_256s,
         warmup_ms, budget_ms, repeat_count);
 
     struct pbkdf2_context pbkdf2 = {0};

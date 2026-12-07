@@ -27,6 +27,10 @@ import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
 import * as mnemonic from '../src/core/internal/mnemonic.js'
 import * as p256 from '../src/core/internal/p256.js'
 import * as secp256k1 from '../src/core/internal/secp256k1.js'
+import * as slhDsaSha2_128s from '../src/core/internal/slhDsaSha2_128s.js'
+import * as slhDsaSha2_256s from '../src/core/internal/slhDsaSha2_256s.js'
+import * as slhDsaShake128s from '../src/core/internal/slhDsaShake128s.js'
+import * as slhDsaShake256s from '../src/core/internal/slhDsaShake256s.js'
 import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
 import { engine as wasmEngine } from '../src/wasm/Engine.js'
@@ -159,6 +163,7 @@ const cTargetNames = new Set([
   'mldsa44',
   'scrypt',
   'secp256k1',
+  'slhdsa',
 ])
 const cSourceOverrides = {
   'wasm/src/blake3.c': 'bench/native/blake3.c',
@@ -168,6 +173,7 @@ const cSourceOverrides = {
   'wasm/src/ox_rt.c': 'bench/native/runtime.c',
   'wasm/src/scrypt.c': 'bench/native/scrypt.c',
   'wasm/src/secp256k1.c': 'bench/native/secp256k1.c',
+  'wasm/src/slhdsa.c': 'bench/native/slhdsa.c',
 } as const
 const cTargets: readonly Target[] = wasmTargets.filter((target) =>
   cTargetNames.has(target.name),
@@ -185,7 +191,10 @@ function c() {
   const includes = [
     '-Iwasm/src',
     ...cTargets.flatMap((target) =>
-      (target.includes ?? []).map((include) => `-I${include}`),
+      (target.includes ?? [])
+        // The host's libc replaces the freestanding WASM headers.
+        .filter((include) => include !== 'wasm/shim')
+        .map((include) => `-I${include}`),
     ),
   ]
   const sources = cTargets
@@ -532,6 +541,49 @@ sync(
   { cKey: 'mldsa44.verify:32' },
 )
 
+// SLH-DSA signing takes hundreds of milliseconds per call in every engine, so
+// each sign and verify runs once per batch. Signing is hedged: node:crypto
+// draws its own randomness and implements no other variant, and FIPS 205
+// signing costs the same with either randomizer.
+for (const [slot, slh, key, n] of [
+  ['SlhDsaSha2_128s', slhDsaSha2_128s, 'slhDsaSha2_128s', 16],
+  ['SlhDsaShake128s', slhDsaShake128s, 'slhDsaShake128s', 16],
+  ['SlhDsaSha2_256s', slhDsaSha2_256s, 'slhDsaSha2_256s', 32],
+  ['SlhDsaShake256s', slhDsaShake256s, 'slhDsaShake256s', 32],
+] as const) {
+  const seed = bytes(3 * n, 97)
+  const { publicKey, secretKey } = slh.keygen(seed)
+  const signOptions = { extraEntropy: true } as const
+  const signature = slh.sign(payload, secretKey, signOptions)
+
+  sync(slot, 'getPublicKey', `${4 * n} B private key`, () =>
+    slh.getPublicKey(secretKey),
+  )
+  sync(slot, 'keygen', `${3 * n} B seed`, () => slh.keygen(seed), {
+    batch: 1,
+    cKey: `${key}.keygen:${3 * n}`,
+  })
+  // C has no RNG binding; its row is the keygen that follows the random seed.
+  sync(slot, 'randomSecretKey', `${4 * n} B key`, slh.randomSecretKey, {
+    batch: 1,
+    cKey: `${key}.keygen:${3 * n}`,
+  })
+  sync(
+    slot,
+    'sign',
+    '32 B message, hedged',
+    () => slh.sign(payload, secretKey, signOptions),
+    { batch: 1, cKey: `${key}.sign:32` },
+  )
+  sync(
+    slot,
+    'verify',
+    '32 B message',
+    () => slh.verify(signature, payload, publicKey, {}),
+    { batch: 1, cKey: `${key}.verify:32` },
+  )
+}
+
 const phrase =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
 
@@ -646,6 +698,7 @@ for (const [slot, primitives] of Object.entries(engineContract.primitives))
     )
       throw new Error(`Missing benchmark for ${slot}.${primitive}`)
 
+// Node before 24.8 has no SLH-DSA, so its rows then report `n/a`.
 const node = await nodeEngine()
 const [wasmAggregate, wasmKeystore] = await Promise.all([
   wasmEngine(),
