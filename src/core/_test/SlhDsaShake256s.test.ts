@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { Bytes, Hex, SlhDsaShake256s } from 'ox'
-import { describe, expect, test } from 'vitest'
+import { afterAll, beforeAll, describe, expect, test } from 'vitest'
+import * as Wasm from '../../wasm/SlhDsaShake256s.js'
 
 const seed =
   '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
@@ -116,5 +117,79 @@ describe('SlhDsaShake256s', () => {
         privateKey,
       }),
     ).toThrow(SlhDsaShake256s.InvalidExtraEntropySizeError)
+  })
+})
+
+// Signers wrap the installed engine, so these tests sign through ox/wasm.
+describe('createSigner', () => {
+  beforeAll(async () => {
+    await Wasm.install()
+  })
+  afterAll(() => Wasm.uninstall())
+
+  test('behavior: holds its own copy of a Buffer private key', () => {
+    const buffer = Buffer.from(Hex.toBytes(privateKey))
+    const signer = SlhDsaShake256s.createSigner({ privateKey: buffer })
+    const signature = signer.sign({ payload })
+    signer.close()
+    expect(Hex.fromBytes(buffer)).toBe(privateKey)
+
+    const other = SlhDsaShake256s.createSigner({ privateKey: buffer })
+    buffer.fill(0)
+    expect(other.sign({ payload })).toBe(signature)
+    other.close()
+  })
+
+  test('behavior: signs like sign, from a private key or its seed', () => {
+    const fromKey = SlhDsaShake256s.createSigner({ privateKey })
+    const fromSeed = SlhDsaShake256s.createSigner({ seed })
+    expect(fromKey.publicKey).toBe(publicKey)
+    expect(fromSeed.publicKey).toBe(publicKey)
+
+    const context = Bytes.fromString('context')
+    for (const options of [{}, { context, prehash: true }] as const) {
+      const signature = SlhDsaShake256s.sign({
+        ...options,
+        payload,
+        privateKey,
+      })
+      expect(fromKey.sign({ ...options, payload })).toBe(signature)
+      expect(fromSeed.sign({ ...options, as: 'Bytes', payload })).toEqual(
+        Hex.toBytes(signature),
+      )
+    }
+    const hedged = fromKey.sign({ extraEntropy: true, payload })
+    expect(
+      SlhDsaShake256s.verify({ payload, publicKey, signature: hedged }),
+    ).toBe(true)
+
+    fromKey.close()
+    fromSeed.close()
+  })
+
+  test('behavior: signing after close throws', () => {
+    const signer = SlhDsaShake256s.createSigner({ privateKey })
+    signer.close()
+    signer.close()
+    expect(() => signer.sign({ payload })).toThrowErrorMatchingInlineSnapshot(
+      `[SlhDsaShake256s.SignerClosedError: Signer is closed.]`,
+    )
+  })
+
+  test('error: invalid inputs', () => {
+    expect(() =>
+      SlhDsaShake256s.createSigner({ privateKey: new Uint8Array(63) }),
+    ).toThrow(SlhDsaShake256s.InvalidPrivateKeySizeError)
+    expect(() =>
+      SlhDsaShake256s.createSigner({ seed: new Uint8Array(31) }),
+    ).toThrow(SlhDsaShake256s.InvalidSeedSizeError)
+    const signer = SlhDsaShake256s.createSigner({ privateKey })
+    expect(() =>
+      signer.sign({ context: new Uint8Array(256), payload }),
+    ).toThrow(SlhDsaShake256s.InvalidContextSizeError)
+    expect(() =>
+      signer.sign({ extraEntropy: new Uint8Array(15), payload }),
+    ).toThrow(SlhDsaShake256s.InvalidExtraEntropySizeError)
+    signer.close()
   })
 })
