@@ -215,7 +215,7 @@ export declare namespace selectApprovals {
     hash: Hex.Hex
     /** Optional serialized unsigned key authorization for SLH-DSA approval verification. */
     keyAuthorization?: Hex.Hex | undefined
-    /** Explicit TIP-1190 HashSLH-DSA payload and context for SLH-DSA owner approvals. */
+    /** Explicit TIP-1190 HashSLH-DSA payload and context for SLH-DSA owner approvals. With `transaction` or `keyAuthorization`, it must equal the signing bytes derived from them. */
     slhDsa?: { context: Bytes.Bytes | Hex.Hex; payload: Hex.Hex } | undefined
     /** Optional serialized unsigned Tempo transaction for SLH-DSA approval verification. */
     transaction?: Hex.Hex | undefined
@@ -586,8 +586,8 @@ async function selectApprovals_internal(
       })
   }
 
-  const slhDsaSign = (() => {
-    if (options.slhDsa) return options.slhDsa
+  // Signing bytes derived from the operation itself.
+  const derived = (() => {
     if (options.transaction) {
       const expectedHash = getHash({
         account: options.account,
@@ -641,6 +641,20 @@ async function selectApprovals_internal(
       })
     }
     return undefined
+  })()
+  const slhDsaSign = (() => {
+    const { slhDsa } = options
+    if (!slhDsa) return derived
+    // An explicit payload must sign the same operation the hash commits to.
+    if (
+      derived &&
+      (!Hex.isEqual(Hex.from(slhDsa.context), Hex.from(derived.context)) ||
+        !Hex.isEqual(Hex.from(slhDsa.payload), Hex.from(derived.payload)))
+    )
+      throw new InvalidApprovalError({
+        reason: 'slhDsa does not match the operation signing bytes',
+      })
+    return slhDsa
   })()
 
   const valid: SelectedApproval[] = []

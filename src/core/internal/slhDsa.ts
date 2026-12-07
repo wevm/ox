@@ -197,7 +197,8 @@ export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
           ? undefined
           : extraEntropy === true
             ? randomBytes(runtimeSigner.signRandBytes)
-            : extraEntropy
+            : // noble 0.4 zeroes the randomizer after signing.
+              extraEntropy.slice()
       if (prehash)
         return getPrehashSigner(prehash).sign(
           privateKey,
