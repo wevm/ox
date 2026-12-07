@@ -72,7 +72,7 @@ const eip8141 = TxEnvelopeEip8141.from({
   sender: '0x1111111111111111111111111111111111111111',
 })
 const serialized8141 =
-  '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0'
+  '0x06e60180941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
 
 test('exports', () => {
   expect(Object.keys(TransactionEnvelope)).toMatchInlineSnapshot(`
@@ -94,6 +94,7 @@ test('exports', () => {
       "InvalidSerializedError",
       "InvalidSerializedTypeError",
       "InvalidTypeError",
+      "MissingToError",
       "TipAboveFeeCapError",
     ]
   `)
@@ -353,7 +354,7 @@ describe('getSignPayload', () => {
       ],
     })
     expect(TransactionEnvelope.getSignPayload(envelope)).toBe(
-      '0x85ec4544ddb227c5425add4b606f71ddfc0852100d14066d0061a1b092bad6d3',
+      '0x95ef85dcc8e6ccd3e51ae7b9493343c5a1231b3801d086c16d30d41e603e3eb3',
     )
     expect(TransactionEnvelope.hash(envelope, { presign: true })).toBe(
       TransactionEnvelope.getSignPayload(envelope),
@@ -371,7 +372,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0xa795b6de44696d46c096aaa3d6401d6eaa21b9b639408c82be7e9e60358e4387',
+      '0x6b1c417359c6a6166ea2bc15f109bce3ba53c37e18e61ee0b054e6e923d63d79',
     )
   })
 

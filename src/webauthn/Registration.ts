@@ -97,6 +97,7 @@ export async function create(
       raw: credential,
     }
   } catch (error) {
+    if (error instanceof CreateFailedError) throw error
     throw new CreateFailedError({
       cause: error as Error,
     })

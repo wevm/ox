@@ -61,7 +61,7 @@ const envelope = TxEnvelopeEip8141.from({
       value: Value.fromEther('0.001'),
     },
   ],
-  maxFeePerGas: Value.fromGwei('10'),
+  maxFee: Value.fromEther('0.01'),
   maxPriorityFeePerGas: Value.fromGwei('1'),
   nonce,
   sender,
@@ -107,8 +107,13 @@ Verification frames cannot be part of an atomic batch.
 
 Create the signature entries before calling `getSignPayload`, including their schemes
 and any explicit signers. An empty `payload`, the default, selects the canonical
-transaction signing hash. Attaching the resulting signature bytes preserves that hash.
-Changing frames, fees, nonce, or signature metadata requires signing again.
+transaction signing hash, which commits to each such signature's byte length but not
+its bytes. Unsigned `secp256k1` and `p256` entries commit to 65 and 128 bytes, so
+attaching the resulting signature preserves that hash. Changing frames, fees, nonce,
+signature metadata, or an `arbitrary` signature's length requires signing again.
+
+`maxFee` is the total budget, in wei, for the transaction's execution, state, and blob
+gas. `maxPriorityFeePerGas` sets the tip per gas within that budget.
 
 Signature entries do not correspond to frames by array position. They form a shared
 list available to account verification logic. `FrameSignature.from` supports
@@ -133,13 +138,14 @@ const envelope = TxEnvelopeEip8141.from({
 })
 ```
 
-Keys must be 1–16 strictly increasing uint256 values. `[0n]` selects the sender's
-legacy account nonce; zero cannot appear with another key. Sequences must be
-nonnegative and less than `2n ** 64n - 1n`. Ox validates these constraints locally;
-the execution client checks each domain's current sequence and account authorization.
+Keys must be at most 16 strictly increasing uint256 values. `[]` selects the sender's
+legacy account nonce. Sequences must be nonnegative 64-bit integers. A sequence of
+`2n ** 64n - 1n` marks non-empty keys single-use and is invalid for `[]`. Ox validates
+these constraints locally; the execution client checks each domain's current sequence
+and account authorization.
 
 Omitting `nonceKeys` preserves the original seven-field EIP-8141 encoding. Explicit
-keys, including `[0n]`, select the eight-field EIP-8250 encoding. Use `[0n]` for the
+keys, including `[]`, select the eight-field EIP-8250 encoding. Use `[]` for the
 legacy nonce domain after activation. Ox does not infer network activation or add
 keys automatically. Both keys and sequence affect transaction and signing hashes.
 
