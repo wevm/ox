@@ -160,6 +160,61 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
     expect(wasm.keygen(secretKey.slice(0, 48)).secretKey).toEqual(secretKey)
   })
 
+  test('behavior: signers match the reference keys and signatures', async () => {
+    const fast = await SlhDsaShake128s.engine({
+      backend: 'fastslhdsa',
+      threads: 2,
+    })
+    const wasm = await Wasm.engine()
+    const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
+    const { publicKey, secretKey } = wasm.keygen(seed)
+    const context = Uint8Array.of(1, 2, 3)
+
+    for (const signer of [
+      fast.signer!({ seed }),
+      fast.signer!({ privateKey: secretKey }),
+    ]) {
+      expect(signer.publicKey).toEqual(publicKey)
+      for (const options of [
+        { extraEntropy: false },
+        { extraEntropy: false },
+        { context, extraEntropy: false, prehash: 'shake256' },
+      ] as const)
+        expect(signer.sign(payload, options)).toEqual(
+          wasm.sign(payload, secretKey, options),
+        )
+      const hedged = signer.sign(payload, { context, extraEntropy: true })
+      expect(wasm.verify(hedged, payload, publicKey, { context })).toBe(true)
+
+      signer.close()
+      expect(() => signer.sign(payload, { extraEntropy: false })).toThrow()
+    }
+  })
+
+  test('error: signers check the private key against PK.root', async () => {
+    const fast = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' })
+    const tampered = privateKey.slice()
+    tampered[63]! ^= 1
+
+    expect(() => fast.signer!({ privateKey: tampered })).toThrow()
+  })
+
+  test('behavior: serves createSigner through the public API', async () => {
+    await SlhDsaShake128s.install({ threads: 2 })
+    const seed = new Uint8Array(32).fill(3)
+    const privateKey = Core.fromSeed(seed)
+    const signer = Core.createSigner({ seed })
+    const signature = signer.sign({ extraEntropy: false, payload })
+
+    expect(signer.publicKey).toBe(Core.getPublicKey({ privateKey }))
+    expect(signature).toBe(
+      Core.sign({ extraEntropy: false, payload, privateKey }),
+    )
+    expect(signer.sign({ extraEntropy: false, payload })).toBe(signature)
+    signer.close()
+    expect(() => signer.sign({ payload })).toThrow(Core.SignerClosedError)
+  })
+
   test('behavior: is the default and serves the public API', async () => {
     const engine = await SlhDsaShake128s.engine()
     expect(Object.keys(engine).sort()).toMatchInlineSnapshot(`
@@ -167,6 +222,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
         "keygen",
         "randomSecretKey",
         "sign",
+        "signer",
         "verify",
       ]
     `)

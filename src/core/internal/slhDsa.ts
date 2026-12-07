@@ -94,7 +94,7 @@ export function createPrimitives(
   publicKeySize: number,
 ) {
   const defaults = createDefaults(signer, publicKeySize)
-  return {
+  const primitives = {
     getPublicKey(privateKey: Uint8Array): Uint8Array {
       return (overrides[slot]?.getPublicKey ?? defaults.getPublicKey)(
         privateKey,
@@ -117,6 +117,23 @@ export function createPrimitives(
         options,
       )
     },
+    signer(key: SignerKey): Signer {
+      const signer = overrides[slot]?.signer
+      if (signer) return signer(key)
+      const secretKey =
+        'seed' in key
+          ? primitives.keygen(key.seed).secretKey
+          : key.privateKey.slice()
+      return {
+        close() {
+          secretKey.fill(0)
+        },
+        publicKey: secretKey.slice(secretKey.length - publicKeySize),
+        sign(payload, options) {
+          return primitives.sign(payload, secretKey, options)
+        },
+      }
+    },
     verify(
       signature: Uint8Array,
       payload: Uint8Array,
@@ -131,6 +148,30 @@ export function createPrimitives(
       )
     },
   }
+  return primitives
+}
+
+/**
+ * Key a {@link Signer} holds: a private key, or a FIPS 205 key generation seed
+ * (`SK.seed || SK.prf || PK.seed`).
+ *
+ * @internal
+ */
+export type SignerKey = { privateKey: Uint8Array } | { seed: Uint8Array }
+
+/**
+ * One key prepared for repeated signing. An engine checks the key and builds
+ * its signing state once instead of on every `sign`; `close` wipes it.
+ *
+ * @internal
+ */
+export type Signer = {
+  /** Wipes the key and releases the engine's signing state. */
+  close(): void
+  /** Public key (`PK.seed || PK.root`). */
+  publicKey: Uint8Array
+  /** Signs `payload` with the held key. */
+  sign(payload: Uint8Array, options: SignOptions): Uint8Array
 }
 
 /** Options every SLH-DSA `sign` primitive takes. @internal */
