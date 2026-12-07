@@ -31,3 +31,10 @@ test('the Node namespace exposes the public SlhDsaSha2_128s API', () => {
     core_SlhDsaSha2_128s.sign,
   )
 })
+
+test('threads applies to fastslhdsa only', () => {
+  NodeSlhDsaSha2_128s.engine({ threads: 'auto' })
+  NodeSlhDsaSha2_128s.engine({ backend: 'fastslhdsa', threads: 4 })
+  // @ts-expect-error node:crypto signs on one thread.
+  NodeSlhDsaSha2_128s.engine({ backend: 'node:crypto', threads: 4 })
+})

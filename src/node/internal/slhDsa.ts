@@ -165,13 +165,13 @@ export declare namespace engine {
  * @internal
  */
 export async function select(
-  parameters: Parameters & fastslhdsa.Parameters,
+  parameters: Parameters & Omit<fastslhdsa.Parameters, 'threads'>,
   options: select.Options,
 ): Promise<select.ReturnType> {
-  const { backend } = options
+  const { backend, threads = 1 } = options
   const { fallback, name, set } = parameters
   if (backend !== 'node:crypto') {
-    const slot = await fastslhdsa.engine({ fallback, set })
+    const slot = await fastslhdsa.engine({ fallback, set, threads })
     if (slot) return slot
     if (backend === 'fastslhdsa')
       throw new UnsupportedError({ backend: 'fastslhdsa', name })
@@ -181,13 +181,27 @@ export async function select(
 
 export declare namespace select {
   /** Options for {@link select}. */
-  type Options = {
-    /**
-     * Implementation to use. By default fastslhdsa when it is installed,
-     * otherwise `node:crypto`.
-     */
-    backend?: Backend | undefined
-  }
+  type Options =
+    | {
+        /**
+         * Implementation to use. By default fastslhdsa when it is installed,
+         * otherwise `node:crypto`.
+         */
+        backend?: 'fastslhdsa' | undefined
+        /**
+         * Threads each fastslhdsa signature uses, from 1 to 16, or `'auto'`
+         * for `min(logical CPUs, 8)`. The calling thread counts as one.
+         *
+         * @default 1
+         */
+        threads?: fastslhdsa.Threads | undefined
+      }
+    | {
+        /** Implementation to use. */
+        backend: 'node:crypto'
+        /** `node:crypto` signs on one thread. */
+        threads?: undefined
+      }
 
   /** Every SLH-DSA primitive the chosen implementation provides. */
   type ReturnType = engine.ReturnType & {
