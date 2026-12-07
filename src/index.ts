@@ -2576,6 +2576,12 @@ export * as Siwe from './core/Siwe.js'
  */
 export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
 /**
+ * Utilities for working with SLH-DSA-SHA2-256s (FIPS 205) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_256s from './core/SlhDsaSha2_256s.js'
+/**
  * Utilities for working with SLH-DSA-SHAKE-128s (FIPS 205) post-quantum signatures and key pairs.
  *
  * @category Crypto
