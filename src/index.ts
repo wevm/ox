@@ -2569,16 +2569,37 @@ export * as Signature from './core/Signature.js'
  * @category Sign-In with Ethereum (EIP-4361)
  */
 export * as Siwe from './core/Siwe.js'
-
+/**
+ * Utilities for working with SLH-DSA-SHA2-128s (FIPS 205) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
+/**
+ * Utilities for working with SLH-DSA-SHA2-256s (FIPS 205) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as SlhDsaSha2_256s from './core/SlhDsaSha2_256s.js'
+/**
+ * Utilities for working with SLH-DSA-SHAKE-128s (FIPS 205) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as SlhDsaShake128s from './core/SlhDsaShake128s.js'
+/**
+ * Utilities for working with SLH-DSA-SHAKE-256s (FIPS 205) post-quantum signatures and key pairs.
+ *
+ * @category Crypto
+ */
+export * as SlhDsaShake256s from './core/SlhDsaShake256s.js'
 export * as Solidity from './core/Solidity.js'
-
 /**
  * Utilities & types for working with **State Overrides**.
  *
  * @category Execution Spec
  */
 export * as StateOverrides from './core/StateOverrides.js'
-
 /**
  * Utilities & types for working with **Transactions** as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/transaction.yaml)
  *
@@ -3512,7 +3533,6 @@ export * as TxEnvelopeEip8141 from './core/TxEnvelopeEip8141.js'
  * @category Transaction Envelopes
  */
 export * as TxEnvelopeLegacy from './core/TxEnvelopeLegacy.js'
-
 /**
  * Utility functions for working with [EIP-712 Typed Data](https://eips.ethereum.org/EIPS/eip-712)
  *
@@ -3562,14 +3582,12 @@ export * as TxEnvelopeLegacy from './core/TxEnvelopeLegacy.js'
  * @category Signed & Typed Data
  */
 export * as TypedData from './core/TypedData.js'
-
 /**
  * Utilities & types for working with [EIP-191 Validator Data](https://eips.ethereum.org/EIPS/eip-191#0x00)
  *
  * @category Signed & Typed Data
  */
 export * as ValidatorData from './core/ValidatorData.js'
-
 /**
  * Utility functions for displaying and parsing Ethereum Values as defined under **2.1. Value** in the [Ethereum Yellow Paper](https://ethereum.github.io/yellowpaper/paper.pdf)
  *
@@ -3591,7 +3609,6 @@ export * as ValidatorData from './core/ValidatorData.js'
  * @category Data
  */
 export * as Value from './core/Value.js'
-
 /**
  * Utility functions for [NIST P256](https://csrc.nist.gov/csrc/media/events/workshop-on-elliptic-curve-cryptography-standards/documents/papers/session6-adalier-mehmet.pdf) ECDSA cryptography using the [Web Authentication API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Authentication_API)
  *
@@ -3673,7 +3690,6 @@ export * as Value from './core/Value.js'
  * @category Crypto
  */
 export * as WebAuthnP256 from './core/WebAuthnP256.js'
-
 /**
  * Utility functions for [NIST P256](https://csrc.nist.gov/csrc/media/events/workshop-on-elliptic-curve-cryptography-standards/documents/papers/session6-adalier-mehmet.pdf) ECDSA cryptography using the [Web Crypto API](https://developer.mozilla.org/en-US/docs/Web/API/Web_Crypto_API)
  *
@@ -3738,14 +3754,12 @@ export * as WebAuthnP256 from './core/WebAuthnP256.js'
  * @category Crypto
  */
 export * as WebCryptoP256 from './core/WebCryptoP256.js'
-
 /**
  * Utilities & types for working with Withdrawals as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/withdrawal.yaml)
  *
  * @category Execution Spec
  */
 export * as Withdrawal from './core/Withdrawal.js'
-
 /**
  * Utilities for working with X25519 elliptic curve Diffie-Hellman key agreement.
  *
