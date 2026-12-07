@@ -26,9 +26,13 @@
     "eventemitter3": "5.0.1"
   },
   "peerDependencies": {
+    "fastslhdsa": "^0.1.0",
     "typescript": ">=5.4.0"
   },
   "peerDependenciesMeta": {
+    "fastslhdsa": {
+      "optional": true
+    },
     "typescript": {
       "optional": true
     }

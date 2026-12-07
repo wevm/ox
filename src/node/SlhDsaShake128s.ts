@@ -7,16 +7,24 @@ export { UnsupportedError } from './internal/slhDsa.js'
 
 /**
  * Creates Node.js implementations of selected [`SlhDsaShake128s`](/api/SlhDsaShake128s)
- * primitives, backed by OpenSSL through `node:crypto`, without installing them.
+ * primitives, without installing them.
  *
- * Node signs only with its own randomness, so this engine always signs hedged,
- * even when `extraEntropy` is `false` (the default): signatures verify
- * everywhere but are not reproducible. Pure `sign` and `verify` run in OpenSSL.
- * Explicit entropy bytes and HashSLH-DSA stay on Ox's default implementation,
- * as do seeded key generation and public key extraction.
+ * By default it uses [fastslhdsa](https://github.com/gakonst/fastslhdsa), an
+ * optional peer dependency, when it is installed, and OpenSSL through
+ * `node:crypto` otherwise. Set `backend` to pick one.
  *
- * Requires Node.js 24.8 or later built with OpenSSL 3.5 or later; elsewhere the
- * promise rejects with `UnsupportedError`.
+ * - **fastslhdsa** implements seeded key generation, deterministic and hedged
+ *   signing, and HashSLH-DSA. Only explicit entropy bytes stay on Ox's default
+ *   implementation.
+ * - **`node:crypto`** signs only with its own randomness, so it always signs
+ *   hedged, even when `extraEntropy` is `false` (the default): signatures verify
+ *   everywhere but are not reproducible. Explicit entropy bytes and HashSLH-DSA
+ *   stay on Ox's default implementation, as do seeded key generation and public
+ *   key extraction. It requires Node.js 24.8 or later built with OpenSSL 3.5 or
+ *   later.
+ *
+ * Rejects with `UnsupportedError` when the selected implementation, or neither,
+ * is available.
  *
  * @example
  * ```ts twoslash
@@ -25,33 +33,44 @@ export { UnsupportedError } from './internal/slhDsa.js'
  * const engine = await SlhDsaShake128s.engine()
  * ```
  *
+ * @param options - Options.
  * @returns The Node.js implementation of part of the `SlhDsaShake128s` primitives.
  */
-export function engine(): Promise<engine.ReturnType> {
-  return slhDsa.engine({
-    fallback: createDefaults(noble, 32),
-    n: 16,
-    name: 'SLH-DSA-SHAKE-128s',
-    oid: 0x1a,
-    signatureSize: 7856,
-    type: 'slh-dsa-shake-128s',
-  })
+export function engine(
+  options: engine.Options = {},
+): Promise<engine.ReturnType> {
+  return slhDsa.select(
+    {
+      fallback: createDefaults(noble, 32),
+      n: 16,
+      name: 'SLH-DSA-SHAKE-128s',
+      oid: 0x1a,
+      set: 'SHAKE_128S',
+      signatureSize: 7856,
+      type: 'slh-dsa-shake-128s',
+    },
+    options,
+  )
 }
 
 export declare namespace engine {
-  /** Every `SlhDsaShake128s` primitive this module implements. */
-  type ReturnType = slhDsa.engine.ReturnType
+  /** Options for {@link engine}. */
+  type Options = slhDsa.select.Options
+
+  /** Every `SlhDsaShake128s` primitive the chosen implementation provides. */
+  type ReturnType = slhDsa.select.ReturnType
 
   type ErrorType = slhDsa.UnsupportedError | Errors.GlobalErrorType
 }
 
 /**
- * Routes every later [`SlhDsaShake128s`](/api/SlhDsaShake128s) random key generation,
- * signature (always hedged), and pure verification through `node:crypto`, including
- * calls made through `ox` by other libraries.
+ * Routes every later [`SlhDsaShake128s`](/api/SlhDsaShake128s) operation that the
+ * chosen implementation provides through it, including calls made through `ox`
+ * by other libraries: fastslhdsa when it is installed, otherwise `node:crypto`
+ * (see {@link engine}).
  *
  * Call this once, during startup. Rejects with `UnsupportedError`, and leaves
- * the current implementation in place, where `node:crypto` lacks SLH-DSA.
+ * the current implementation in place, when no implementation is available.
  *
  * @example
  * ```ts twoslash
@@ -67,11 +86,14 @@ export declare namespace engine {
  * })
  * ```
  */
-export async function install(): Promise<void> {
-  overrides.SlhDsaShake128s = await engine()
+export async function install(options: install.Options = {}): Promise<void> {
+  overrides.SlhDsaShake128s = await engine(options)
 }
 
 export declare namespace install {
+  /** Options for {@link install}. */
+  type Options = engine.Options
+
   type ErrorType = engine.ErrorType
 }
 
