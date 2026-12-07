@@ -19,8 +19,59 @@ trade slow signing for short signatures:
 | [`SlhDsaSha2_256s`](/api/SlhDsaSha2_256s)    | SHA-2    | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
 | [`SlhDsaShake256s`](/api/SlhDsaShake256s)    | SHAKE    | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
 
-All four modules share one API. Signing takes seconds in JavaScript, so production signers
-should install a faster [engine](#speed-up-signing-with-an-engine).
+All four modules share one API.
+
+## Set Up an Engine
+
+SLH-DSA signing takes seconds per signature in JavaScript. Install an
+[engine](/guides/runtime/engines) once during startup: every later SLH-DSA call, including calls
+other libraries make through `ox`, then runs on it, with no change to the calling code. The
+examples in this guide use fastslhdsa.
+
+:::info
+**Engines replace the implementation, not the API.** Ox tests every engine against the same
+signature vectors, so deterministic signatures are byte-identical across engines (OpenSSL,
+below, only signs hedged). See [WASM & Engines](/guides/runtime/engines) for how engines install,
+merge, and fall back.
+:::
+
+### Node.js: fastslhdsa
+
+[`FastSlhDsa`](/node/crypto/FastSlhDsa) from `ox/node` backs all four parameter sets with the
+native [fastslhdsa](https://github.com/gakonst/fastslhdsa) addon, the fastest option. It is an
+optional peer dependency that isn't on npm yet and builds with Zig 0.17.1:
+
+```bash
+pip install ziglang==0.17.1
+pnpm add "github:gakonst/fastslhdsa#path:/bindings/node"
+```
+
+```ts twoslash
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' }) // [!code hl]
+```
+
+`threads` (1 to 16, or `'auto'` for `min(logical CPUs, 8)`, default 1) spreads each signature
+across threads; key generation and verification always run on the calling thread.
+`FastSlhDsa.install()` rejects with `FastSlhDsa.UnsupportedError` when fastslhdsa is missing,
+and if you also call `Engine.install()` from `ox/node`, call `FastSlhDsa.install()` after it.
+
+### Browsers and Other Runtimes: WASM
+
+`ox/wasm` runs everywhere WebAssembly does and gives the same signatures as the default:
+
+```ts twoslash
+import { Engine } from 'ox/wasm'
+
+await Engine.install()
+```
+
+### Node.js without fastslhdsa: OpenSSL
+
+`Engine.install()` from `ox/node` uses OpenSSL through `node:crypto` on Node.js 24.8 or later.
+OpenSSL draws its own randomness, so it always signs hedged, even when `extraEntropy` is
+`false`, and its signatures are not reproducible.
 
 ## Recipes
 
@@ -32,6 +83,9 @@ should install a faster [engine](#speed-up-signing-with-an-engine).
 
 ```ts twoslash
 import { SlhDsaShake128s } from 'ox'
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' })
 
 const { privateKey, publicKey } = SlhDsaShake128s.createKeyPair()
 
@@ -59,6 +113,9 @@ across sets.
 
 ```ts twoslash
 import { SlhDsaShake128s } from 'ox'
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' })
 
 const privateKey = SlhDsaShake128s.fromSeed(
   '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
@@ -72,6 +129,9 @@ replayed in another. Pass the same `context` to both `sign` and `verify`.
 
 ```ts twoslash
 import { Hex, SlhDsaShake128s } from 'ox'
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' })
 
 const { privateKey, publicKey } = SlhDsaShake128s.createKeyPair()
 
@@ -100,6 +160,9 @@ Pass `prehash` to sign a digest of the payload instead of the payload itself (Ha
 
 ```ts twoslash
 import { SlhDsaShake128s } from 'ox'
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' })
 
 const { privateKey, publicKey } = SlhDsaShake128s.createKeyPair()
 
@@ -121,11 +184,14 @@ const verified = SlhDsaShake128s.verify({
 ### Sign Repeatedly with One Key
 
 [`SlhDsaShake128s.createSigner`](/api/SlhDsaShake128s/createSigner) holds one key for repeated
-signing. Engines that keep per-key state, such as fastslhdsa, check the key and build that
-state once per signer instead of on every signature. Call `close` to wipe the key.
+signing. With fastslhdsa, a signer checks the key and builds its multi-threaded signing state
+once instead of on every signature. Call `close` to wipe the key.
 
 ```ts twoslash
 import { SlhDsaShake128s } from 'ox'
+import { FastSlhDsa } from 'ox/node'
+
+await FastSlhDsa.install({ threads: 'auto' })
 
 const signer = SlhDsaShake128s.createSigner({
   seed: '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f',
@@ -136,41 +202,6 @@ const second = signer.sign({ payload: '0xcafebabe' })
 
 signer.close()
 ```
-
-### Speed Up Signing with an Engine
-
-The default JavaScript implementation is slow to sign: seconds per signature for the 128s sets
-and more for the 256s sets. Install an [engine](/guides/runtime/engines) during startup and
-every later call, including calls other libraries make through `ox`, uses it.
-
-[`ox/wasm`](/guides/runtime/engines#install-the-wasm-engine) runs everywhere WebAssembly does
-and gives the same signatures as the default:
-
-```ts twoslash
-// @noErrors
-import { Engine } from 'ox/wasm'
-
-await Engine.install()
-```
-
-In Node.js, [`FastSlhDsa`](/node/crypto/FastSlhDsa) uses the native
-[fastslhdsa](https://github.com/gakonst/fastslhdsa) addon, the fastest option, and can sign on
-several threads. It is an optional peer dependency that builds with Zig 0.17.1:
-
-```bash
-pnpm add "github:gakonst/fastslhdsa#path:/bindings/node"
-```
-
-```ts twoslash
-// @noErrors
-import { FastSlhDsa } from 'ox/node'
-
-await FastSlhDsa.install({ threads: 'auto' })
-```
-
-Without fastslhdsa, the Node engine from `ox/node` uses OpenSSL through `node:crypto` on
-Node.js 24.8 or later. OpenSSL draws its own randomness, so it always signs hedged, even when
-`extraEntropy` is `false`.
 
 ## Best Practices
 
