@@ -115,8 +115,9 @@ export * as P256 from './P256.js'
 
 /**
  * Ox's SLH-DSA-SHA2-128s API and its Node.js engine primitives, backed by
- * OpenSSL through `node:crypto`. Signs with fresh randomness. Requires Node.js
- * 24.8 or later.
+ * fastslhdsa when it is installed (an optional peer dependency), otherwise
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness.
  *
  * @example
  * ```ts twoslash
@@ -140,8 +141,9 @@ export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
 
 /**
  * Ox's SLH-DSA-SHA2-256s API and its Node.js engine primitives, backed by
- * OpenSSL through `node:crypto`. Signs with fresh randomness. Requires Node.js
- * 24.8 or later.
+ * fastslhdsa when it is installed (an optional peer dependency), otherwise
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness.
  *
  * @example
  * ```ts twoslash
@@ -165,8 +167,9 @@ export * as SlhDsaSha2_256s from './SlhDsaSha2_256s.js'
 
 /**
  * Ox's SLH-DSA-SHAKE-128s API and its Node.js engine primitives, backed by
- * OpenSSL through `node:crypto`. Signs with fresh randomness. Requires Node.js
- * 24.8 or later.
+ * fastslhdsa when it is installed (an optional peer dependency), otherwise
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness.
  *
  * @example
  * ```ts twoslash
@@ -190,8 +193,9 @@ export * as SlhDsaShake128s from './SlhDsaShake128s.js'
 
 /**
  * Ox's SLH-DSA-SHAKE-256s API and its Node.js engine primitives, backed by
- * OpenSSL through `node:crypto`. Signs with fresh randomness. Requires Node.js
- * 24.8 or later.
+ * fastslhdsa when it is installed (an optional peer dependency), otherwise
+ * OpenSSL through `node:crypto` (Node.js 24.8 or later), which signs with
+ * fresh randomness.
  *
  * @example
  * ```ts twoslash

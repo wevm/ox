@@ -53,6 +53,32 @@ jobs:
         env:
           VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
 
+  test-fastslhdsa:
+    name: Test Runtime (fastslhdsa)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Clone repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          submodules: 'recursive'
+
+      - name: Install dependencies
+        uses: ./.github/actions/install-dependencies
+
+      - name: Install Zig
+        run: python3 -m pip install --user --break-system-packages ziglang==0.17.1
+
+      - name: Install fastslhdsa
+        run: pnpm fastslhdsa:setup
+
+      - name: Run tests
+        run: pnpm test --project core --bail=1 src/node
+        env:
+          FASTSLHDSA: '1'
+          SKIP_GLOBAL_SETUP: '1'
+
   test-frames:
     name: Test Runtime (tmp_frames)
     runs-on: ubuntu-latest

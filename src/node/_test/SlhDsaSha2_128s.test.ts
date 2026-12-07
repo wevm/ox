@@ -40,7 +40,7 @@ const digests = [
 ]
 
 // Node.js before 24.8 has no SLH-DSA in node:crypto.
-const supported = await SlhDsaSha2_128s.engine().then(
+const supported = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' }).then(
   () => true,
   () => false,
 )
@@ -52,7 +52,7 @@ type Options = {
 
 describe.runIf(supported)('engine', () => {
   test('behavior: exposes the primitives node:crypto implements', async () => {
-    const engine = await SlhDsaSha2_128s.engine()
+    const engine = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
 
     expect(Object.keys(engine).sort()).toMatchInlineSnapshot(`
       [
@@ -64,7 +64,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: verifies the noble signature vectors', async () => {
-    const node = await SlhDsaSha2_128s.engine()
+    const node = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
     const wasm = await Wasm.engine()
     const signatures = vectors.map(([message, options]) =>
       wasm.sign(message, keys.secretKey, { extraEntropy: false, ...options }),
@@ -94,7 +94,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: hedged signatures verify under every engine', async () => {
-    const node = await SlhDsaSha2_128s.engine()
+    const node = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
     const wasm = await Wasm.engine()
 
     for (const [i, [message, options]] of vectors.slice(0, 4).entries()) {
@@ -127,7 +127,7 @@ describe.runIf(supported)('engine', () => {
     'behavior: signs with explicit entropy on the default implementation',
     { timeout: 60_000 },
     async () => {
-      const node = await SlhDsaSha2_128s.engine()
+      const node = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
       const options = { extraEntropy: new Uint8Array(16).fill(9) }
 
       expect(
@@ -137,7 +137,7 @@ describe.runIf(supported)('engine', () => {
   )
 
   test('behavior: random secret keys are valid and distinct', async () => {
-    const node = await SlhDsaSha2_128s.engine()
+    const node = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
     const wasm = await Wasm.engine()
     const a = node.randomSecretKey()
     const b = node.randomSecretKey()
@@ -147,7 +147,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: installs through Engine and serves the public API', async () => {
-    const node = await SlhDsaSha2_128s.engine()
+    const node = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
     const privateKey = Core.fromPrf(new Uint8Array(32), { as: 'Bytes' })
     const publicKey = Core.getPublicKey({ privateKey })
 
@@ -162,7 +162,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('error: rejects invalid key sizes', async () => {
-    const engine = await SlhDsaSha2_128s.engine()
+    const engine = await SlhDsaSha2_128s.engine({ backend: 'node:crypto' })
 
     expect(() =>
       engine.sign(payload, new Uint8Array(63), { extraEntropy: true }),
@@ -191,7 +191,138 @@ describe('unsupported runtimes', () => {
     ).rejects.toThrowErrorMatchingInlineSnapshot(`
       [SlhDsa.UnsupportedError: node:crypto in this runtime does not support SLH-DSA-SHA2-128s.
 
-      SLH-DSA needs Node.js 24.8 or later, built with OpenSSL 3.5 or later.]
+      SLH-DSA needs Node.js 24.8 or later, built with OpenSSL 3.5 or later, or the optional fastslhdsa peer dependency.]
+    `)
+  })
+})
+
+// fastslhdsa is an optional peer dependency (`pnpm fastslhdsa:setup`).
+// `FASTSLHDSA=1`, set by its CI job, runs its tests even when it fails to load.
+const fastslhdsa =
+  process.env.FASTSLHDSA === '1' ||
+  (await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' }).then(
+    () => true,
+    () => false,
+  ))
+
+describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
+  test('behavior: signs and verifies the noble signature vectors', async () => {
+    const fast = await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })
+    const signatures = vectors.map(([message, options]) =>
+      fast.sign(message, keys.secretKey, { extraEntropy: false, ...options }),
+    )
+
+    expect(
+      signatures.map((signature) => Hash.sha256(signature, { as: 'Hex' })),
+    ).toEqual(digests)
+    for (const [i, [message, options]] of vectors.entries()) {
+      const { context, prehash } = options as Options
+      expect(
+        fast.verify(signatures[i]!, message, keys.publicKey, {
+          context,
+          prehash,
+        }),
+      ).toBe(true)
+    }
+  })
+
+  test('behavior: matches the reference keys and deterministic signatures', async () => {
+    const fast = await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })
+    const wasm = await Wasm.engine()
+    const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
+    const reference = wasm.keygen(seed)
+    expect(fast.keygen!(seed)).toEqual(reference)
+
+    const { secretKey } = reference
+    for (const options of [
+      { extraEntropy: false },
+      { context, extraEntropy: false },
+      { extraEntropy: false, prehash: 'sha256' },
+      { context, extraEntropy: false, prehash: 'sha256' },
+    ] as const)
+      expect(fast.sign(payload, secretKey, options)).toEqual(
+        wasm.sign(payload, secretKey, options),
+      )
+    // Explicit entropy falls back to the default and gives its exact bytes.
+    const extraEntropy = new Uint8Array(16).fill(9)
+    expect(fast.sign(payload, secretKey, { extraEntropy })).toEqual(
+      wasm.sign(payload, secretKey, { extraEntropy }),
+    )
+  })
+
+  test('behavior: hedged signatures verify under every engine', async () => {
+    const fast = await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })
+    const wasm = await Wasm.engine()
+    const { publicKey, secretKey } = wasm.keygen(new Uint8Array(48).fill(1))
+    const first = fast.sign(payload, secretKey, { context, extraEntropy: true })
+    const second = fast.sign(payload, secretKey, {
+      context,
+      extraEntropy: true,
+    })
+    const prehashed = fast.sign(payload, secretKey, {
+      extraEntropy: true,
+      prehash: 'sha256',
+    })
+    const bad = first.slice()
+    bad[7_855]! ^= 1
+
+    expect([
+      first.length,
+      Buffer.compare(first, second) !== 0,
+      verifyDefault(first, payload, publicKey, { context }),
+      wasm.verify(first, payload, publicKey, { context }),
+      fast.verify(first, payload, publicKey, { context }),
+      fast.verify(first, payload, publicKey, {}),
+      fast.verify(bad, payload, publicKey, { context }),
+      fast.verify(first.slice(1), payload, publicKey, { context }),
+      wasm.verify(prehashed, payload, publicKey, { prehash: 'sha256' }),
+      fast.verify(prehashed, payload, publicKey, { prehash: 'sha256' }),
+      fast.verify(prehashed, payload, publicKey, {}),
+    ]).toEqual([
+      SlhDsaSha2_128s.signatureSize,
+      true,
+      true,
+      true,
+      true,
+      false,
+      false,
+      false,
+      true,
+      true,
+      false,
+    ])
+  })
+
+  test('behavior: random secret keys are valid', async () => {
+    const fast = await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })
+    const wasm = await Wasm.engine()
+    const secretKey = fast.randomSecretKey()
+
+    expect(wasm.keygen(secretKey.slice(0, 48)).secretKey).toEqual(secretKey)
+  })
+
+  test('behavior: is the default when installed', async () => {
+    const engine = await SlhDsaSha2_128s.engine()
+
+    expect(Object.keys(engine).sort()).toMatchInlineSnapshot(`
+      [
+        "keygen",
+        "randomSecretKey",
+        "sign",
+        "verify",
+      ]
+    `)
+  })
+})
+
+describe.runIf(!fastslhdsa)('engine: without fastslhdsa', () => {
+  test('error: rejects the fastslhdsa backend', async () => {
+    await expect(SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })).rejects
+      .toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.UnsupportedError: fastslhdsa is not available for SLH-DSA-SHA2-128s.
+
+      Install the optional fastslhdsa peer dependency, which needs Zig 0.17.1 to build:
+      pnpm add "github:gakonst/fastslhdsa#path:/bindings/node"]
     `)
   })
 })

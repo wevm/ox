@@ -19,6 +19,7 @@
     "dist:package": "node --import tsx ./scripts/dist:package.ts",
     "exports:update": "node --import tsx ./scripts/exports:update.ts",
     "exports:internal-types": "node --import tsx ./scripts/exports:internal-types.ts",
+    "fastslhdsa:setup": "node ./scripts/fastslhdsa:setup.ts",
     "knip": "knip --production",
     "postinstall": "git submodule update --init --recursive && pnpm contracts:build && pnpm dev",
     "preinstall": "pnpx only-allow pnpm",
@@ -229,9 +230,13 @@
     "zod": "catalog:"
   },
   "peerDependencies": {
+    "fastslhdsa": "^0.1.0",
     "typescript": ">=5.4.0"
   },
   "peerDependenciesMeta": {
+    "fastslhdsa": {
+      "optional": true
+    },
     "typescript": {
       "optional": true
     }
