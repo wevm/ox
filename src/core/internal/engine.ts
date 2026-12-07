@@ -208,7 +208,8 @@ export type SlhDsaPrehash = 'sha256' | 'sha512' | 'shake128' | 'shake256'
 
 /**
  * Stateless hash-based digital signatures (SLH-DSA, FIPS 205). Used by the
- * `SlhDsaSha2_128s`, `SlhDsaShake128s`, and `SlhDsaShake256s` slots.
+ * `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s`
+ * slots.
  *
  * @internal
  */
@@ -409,6 +410,8 @@ export type Engine = {
   Secp256k1?: Ecdsa | undefined
   /** Implementation for [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s). */
   SlhDsaSha2_128s?: SlhDsa | undefined
+  /** Implementation for [`SlhDsaSha2_256s`](/api/SlhDsaSha2_256s). */
+  SlhDsaSha2_256s?: SlhDsa | undefined
   /** Implementation for [`SlhDsaShake128s`](/api/SlhDsaShake128s). */
   SlhDsaShake128s?: SlhDsa | undefined
   /** Implementation for [`SlhDsaShake256s`](/api/SlhDsaShake256s). */
@@ -445,6 +448,7 @@ export const slots = [
   'P256',
   'Secp256k1',
   'SlhDsaSha2_128s',
+  'SlhDsaSha2_256s',
   'SlhDsaShake128s',
   'SlhDsaShake256s',
   'X25519',
@@ -510,6 +514,13 @@ export const primitives = {
     'verify',
   ],
   SlhDsaSha2_128s: [
+    'getPublicKey',
+    'keygen',
+    'randomSecretKey',
+    'sign',
+    'verify',
+  ],
+  SlhDsaSha2_256s: [
     'getPublicKey',
     'keygen',
     'randomSecretKey',

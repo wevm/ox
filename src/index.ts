@@ -2743,6 +2743,20 @@ export * as Siwe from './core/Siwe.js'
  */
 export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
 /**
+ * Utilities for working with SLH-DSA-SHA2-256s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaSha2_256s } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_256s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_256s from './core/SlhDsaSha2_256s.js'
+/**
  * Utilities for working with SLH-DSA-SHAKE-128s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
  *
  * @example
