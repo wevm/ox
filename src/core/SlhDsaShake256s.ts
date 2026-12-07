@@ -6,6 +6,7 @@ import * as Entropy from './internal/entropy.js'
 import * as mnemonic_ from './internal/mnemonic.js'
 import { deriveSeed } from './internal/slhDsa.js'
 import * as engine from './internal/slhDsaShake256s.js'
+import type { SlhDsaSignOptions } from './internal/engine.js'
 
 /** Re-export of noble/post-quantum SLH-DSA-SHAKE-256s utilities. */
 export const noble = slh_dsa_shake_256s
@@ -77,6 +78,107 @@ export declare namespace createKeyPair {
     | randomPrivateKey.ErrorType
     | getPublicKey.ErrorType
     | Errors.GlobalErrorType
+}
+
+/**
+ * Creates a signer that holds one SLH-DSA-SHAKE-256s private key for repeated
+ * signing. Pass the private key, or the seed that
+ * {@link ox#SlhDsaShake256s.(fromSeed:function)} derives it from.
+ *
+ * A signer gives the same signatures as {@link ox#SlhDsaShake256s.(sign:function)}.
+ * An engine installed from `ox/node` (fastslhdsa) checks the key against
+ * `PK.root` and builds its signing state once per signer instead of on every
+ * signature. From a seed, key generation computes `PK.root` itself, so the
+ * separate check is skipped.
+ *
+ * Call `close` when done: it wipes the key and releases the engine's signing
+ * state. Signing after `close` throws.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake256s } from 'ox'
+ *
+ * const signer = SlhDsaShake256s.createSigner({ privateKey: '0x...' })
+ * const signature = signer.sign({ payload: '0xdeadbeef' })
+ * signer.close()
+ * ```
+ *
+ * @param options - The private key or seed to sign with.
+ * @returns The signer.
+ */
+export function createSigner(options: createSigner.Options): Signer {
+  const key = (() => {
+    if ('seed' in options) {
+      const bytes = Bytes.from(options.seed)
+      if (bytes.length < 32)
+        throw new InvalidSeedSizeError({ size: bytes.length })
+      return { seed: deriveSeed(bytes, fromSeedDomain, seedSize) }
+    }
+    const privateKey = Bytes.from(options.privateKey)
+    if (privateKey.length !== privateKeySize)
+      throw new InvalidPrivateKeySizeError({ size: privateKey.length })
+    return { privateKey }
+  })()
+  const signer = (() => {
+    try {
+      return engine.signer(key)
+    } finally {
+      if ('seed' in key) key.seed.fill(0)
+    }
+  })()
+  let closed = false
+  return {
+    close() {
+      if (closed) return
+      closed = true
+      signer.close()
+    },
+    publicKey: Hex.fromBytes(signer.publicKey),
+    sign(options) {
+      if (closed) throw new SignerClosedError()
+      const { as = 'Hex', payload } = options
+      const signature = signer.sign(Bytes.from(payload), toSignOptions(options))
+      if (as === 'Hex') return Hex.fromBytes(signature) as never
+      return signature as never
+    },
+  }
+}
+
+export declare namespace createSigner {
+  type Options =
+    | {
+        /** SLH-DSA-SHAKE-256s private key (128 bytes). */
+        privateKey: Hex.Hex | Bytes.Bytes
+      }
+    | {
+        /**
+         * Seed containing at least 32 bytes of cryptographically strong key
+         * material, as {@link ox#SlhDsaShake256s.(fromSeed:function)} takes it.
+         */
+        seed: Hex.Hex | Bytes.Bytes
+      }
+
+  type ErrorType =
+    | Bytes.from.ErrorType
+    | Hex.fromBytes.ErrorType
+    | InvalidPrivateKeySizeError
+    | InvalidSeedSizeError
+    | Errors.GlobalErrorType
+}
+
+/** An SLH-DSA-SHAKE-256s signer from {@link ox#SlhDsaShake256s.(createSigner:function)}. */
+export type Signer = {
+  /** Wipes the key and releases the engine's signing state. Idempotent. */
+  close: () => void
+  /** Public key of the held private key. */
+  publicKey: Hex.Hex
+  /**
+   * Signs the payload with the held private key, as
+   * {@link ox#SlhDsaShake256s.(sign:function)} does.
+   */
+  sign: <as extends 'Hex' | 'Bytes' = 'Hex'>(
+    options: Omit<sign.Options<as>, 'privateKey'>,
+  ) => sign.ReturnType<as>
 }
 
 /**
@@ -378,30 +480,15 @@ export declare namespace randomPrivateKey {
 export function sign<as extends 'Hex' | 'Bytes' = 'Hex'>(
   options: sign.Options<as>,
 ): sign.ReturnType<as> {
-  const {
-    as = 'Hex',
-    extraEntropy = Entropy.extraEntropy,
-    payload,
-    prehash,
-    privateKey,
-  } = options
+  const { as = 'Hex', payload, privateKey } = options
   const privateKeyBytes = Bytes.from(privateKey)
   if (privateKeyBytes.length !== privateKeySize)
     throw new InvalidPrivateKeySizeError({ size: privateKeyBytes.length })
-  const context = toContextBytes(options.context)
-  const extraEntropy_ = (() => {
-    if (typeof extraEntropy === 'boolean') return extraEntropy
-    const bytes = Bytes.from(extraEntropy)
-    if (bytes.length !== entropySize)
-      throw new InvalidExtraEntropySizeError({ size: bytes.length })
-    return bytes
-  })()
-  const resolvedPrehash = prehash === true ? 'shake256' : prehash || undefined
-  const signatureBytes = engine.sign(Bytes.from(payload), privateKeyBytes, {
-    context,
-    extraEntropy: extraEntropy_,
-    prehash: resolvedPrehash,
-  })
+  const signatureBytes = engine.sign(
+    Bytes.from(payload),
+    privateKeyBytes,
+    toSignOptions(options),
+  )
   if (as === 'Hex') return Hex.fromBytes(signatureBytes) as never
   return signatureBytes as never
 }
@@ -614,6 +701,32 @@ export declare namespace InvalidSeedSizeError {
   type Options = {
     /** Received seed size. */
     size: number
+  }
+}
+
+/** Thrown when a closed {@link ox#SlhDsaShake256s.Signer} signs. */
+export class SignerClosedError extends Errors.BaseError {
+  override readonly name = 'SlhDsaShake256s.SignerClosedError'
+
+  constructor() {
+    super('Signer is closed.')
+  }
+}
+
+function toSignOptions(
+  options: Pick<sign.Options, 'context' | 'extraEntropy' | 'prehash'>,
+): SlhDsaSignOptions {
+  const { extraEntropy = Entropy.extraEntropy, prehash } = options
+  return {
+    context: toContextBytes(options.context),
+    extraEntropy: (() => {
+      if (typeof extraEntropy === 'boolean') return extraEntropy
+      const bytes = Bytes.from(extraEntropy)
+      if (bytes.length !== entropySize)
+        throw new InvalidExtraEntropySizeError({ size: bytes.length })
+      return bytes
+    })(),
+    prehash: prehash === true ? 'shake256' : prehash || undefined,
   }
 }
 

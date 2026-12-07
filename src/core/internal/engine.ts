@@ -206,6 +206,38 @@ export type MlDsa = {
 /** Prehash algorithms supported by SLH-DSA (FIPS 205 HashSLH-DSA). @internal */
 export type SlhDsaPrehash = 'sha256' | 'sha512' | 'shake128' | 'shake256'
 
+/** Options every SLH-DSA `sign` primitive takes. @internal */
+export type SlhDsaSignOptions = {
+  /** Context string for domain separation, at most 255 bytes. */
+  context?: Uint8Array | undefined
+  /** Extra entropy for hedged signing. */
+  extraEntropy: boolean | Uint8Array
+  /** Optional HashSLH-DSA prehash algorithm. */
+  prehash?: SlhDsaPrehash | undefined
+}
+
+/**
+ * Key an {@link SlhDsaSigner} holds: a private key, or a FIPS 205 key
+ * generation seed (`SK.seed || SK.prf || PK.seed`).
+ *
+ * @internal
+ */
+export type SlhDsaSignerKey = { privateKey: Uint8Array } | { seed: Uint8Array }
+
+/**
+ * One SLH-DSA key prepared for repeated signing; `close` wipes it.
+ *
+ * @internal
+ */
+export type SlhDsaSigner = {
+  /** Wipes the key and releases the engine's signing state. */
+  close(): void
+  /** Public key (`PK.seed || PK.root`). */
+  publicKey: Uint8Array
+  /** Signs `payload` with the held key. */
+  sign(payload: Uint8Array, options: SlhDsaSignOptions): Uint8Array
+}
+
 /**
  * Stateless hash-based digital signatures (SLH-DSA, FIPS 205). Used by the
  * `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s`
@@ -227,16 +259,14 @@ export type SlhDsa = {
     | ((
         payload: Uint8Array,
         privateKey: Uint8Array,
-        options: {
-          /** Context string for domain separation, at most 255 bytes. */
-          context?: Uint8Array | undefined
-          /** Extra entropy for hedged signing. */
-          extraEntropy: boolean | Uint8Array
-          /** Optional HashSLH-DSA prehash algorithm. */
-          prehash?: SlhDsaPrehash | undefined
-        },
+        options: SlhDsaSignOptions,
       ) => Uint8Array)
     | undefined
+  /**
+   * Prepares one key for repeated signing: an engine checks the key and builds
+   * its signing state once instead of on every `sign`.
+   */
+  signer?: ((key: SlhDsaSignerKey) => SlhDsaSigner) | undefined
   /** Verifies a signature using pure SLH-DSA or HashSLH-DSA. */
   verify?:
     | ((
@@ -518,6 +548,7 @@ export const primitives = {
     'keygen',
     'randomSecretKey',
     'sign',
+    'signer',
     'verify',
   ],
   SlhDsaSha2_256s: [
@@ -525,6 +556,7 @@ export const primitives = {
     'keygen',
     'randomSecretKey',
     'sign',
+    'signer',
     'verify',
   ],
   SlhDsaShake128s: [
@@ -532,6 +564,7 @@ export const primitives = {
     'keygen',
     'randomSecretKey',
     'sign',
+    'signer',
     'verify',
   ],
   SlhDsaShake256s: [
@@ -539,6 +572,7 @@ export const primitives = {
     'keygen',
     'randomSecretKey',
     'sign',
+    'signer',
     'verify',
   ],
   X25519: ['getPublicKey', 'getSharedSecret', 'randomSecretKey'],

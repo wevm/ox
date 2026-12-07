@@ -207,6 +207,8 @@ export declare namespace select {
   type ReturnType = engine.ReturnType & {
     /** Seeded key generation, which only fastslhdsa provides. */
     keygen?: engine.Complete['keygen'] | undefined
+    /** Reusable signers, which only fastslhdsa provides. */
+    signer?: engine.Complete['signer'] | undefined
   }
 }
 
