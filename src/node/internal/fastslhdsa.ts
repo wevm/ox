@@ -10,7 +10,12 @@ export type Parameters = {
   fallback: Pick<engine.Complete, 'sign'>
   /** fastslhdsa `ParameterSet` member. */
   set: 'SHA2_128S' | 'SHA2_256S' | 'SHAKE_128S' | 'SHAKE_256S'
+  /** Threads each signature uses; `'auto'` is `min(logical CPUs, 8)`. */
+  threads: Threads
 }
+
+/** Threads a fastslhdsa signature uses: 1 to 16, or `'auto'`. */
+export type Threads = number | 'auto'
 
 /**
  * Builds the fastslhdsa implementation of an SLH-DSA slot for one parameter
@@ -26,7 +31,7 @@ export type Parameters = {
 export async function engine(
   parameters: Parameters,
 ): Promise<engine.ReturnType | undefined> {
-  const { fallback } = parameters
+  const { fallback, threads } = parameters
   const fastslhdsa = await load()
   if (!fastslhdsa) return undefined
   const set = fastslhdsa.ParameterSet[parameters.set]
@@ -63,28 +68,47 @@ export async function engine(
       if (typeof extraEntropy !== 'boolean')
         return fallback.sign(payload, privateKey, options)
       const secretKey = fastslhdsa.SecretKey.fromBytes(set, privateKey)
+      // A signer without cached layers builds in about one key validation,
+      // so building one per call keeps the engine stateless.
+      const signer =
+        threads === 1
+          ? undefined
+          : new fastslhdsa.Signer(secretKey, {
+              cacheLayers: 0,
+              threads: threads === 'auto' ? 0 : threads,
+            })
       const opts = context?.length ? { context } : {}
       try {
         const signature = (() => {
           if (prehash && extraEntropy)
-            return fastslhdsa.signPrehash(
-              secretKey,
-              payload,
-              preHash[prehash],
-              opts,
-            )
+            return signer
+              ? signer.signPrehash(payload, preHash[prehash], opts)
+              : fastslhdsa.signPrehash(
+                  secretKey,
+                  payload,
+                  preHash[prehash],
+                  opts,
+                )
           if (prehash)
-            return fastslhdsa.signPrehashDeterministic(
-              secretKey,
-              payload,
-              preHash[prehash],
-              opts,
-            )
-          if (extraEntropy) return fastslhdsa.sign(secretKey, payload, opts)
-          return fastslhdsa.signDeterministic(secretKey, payload, opts)
+            return signer
+              ? signer.signPrehashDeterministic(payload, preHash[prehash], opts)
+              : fastslhdsa.signPrehashDeterministic(
+                  secretKey,
+                  payload,
+                  preHash[prehash],
+                  opts,
+                )
+          if (extraEntropy)
+            return signer
+              ? signer.sign(payload, opts)
+              : fastslhdsa.sign(secretKey, payload, opts)
+          return signer
+            ? signer.signDeterministic(payload, opts)
+            : fastslhdsa.signDeterministic(secretKey, payload, opts)
         })()
         return signature.toBytes()
       } finally {
+        signer?.close()
         secretKey.close()
       }
     },
@@ -147,6 +171,11 @@ type Module = {
   PreHash: Record<'SHA2_256' | 'SHA2_512' | 'SHAKE_128' | 'SHAKE_256', PreHash>
   /** Public key constructor. */
   PublicKey: { fromBytes(set: ParameterSet, bytes: Uint8Array): PublicKey }
+  /** Multi-threaded signer for one key. */
+  Signer: new (
+    secretKey: SecretKey,
+    options: { cacheLayers: 0 | 1 | 2; threads: number },
+  ) => Signer
   /** Secret key constructor, which validates PK.root. */
   SecretKey: { fromBytes(set: ParameterSet, bytes: Uint8Array): SecretKey }
   /** Generates a key pair from OS randomness. */
@@ -213,6 +242,23 @@ type PublicKey = { toBytes(): Uint8Array }
 
 /** fastslhdsa secret key, wiped by `close`. */
 type SecretKey = { close(): void; exportBytes(): Uint8Array }
+
+/** fastslhdsa signer, whose threads `close` joins. */
+type Signer = {
+  close(): void
+  sign(message: Uint8Array, options: ContextOptions): Signature
+  signDeterministic(message: Uint8Array, options: ContextOptions): Signature
+  signPrehash(
+    message: Uint8Array,
+    preHash: PreHash,
+    options: ContextOptions,
+  ): Signature
+  signPrehashDeterministic(
+    message: Uint8Array,
+    preHash: PreHash,
+    options: ContextOptions,
+  ): Signature
+}
 
 /** fastslhdsa signature. */
 type Signature = { toBytes(): Uint8Array }

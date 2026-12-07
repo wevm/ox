@@ -284,6 +284,37 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
     ])
   })
 
+  test('behavior: threaded signatures match the reference', async () => {
+    const wasm = await Wasm.engine()
+    const { publicKey, secretKey } = wasm.keygen(new Uint8Array(48).fill(3))
+    const context = Uint8Array.of(1, 2, 3)
+    const deterministic = [
+      { extraEntropy: false },
+      { context, extraEntropy: false, prehash: 'sha256' },
+    ] as const
+
+    for (const threads of [4, 'auto'] as const) {
+      const fast = await SlhDsaSha2_128s.engine({ threads })
+      for (const options of deterministic)
+        expect(fast.sign(payload, secretKey, options)).toEqual(
+          wasm.sign(payload, secretKey, options),
+        )
+      const hedged = fast.sign(payload, secretKey, { extraEntropy: true })
+      const prehashed = fast.sign(payload, secretKey, {
+        extraEntropy: true,
+        prehash: 'sha256',
+      })
+      expect([
+        wasm.verify(hedged, payload, publicKey, {}),
+        wasm.verify(prehashed, payload, publicKey, { prehash: 'sha256' }),
+      ]).toEqual([true, true])
+    }
+    // @ts-expect-error node:crypto signs on one thread.
+    SlhDsaSha2_128s.engine({ backend: 'node:crypto', threads: 4 }).catch(
+      () => {},
+    )
+  })
+
   test('behavior: random secret keys are valid', async () => {
     const fast = await SlhDsaSha2_128s.engine({ backend: 'fastslhdsa' })
     const wasm = await Wasm.engine()
