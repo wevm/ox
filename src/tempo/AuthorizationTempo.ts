@@ -291,7 +291,7 @@ function assertAuthorizationSignature(
     typeof signature === 'string'
       ? SignatureEnvelope.deserialize(signature).type
       : signature.type
-  if (type === 'slhDsa128' || type === 'slhDsa256')
+  if (type === 'slhDsa128')
     throw new SignatureEnvelope.InvalidApprovalError({
       reason:
         'SLH-DSA signatures are not supported in EIP-7702 authorizations.',

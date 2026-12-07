@@ -6,6 +6,63 @@ import * as z_Uint from '../Uint.js'
 import * as z from 'zod/mini'
 import * as z_SignatureEnvelope from './SignatureEnvelope.js'
 
+const slhDsaAuthorizationMessage =
+  'SLH-DSA signatures are not supported in EIP-7702 authorizations.'
+
+const isSupportedAuthorizationSignature = (value: string | { type: string }) =>
+  typeof value === 'string' ||
+  (value.type !== 'slhDsa128' && value.type !== 'slhDsa128s')
+
+const AuthorizationSignatureRpc = /* @__PURE__ */ z_SignatureEnvelope.Rpc.check(
+  /* @__PURE__ */ z.refine(
+    isSupportedAuthorizationSignature,
+    slhDsaAuthorizationMessage,
+  ),
+)
+
+const AuthorizationSignatureDomain =
+  /* @__PURE__ */ z_SignatureEnvelope.Domain.check(
+    /* @__PURE__ */ z.refine(
+      isSupportedAuthorizationSignature,
+      slhDsaAuthorizationMessage,
+    ),
+  )
+
+const AuthorizationSignature = z.codec(
+  AuthorizationSignatureRpc,
+  AuthorizationSignatureDomain,
+  {
+    decode: (value, ctx) => {
+      if (!isSupportedAuthorizationSignature(value)) {
+        ctx.issues.push({
+          code: 'custom',
+          input: value,
+          message: slhDsaAuthorizationMessage,
+        })
+        return z.NEVER
+      }
+      return z.decode(
+        z_SignatureEnvelope.SignatureEnvelope,
+        value as never,
+      ) as never
+    },
+    encode: (value, ctx) => {
+      if (!isSupportedAuthorizationSignature(value)) {
+        ctx.issues.push({
+          code: 'custom',
+          input: value,
+          message: slhDsaAuthorizationMessage,
+        })
+        return z.NEVER
+      }
+      return z.encode(
+        z_SignatureEnvelope.SignatureEnvelope,
+        value as never,
+      ) as never
+    },
+  },
+)
+
 /** Unsigned AA authorization schema. */
 export const Unsigned = z.object({
   address: z_Address.Address,
@@ -27,7 +84,7 @@ export const Signed = z.object({
   address: z_Address.Address,
   chainId: z_Number.Number,
   nonce: z_Uint.Uint,
-  signature: z_SignatureEnvelope.SignatureEnvelope,
+  signature: AuthorizationSignature,
 })
 
 /** Encode-only signed AA authorization schema accepting numberish `toRpc` inputs. */
@@ -35,7 +92,7 @@ export const SignedToRpc = z.object({
   address: z_Address.Address,
   chainId: z_Number.NumberToRpc,
   nonce: z_Uint.UintToRpc,
-  signature: z_SignatureEnvelope.SignatureEnvelope,
+  signature: AuthorizationSignature,
 })
 
 /** Decoded signed AA authorization schema. */
@@ -43,7 +100,7 @@ export const Domain = z.object({
   address: z_Address.Address,
   chainId: /* @__PURE__ */ z.number(),
   nonce: /* @__PURE__ */ z.bigint(),
-  signature: z_SignatureEnvelope.Domain,
+  signature: AuthorizationSignatureDomain,
 })
 
 /** Decoded signed AA authorization list schema. */
@@ -72,7 +129,7 @@ export const Rpc = z.object({
   address: z_Address.Address,
   chainId: z_Hex.Hex,
   nonce: z_Hex.Hex,
-  signature: z_SignatureEnvelope.Rpc,
+  signature: AuthorizationSignatureRpc,
 })
 
 /** RPC AA authorization list schema. */

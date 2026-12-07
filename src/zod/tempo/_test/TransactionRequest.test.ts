@@ -120,6 +120,30 @@ describe('TransactionRequest', () => {
     expect(encoded).toEqual(core_TransactionRequest.toRpc(decoded))
   })
 
+  test('slhDsa128 key type maps to the slhDsa128s RPC key type', () => {
+    const decoded = z.decode(z_TransactionRequest.TransactionRequest, {
+      ...rpc,
+      keyType: 'slhDsa128s',
+    })
+    expect(decoded.keyType).toBe('slhDsa128')
+    expect(decoded).toEqual(
+      core_TransactionRequest.fromRpc({
+        ...rpc,
+        keyType: 'slhDsa128s',
+      }),
+    )
+
+    const encoded = z.encode(z_TransactionRequest.TransactionRequest, decoded)
+    expect(encoded.keyType).toBe('slhDsa128s')
+    expect(encoded).toEqual(core_TransactionRequest.toRpc(decoded))
+    expect(
+      z.safeDecode(z_TransactionRequest.TransactionRequest, {
+        ...rpc,
+        keyType: 'slhDsa128',
+      } as never).success,
+    ).toBe(false)
+  })
+
   test('feeToken is withheld until the fee payer signs (TIP-76)', () => {
     const decoded = z.decode(z_TransactionRequest.TransactionRequest, rpc)
     const pending = z.encode(z_TransactionRequest.TransactionRequest, {

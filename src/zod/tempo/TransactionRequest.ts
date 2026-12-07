@@ -24,17 +24,15 @@ const KeyType = z.union([
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
   /* @__PURE__ */ z.literal('slhDsa128'),
-  /* @__PURE__ */ z.literal('slhDsa256'),
   /* @__PURE__ */ z.literal('configurable'),
 ])
 
-// The node's wire format names the configurable account key type `configurableAccount`.
+// The node's wire format names the configurable account key type `configurableAccount` and SLH-DSA-SHAKE-128s `slhDsa128s`.
 const KeyTypeRpc = z.union([
   /* @__PURE__ */ z.literal('secp256k1'),
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
-  /* @__PURE__ */ z.literal('slhDsa128'),
-  /* @__PURE__ */ z.literal('slhDsa256'),
+  /* @__PURE__ */ z.literal('slhDsa128s'),
   /* @__PURE__ */ z.literal('configurableAccount'),
 ])
 
@@ -335,7 +333,9 @@ function fromRpc(
     request_.keyType =
       request.keyType === 'configurableAccount'
         ? 'configurable'
-        : request.keyType
+        : request.keyType === 'slhDsa128s'
+          ? 'slhDsa128'
+          : request.keyType
   if (typeof request.keyAuthorizationSimulation !== 'undefined')
     request_.keyAuthorizationSimulation = z.decode(
       z_AccountSimulation.AccountSimulation,
@@ -431,7 +431,9 @@ function toRpc(
     request_rpc.keyType =
       request.keyType === 'configurable'
         ? 'configurableAccount'
-        : request.keyType
+        : request.keyType === 'slhDsa128'
+          ? 'slhDsa128s'
+          : request.keyType
   if (typeof request.keyAuthorizationSimulation !== 'undefined')
     request_rpc.keyAuthorizationSimulation = z.encode(
       z_AccountSimulation.AccountSimulation,
