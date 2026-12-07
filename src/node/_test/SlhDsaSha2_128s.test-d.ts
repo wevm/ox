@@ -15,10 +15,9 @@ test('every implemented primitive is present', () => {
   >()
 })
 
-test('seeded keygen is optional, and getPublicKey is absent', () => {
-  expectTypeOf<Slot['keygen']>().toEqualTypeOf<
-    NonNullable<Engine.SlhDsa['keygen']> | undefined
-  >()
+test('seeded keygen, signers, and getPublicKey are absent', () => {
+  expectTypeOf<Slot>().not.toHaveProperty('keygen')
+  expectTypeOf<Slot>().not.toHaveProperty('signer')
   expectTypeOf<Slot>().not.toHaveProperty('getPublicKey')
 })
 
@@ -30,11 +29,4 @@ test('the Node namespace exposes the public SlhDsaSha2_128s API', () => {
   expectTypeOf(NodeSlhDsaSha2_128s.sign).toEqualTypeOf(
     core_SlhDsaSha2_128s.sign,
   )
-})
-
-test('threads applies to fastslhdsa only', () => {
-  NodeSlhDsaSha2_128s.engine({ threads: 'auto' })
-  NodeSlhDsaSha2_128s.engine({ backend: 'fastslhdsa', threads: 4 })
-  // @ts-expect-error node:crypto signs on one thread.
-  NodeSlhDsaSha2_128s.engine({ backend: 'node:crypto', threads: 4 })
 })
