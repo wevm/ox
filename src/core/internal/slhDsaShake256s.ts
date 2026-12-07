@@ -94,3 +94,20 @@ export const verify: Complete<SlhDsa>['verify'] = (
     publicKey,
     options,
   )
+
+/** @internal */
+export const signer: Complete<SlhDsa>['signer'] = (key) => {
+  const signer = overrides.SlhDsaShake256s?.signer
+  if (signer) return signer(key)
+  const secretKey =
+    'seed' in key ? keygen(key.seed).secretKey : Uint8Array.from(key.privateKey)
+  return {
+    close() {
+      secretKey.fill(0)
+    },
+    publicKey: secretKey.slice(secretKey.length / 2),
+    sign(payload, options) {
+      return sign(payload, secretKey, options)
+    },
+  }
+}

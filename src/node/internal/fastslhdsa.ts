@@ -44,6 +44,73 @@ export async function engine(
     shake256: fastslhdsa.PreHash.SHAKE_256,
   } as const
 
+  // Checking a key against PK.root, and building a multi-threaded signer,
+  // each recompute the top XMSS tree, so both happen once per key here.
+  const signer = (key: Engine.SlhDsaSignerKey): Engine.SlhDsaSigner => {
+    const secretKey =
+      'seed' in key
+        ? fastslhdsa.keygenFromSeed(set, key.seed).secretKey
+        : fastslhdsa.SecretKey.fromBytes(set, key.privateKey)
+    let instance: Signer | undefined
+    return {
+      close() {
+        instance?.close()
+        secretKey.close()
+      },
+      publicKey: secretKey.publicKey.toBytes(),
+      sign(payload, options) {
+        const { context, extraEntropy, prehash } = options
+        // fastslhdsa draws its own randomizer, so fixed entropy stays on Ox's default.
+        if (typeof extraEntropy !== 'boolean') {
+          const privateKey = secretKey.exportBytes()
+          try {
+            return fallback.sign(payload, privateKey, options)
+          } finally {
+            privateKey.fill(0)
+          }
+        }
+        if (threads !== 1)
+          instance ??= new fastslhdsa.Signer(secretKey, {
+            cacheLayers: 0,
+            threads: threads === 'auto' ? 0 : threads,
+          })
+        const opts = context?.length ? { context } : {}
+        const signature = (() => {
+          if (prehash && extraEntropy)
+            return instance
+              ? instance.signPrehash(payload, preHash[prehash], opts)
+              : fastslhdsa.signPrehash(
+                  secretKey,
+                  payload,
+                  preHash[prehash],
+                  opts,
+                )
+          if (prehash)
+            return instance
+              ? instance.signPrehashDeterministic(
+                  payload,
+                  preHash[prehash],
+                  opts,
+                )
+              : fastslhdsa.signPrehashDeterministic(
+                  secretKey,
+                  payload,
+                  preHash[prehash],
+                  opts,
+                )
+          if (extraEntropy)
+            return instance
+              ? instance.sign(payload, opts)
+              : fastslhdsa.sign(secretKey, payload, opts)
+          return instance
+            ? instance.signDeterministic(payload, opts)
+            : fastslhdsa.signDeterministic(secretKey, payload, opts)
+        })()
+        return signature.toBytes()
+      },
+    }
+  }
+
   return {
     keygen(seed) {
       const { publicKey, secretKey } = fastslhdsa.keygenFromSeed(set, seed)
@@ -65,55 +132,17 @@ export async function engine(
       }
     },
     sign(payload, privateKey, options) {
-      const { context, extraEntropy, prehash } = options
       // fastslhdsa draws its own randomizer, so fixed entropy stays on Ox's default.
-      if (typeof extraEntropy !== 'boolean')
+      if (typeof options.extraEntropy !== 'boolean')
         return fallback.sign(payload, privateKey, options)
-      const secretKey = fastslhdsa.SecretKey.fromBytes(set, privateKey)
-      // A signer without cached layers builds in about one key validation,
-      // so building one per call keeps the engine stateless.
-      const signer =
-        threads === 1
-          ? undefined
-          : new fastslhdsa.Signer(secretKey, {
-              cacheLayers: 0,
-              threads: threads === 'auto' ? 0 : threads,
-            })
-      const opts = context?.length ? { context } : {}
+      const key = signer({ privateKey })
       try {
-        const signature = (() => {
-          if (prehash && extraEntropy)
-            return signer
-              ? signer.signPrehash(payload, preHash[prehash], opts)
-              : fastslhdsa.signPrehash(
-                  secretKey,
-                  payload,
-                  preHash[prehash],
-                  opts,
-                )
-          if (prehash)
-            return signer
-              ? signer.signPrehashDeterministic(payload, preHash[prehash], opts)
-              : fastslhdsa.signPrehashDeterministic(
-                  secretKey,
-                  payload,
-                  preHash[prehash],
-                  opts,
-                )
-          if (extraEntropy)
-            return signer
-              ? signer.sign(payload, opts)
-              : fastslhdsa.sign(secretKey, payload, opts)
-          return signer
-            ? signer.signDeterministic(payload, opts)
-            : fastslhdsa.signDeterministic(secretKey, payload, opts)
-        })()
-        return signature.toBytes()
+        return key.sign(payload, options)
       } finally {
-        signer?.close()
-        secretKey.close()
+        key.close()
       }
     },
+    signer,
     verify(signature, payload, publicKey, options) {
       const { context, prehash } = options
       const key = fastslhdsa.PublicKey.fromBytes(set, publicKey)
@@ -140,7 +169,7 @@ export declare namespace engine {
   /** Every SLH-DSA primitive fastslhdsa implements. */
   type ReturnType = Pick<
     Complete,
-    'keygen' | 'randomSecretKey' | 'sign' | 'verify'
+    'keygen' | 'randomSecretKey' | 'sign' | 'signer' | 'verify'
   >
 }
 
@@ -245,7 +274,11 @@ type KeyPair = { publicKey: PublicKey; secretKey: SecretKey }
 type PublicKey = { toBytes(): Uint8Array }
 
 /** fastslhdsa secret key, wiped by `close`. */
-type SecretKey = { close(): void; exportBytes(): Uint8Array }
+type SecretKey = {
+  close(): void
+  exportBytes(): Uint8Array
+  publicKey: PublicKey
+}
 
 /** fastslhdsa signer, whose threads `close` joins. */
 type Signer = {

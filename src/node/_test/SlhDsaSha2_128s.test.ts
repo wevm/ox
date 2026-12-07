@@ -335,6 +335,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
         "keygen",
         "randomSecretKey",
         "sign",
+        "signer",
         "verify",
       ]
     `)
