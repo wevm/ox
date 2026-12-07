@@ -68,6 +68,7 @@ jobs:
       - name: Run tests
         run: pnpm test run --project core --bail=1 src/node
         env:
+          FASTSLHDSA: '1'
           VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
 
   test-frames:
