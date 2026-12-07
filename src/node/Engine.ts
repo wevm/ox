@@ -7,6 +7,8 @@ import * as Mnemonic from './Mnemonic.js'
 import { UnsupportedError } from './internal/slhDsa.js'
 import * as P256 from './P256.js'
 import * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
+import * as SlhDsaSha2_256s from './SlhDsaSha2_256s.js'
+import * as SlhDsaShake128s from './SlhDsaShake128s.js'
 import * as SlhDsaShake256s from './SlhDsaShake256s.js'
 import * as X25519 from './X25519.js'
 
@@ -96,6 +98,8 @@ export async function engine(): Promise<engine.ReturnType> {
     mnemonic,
     p256,
     slhDsaSha2_128s,
+    slhDsaSha2_256s,
+    slhDsaShake128s,
     slhDsaShake256s,
     x25519,
   ] = await Promise.all([
@@ -105,6 +109,8 @@ export async function engine(): Promise<engine.ReturnType> {
     Mnemonic.engine(),
     P256.engine(),
     supported(SlhDsaSha2_128s.engine()),
+    supported(SlhDsaSha2_256s.engine()),
+    supported(SlhDsaShake128s.engine()),
     supported(SlhDsaShake256s.engine()),
     X25519.engine(),
   ])
@@ -115,6 +121,8 @@ export async function engine(): Promise<engine.ReturnType> {
     Mnemonic: mnemonic,
     P256: p256,
     ...(slhDsaSha2_128s && { SlhDsaSha2_128s: slhDsaSha2_128s }),
+    ...(slhDsaSha2_256s && { SlhDsaSha2_256s: slhDsaSha2_256s }),
+    ...(slhDsaShake128s && { SlhDsaShake128s: slhDsaShake128s }),
     ...(slhDsaShake256s && { SlhDsaShake256s: slhDsaShake256s }),
     X25519: x25519,
   }
@@ -130,6 +138,10 @@ export declare namespace engine {
     P256: P256.engine.ReturnType
     /** Present where `node:crypto` supports SLH-DSA. */
     SlhDsaSha2_128s?: SlhDsaSha2_128s.engine.ReturnType | undefined
+    /** Present where `node:crypto` supports SLH-DSA. */
+    SlhDsaSha2_256s?: SlhDsaSha2_256s.engine.ReturnType | undefined
+    /** Present where `node:crypto` supports SLH-DSA. */
+    SlhDsaShake128s?: SlhDsaShake128s.engine.ReturnType | undefined
     /** Present where `node:crypto` supports SLH-DSA. */
     SlhDsaShake256s?: SlhDsaShake256s.engine.ReturnType | undefined
     X25519: X25519.engine.ReturnType

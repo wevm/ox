@@ -797,6 +797,16 @@
       "types": "./dist/node/SlhDsaSha2_128s.d.ts",
       "default": "./dist/node/SlhDsaSha2_128s.js"
     },
+    "./node/SlhDsaSha2_256s": {
+      "src": "./src/node/SlhDsaSha2_256s.ts",
+      "types": "./dist/node/SlhDsaSha2_256s.d.ts",
+      "default": "./dist/node/SlhDsaSha2_256s.js"
+    },
+    "./node/SlhDsaShake128s": {
+      "src": "./src/node/SlhDsaShake128s.ts",
+      "types": "./dist/node/SlhDsaShake128s.d.ts",
+      "default": "./dist/node/SlhDsaShake128s.js"
+    },
     "./node/SlhDsaShake256s": {
       "src": "./src/node/SlhDsaShake256s.ts",
       "types": "./dist/node/SlhDsaShake256s.d.ts",

@@ -28,6 +28,8 @@ import * as mnemonic from '../src/core/internal/mnemonic.js'
 import * as p256 from '../src/core/internal/p256.js'
 import * as secp256k1 from '../src/core/internal/secp256k1.js'
 import * as slhDsaSha2_128s from '../src/core/internal/slhDsaSha2_128s.js'
+import * as slhDsaSha2_256s from '../src/core/internal/slhDsaSha2_256s.js'
+import * as slhDsaShake128s from '../src/core/internal/slhDsaShake128s.js'
 import * as slhDsaShake256s from '../src/core/internal/slhDsaShake256s.js'
 import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
@@ -545,6 +547,8 @@ sync(
 // signing costs the same with either randomizer.
 for (const [slot, slh, key, n] of [
   ['SlhDsaSha2_128s', slhDsaSha2_128s, 'slhDsaSha2_128s', 16],
+  ['SlhDsaShake128s', slhDsaShake128s, 'slhDsaShake128s', 16],
+  ['SlhDsaSha2_256s', slhDsaSha2_256s, 'slhDsaSha2_256s', 32],
   ['SlhDsaShake256s', slhDsaShake256s, 'slhDsaShake256s', 32],
 ] as const) {
   const seed = bytes(3 * n, 97)

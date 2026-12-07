@@ -7,7 +7,12 @@ const supported = await SlhDsaSha2_128s.engine().then(
   () => true,
   () => false,
 )
-const slhDsa = ['SlhDsaSha2_128s', 'SlhDsaShake256s']
+const slhDsa = [
+  'SlhDsaSha2_128s',
+  'SlhDsaSha2_256s',
+  'SlhDsaShake128s',
+  'SlhDsaShake256s',
+]
 const withoutSlhDsa = (slots: readonly string[]) =>
   slots.filter((slot) => !slhDsa.includes(slot))
 
@@ -96,6 +101,16 @@ describe('install', () => {
         ),
       ).toMatchInlineSnapshot(`
         [
+          [
+            "randomSecretKey",
+            "sign",
+            "verify",
+          ],
+          [
+            "randomSecretKey",
+            "sign",
+            "verify",
+          ],
           [
             "randomSecretKey",
             "sign",

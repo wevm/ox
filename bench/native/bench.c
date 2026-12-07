@@ -854,6 +854,16 @@ int main(void) {
     };
     bench_slhdsa("slhDsaShake256s", &slhdsa_shake_256s,
         warmup_ms, budget_ms, repeat_count);
+    static struct slhdsa_context slhdsa_shake_128s = {
+        .n = 16, .set = 2, .signature_size = 7856,
+    };
+    bench_slhdsa("slhDsaShake128s", &slhdsa_shake_128s,
+        warmup_ms, budget_ms, repeat_count);
+    static struct slhdsa_context slhdsa_sha2_256s = {
+        .n = 32, .set = 3, .signature_size = 29792,
+    };
+    bench_slhdsa("slhDsaSha2_256s", &slhdsa_sha2_256s,
+        warmup_ms, budget_ms, repeat_count);
 
     struct pbkdf2_context pbkdf2 = {0};
     fill(pbkdf2.password, sizeof(pbkdf2.password), 97);
