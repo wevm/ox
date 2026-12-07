@@ -1,6 +1,7 @@
 /**
  * Builds SLH-DSA engine slots from [fastslhdsa](https://github.com/gakonst/fastslhdsa),
- * an optional peer dependency that `ox/node` loads only when it is installed.
+ * an optional peer dependency that `ox/node` loads only when
+ * `FastSlhDsa.engine` or `FastSlhDsa.install` asks for it.
  */
 import type * as SlhDsa from '../../core/internal/slhDsa.js'
 
@@ -8,6 +9,8 @@ import type * as SlhDsa from '../../core/internal/slhDsa.js'
 export type Parameters = {
   /** Ox's default `sign`, for the entropy bytes fastslhdsa cannot accept. */
   fallback: Pick<engine.Complete, 'sign'>
+  /** The loaded fastslhdsa package, from {@link load}. */
+  fastslhdsa: Module
   /** fastslhdsa `ParameterSet` member. */
   set: 'SHA2_128S' | 'SHA2_256S' | 'SHAKE_128S' | 'SHAKE_256S'
   /** Threads each signature uses; `'auto'` is `min(logical CPUs, 8)`. */
@@ -19,8 +22,7 @@ export type Threads = number | 'auto'
 
 /**
  * Builds the fastslhdsa implementation of an SLH-DSA slot for one parameter
- * set, or returns `undefined` when fastslhdsa is not installed or its native
- * addon does not load.
+ * set.
  *
  * fastslhdsa implements every option Ox passes except caller-supplied entropy
  * bytes, which run on Ox's default implementation. Signing is deterministic
@@ -28,12 +30,8 @@ export type Threads = number | 'auto'
  *
  * @internal
  */
-export async function engine(
-  parameters: Parameters,
-): Promise<engine.ReturnType | undefined> {
-  const { fallback, threads } = parameters
-  const fastslhdsa = await load()
-  if (!fastslhdsa) return undefined
+export function engine(parameters: Parameters): engine.ReturnType {
+  const { fallback, fastslhdsa, threads } = parameters
   const set = fastslhdsa.ParameterSet[parameters.set]
   const preHash = {
     sha256: fastslhdsa.PreHash.SHA2_256,
@@ -191,7 +189,7 @@ export async function load(): Promise<Module | undefined> {
 }
 
 /** The part of fastslhdsa's API (ABI version 1) that Ox uses. */
-type Module = {
+export type Module = {
   /** Loaded backend and its ABI version. */
   info: { abiVersion: number; backend: string }
   /** Parameter set constants. */

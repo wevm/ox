@@ -2,6 +2,7 @@ import { SlhDsaShake256s as Core } from 'ox'
 import { afterEach, describe, expect, test } from 'vitest'
 import { createDefaults } from '../../core/internal/slhDsa.js'
 import * as Wasm from '../../wasm/SlhDsaShake256s.js'
+import * as FastSlhDsa from '../FastSlhDsa.js'
 import * as SlhDsaShake256s from '../SlhDsaShake256s.js'
 
 const defaults = createDefaults(Core.noble, 64)
@@ -9,7 +10,7 @@ const payload = Uint8Array.of(0xde, 0xad, 0xbe, 0xef)
 const context = Uint8Array.of(1, 2, 3)
 
 // Node.js before 24.8 has no SLH-DSA in node:crypto.
-const supported = await SlhDsaShake256s.engine({ backend: 'node:crypto' }).then(
+const supported = await SlhDsaShake256s.engine().then(
   () => true,
   () => false,
 )
@@ -21,7 +22,7 @@ afterEach(() => SlhDsaShake256s.uninstall())
 // suite covers the shared wrapper paths exhaustively.
 describe.runIf(supported)('engine', () => {
   test('behavior: every engine verifies every other engine', async () => {
-    const node = await SlhDsaShake256s.engine({ backend: 'node:crypto' })
+    const node = await SlhDsaShake256s.engine()
     const wasm = await Wasm.engine()
     const { publicKey, secretKey } = wasm.keygen(new Uint8Array(96).fill(1))
     const fromWasm = wasm.sign(payload, secretKey, {
@@ -56,7 +57,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: random secret keys are valid', async () => {
-    const node = await SlhDsaShake256s.engine({ backend: 'node:crypto' })
+    const node = await SlhDsaShake256s.engine()
     const wasm = await Wasm.engine()
     const secretKey = node.randomSecretKey()
 
@@ -68,14 +69,14 @@ describe.runIf(supported)('engine', () => {
 // `FASTSLHDSA=1`, set by its CI job, runs its tests even when it fails to load.
 const fastslhdsa =
   process.env.FASTSLHDSA === '1' ||
-  (await SlhDsaShake256s.engine({ backend: 'fastslhdsa' }).then(
+  (await FastSlhDsa.engine().then(
     () => true,
     () => false,
   ))
 
 describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   test('behavior: matches the reference keys and deterministic signatures', async () => {
-    const fast = await SlhDsaShake256s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake256s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const seed = Uint8Array.from({ length: 96 }, (_, i) => i)
     const reference = wasm.keygen(seed)
@@ -95,7 +96,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('behavior: hedged signatures verify under every engine', async () => {
-    const fast = await SlhDsaShake256s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake256s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const { publicKey, secretKey } = wasm.keygen(new Uint8Array(96).fill(1))
     const context = Uint8Array.of(1, 2, 3)
@@ -137,28 +138,17 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('behavior: random secret keys are valid', async () => {
-    const fast = await SlhDsaShake256s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake256s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const secretKey = fast.randomSecretKey()
 
     expect(wasm.keygen(secretKey.slice(0, 96)).secretKey).toEqual(secretKey)
   })
 
-  test('behavior: is the default and serves the public API', async () => {
-    const engine = await SlhDsaShake256s.engine()
-    expect(Object.keys(engine).sort()).toMatchInlineSnapshot(`
-      [
-        "keygen",
-        "randomSecretKey",
-        "sign",
-        "signer",
-        "verify",
-      ]
-    `)
-
+  test('behavior: installs through FastSlhDsa and serves the public API', async () => {
     const wasm = await Wasm.engine()
     const { secretKey: privateKey } = wasm.keygen(new Uint8Array(96).fill(2))
-    await SlhDsaShake256s.install()
+    await FastSlhDsa.install()
     const signature = Core.sign({
       as: 'Bytes',
       extraEntropy: false,
@@ -176,18 +166,5 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
         signature,
       }),
     ).toBe(true)
-  })
-})
-
-describe.runIf(!fastslhdsa)('engine: without fastslhdsa', () => {
-  test('error: rejects the fastslhdsa backend', async () => {
-    await expect(
-      SlhDsaShake256s.engine({ backend: 'fastslhdsa' }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(`
-      [SlhDsa.UnsupportedError: fastslhdsa is not available for SLH-DSA-SHAKE-256s.
-
-      Install the optional fastslhdsa peer dependency, which needs Zig 0.17.1 to build:
-      pnpm add "github:gakonst/fastslhdsa#path:/bindings/node"]
-    `)
   })
 })
