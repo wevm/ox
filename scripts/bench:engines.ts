@@ -575,6 +575,14 @@ for (const [slot, slh, key, n] of [
     () => slh.sign(payload, secretKey, signOptions),
     { batch: 1, cKey: `${key}.sign:32` },
   )
+  // Building a signer checks the key once; closing it releases the state.
+  sync(
+    slot,
+    'signer',
+    `${4 * n} B private key, built and closed`,
+    () => slh.signer({ privateKey: secretKey }).close(),
+    { batch: 1 },
+  )
   sync(
     slot,
     'verify',
