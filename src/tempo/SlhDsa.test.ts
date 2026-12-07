@@ -277,7 +277,7 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
       config,
     }
     const rpc = AccountSimulation.toRpc(spec)
-    expect(rpc.approvals[1]).toMatchObject({ keyType: 'slhDsa128' })
+    expect(rpc.approvals[1]).toMatchObject({ keyType: 'slhDsa128s' })
     expect(AccountSimulation.fromRpc(rpc)).toEqual(spec)
   })
 
