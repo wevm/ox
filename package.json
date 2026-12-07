@@ -27,6 +27,7 @@
     "docs:gen": "pnpm clean && pnpm build:types && pnpm docs:extract",
     "docs:build": "pnpm docs:gen && pnpm --filter site build",
     "knip": "knip --production",
+    "fastslhdsa:setup": "tsx ./scripts/fastslhdsa:setup.ts",
     "format": "biome format --write",
     "postinstall": "git submodule update --init --recursive && pnpm contracts:build && pnpm preconstruct",
     "preconstruct": "tsx ./scripts/preconstruct.ts",
