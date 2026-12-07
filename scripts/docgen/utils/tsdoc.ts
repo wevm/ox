@@ -28,6 +28,10 @@ export function extractNamespaceDocComments(
     .getDescendantsOfKind(SyntaxKind.JSDocTag)
     .find((x) => x.getTagName() === 'entrypointCategory')
     ?.getComment() as string
+  // Entrypoints without a category, such as `ox/wasm` and `ox/node`, are not
+  // documented, and must not replace the comments of the core namespaces they
+  // re-export under the same names.
+  if (!entrypoint) return {}
 
   const nodes = entrypointAst.getDescendantsOfKind(SyntaxKind.ExportDeclaration)
 
