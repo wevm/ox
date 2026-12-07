@@ -3,6 +3,7 @@ import { Engine, Hash } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import { verifyDefault } from '../../core/internal/slhDsaShake128s.js'
 import * as Wasm from '../../wasm/SlhDsaShake128s.js'
+import * as FastSlhDsa from '../FastSlhDsa.js'
 import * as SlhDsaShake128s from '../SlhDsaShake128s.js'
 
 const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
@@ -11,7 +12,7 @@ const payload = Uint8Array.of(0xde, 0xad, 0xbe, 0xef)
 const context = Uint8Array.of(1, 2, 3)
 
 // Node.js before 24.8 has no SLH-DSA in node:crypto.
-const supported = await SlhDsaShake128s.engine({ backend: 'node:crypto' }).then(
+const supported = await SlhDsaShake128s.engine().then(
   () => true,
   () => false,
 )
@@ -19,7 +20,7 @@ const supported = await SlhDsaShake128s.engine({ backend: 'node:crypto' }).then(
 // The SHA2-128s suite covers the shared wrapper paths exhaustively.
 describe.runIf(supported)('engine', () => {
   test('behavior: verifies the noble signature vectors', async () => {
-    const node = await SlhDsaShake128s.engine({ backend: 'node:crypto' })
+    const node = await SlhDsaShake128s.engine()
     const wasm = await Wasm.engine()
     const pure = wasm.sign(payload, keys.secretKey, {
       context,
@@ -50,7 +51,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: hedged signatures verify under every engine', async () => {
-    const node = await SlhDsaShake128s.engine({ backend: 'node:crypto' })
+    const node = await SlhDsaShake128s.engine()
     const wasm = await Wasm.engine()
     // `false` still signs hedged: Node has no deterministic variant.
     const signature = node.sign(payload, keys.secretKey, {
@@ -69,7 +70,7 @@ describe.runIf(supported)('engine', () => {
   })
 
   test('behavior: random secret keys are valid', async () => {
-    const node = await SlhDsaShake128s.engine({ backend: 'node:crypto' })
+    const node = await SlhDsaShake128s.engine()
     const wasm = await Wasm.engine()
     const secretKey = node.randomSecretKey()
 
@@ -81,14 +82,14 @@ describe.runIf(supported)('engine', () => {
 // `FASTSLHDSA=1`, set by its CI job, runs its tests even when it fails to load.
 const fastslhdsa =
   process.env.FASTSLHDSA === '1' ||
-  (await SlhDsaShake128s.engine({ backend: 'fastslhdsa' }).then(
+  (await FastSlhDsa.engine().then(
     () => true,
     () => false,
   ))
 
 describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   test('behavior: matches the reference keys and deterministic signatures', async () => {
-    const fast = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake128s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
     const reference = wasm.keygen(seed)
@@ -107,7 +108,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('behavior: hedged signatures verify under every engine', async () => {
-    const fast = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake128s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const { publicKey, secretKey } = wasm.keygen(new Uint8Array(48).fill(1))
     const first = fast.sign(payload, secretKey, { context, extraEntropy: true })
@@ -150,7 +151,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('behavior: random secret keys are valid', async () => {
-    const fast = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake128s: fast } = await FastSlhDsa.engine()
     const wasm = await Wasm.engine()
     const secretKey = fast.randomSecretKey()
 
@@ -158,10 +159,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('behavior: signers match the reference keys and signatures', async () => {
-    const fast = await SlhDsaShake128s.engine({
-      backend: 'fastslhdsa',
-      threads: 2,
-    })
+    const { SlhDsaShake128s: fast } = await FastSlhDsa.engine({ threads: 2 })
     const wasm = await Wasm.engine()
     const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
     const { publicKey, secretKey } = wasm.keygen(seed)
@@ -189,7 +187,7 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   })
 
   test('error: signers check the private key against PK.root', async () => {
-    const fast = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' })
+    const { SlhDsaShake128s: fast } = await FastSlhDsa.engine()
     const tampered = keys.secretKey.slice()
     tampered[63]! ^= 1
 
@@ -198,7 +196,8 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
 
   test('behavior: serves createSigner through the public API', async () => {
     Engine.set({
-      SlhDsaShake128s: await SlhDsaShake128s.engine({ threads: 2 }),
+      SlhDsaShake128s: (await FastSlhDsa.engine({ threads: 2 }))
+        .SlhDsaShake128s,
     })
     const seed = new Uint8Array(32).fill(3)
     const privateKey = SlhDsaShake128s.fromSeed(seed)
@@ -215,19 +214,5 @@ describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
       SlhDsaShake128s.SignerClosedError,
     )
     Engine.reset('SlhDsaShake128s')
-  })
-
-  test('behavior: is the default when installed', async () => {
-    const engine = await SlhDsaShake128s.engine()
-
-    expect(Object.keys(engine).sort()).toMatchInlineSnapshot(`
-      [
-        "keygen",
-        "randomSecretKey",
-        "sign",
-        "signer",
-        "verify",
-      ]
-    `)
   })
 })

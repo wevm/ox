@@ -777,6 +777,11 @@
       "types": "./dist/node/Engine.d.ts",
       "default": "./dist/node/Engine.js"
     },
+    "./node/FastSlhDsa": {
+      "src": "./src/node/FastSlhDsa.ts",
+      "types": "./dist/node/FastSlhDsa.d.ts",
+      "default": "./dist/node/FastSlhDsa.js"
+    },
     "./node/Hash": {
       "src": "./src/node/Hash.ts",
       "types": "./dist/node/Hash.d.ts",

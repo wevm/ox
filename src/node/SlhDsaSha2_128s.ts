@@ -9,22 +9,16 @@ export { UnsupportedError } from './internal/slhDsa.js'
  * Creates a Node.js implementation of the [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s) engine
  * slot, without installing it.
  *
- * By default it uses [fastslhdsa](https://github.com/gakonst/fastslhdsa), an
- * optional peer dependency, when it is installed, and OpenSSL through
- * `node:crypto` otherwise. Set `backend` to pick one.
+ * It uses OpenSSL through `node:crypto`, which requires Node.js 24.8 or later
+ * built with OpenSSL 3.5 or later. OpenSSL signs only with its own randomness,
+ * so this engine always signs hedged, even when `extraEntropy` is `false` (the
+ * default): signatures verify everywhere but are not reproducible. Explicit
+ * entropy bytes and HashSLH-DSA stay on Ox's default implementation, as do
+ * seeded key generation and public key extraction. For the faster fastslhdsa
+ * implementation, which also signs deterministically, use
+ * [`FastSlhDsa`](/node/crypto/FastSlhDsa).
  *
- * - **fastslhdsa** implements seeded key generation, deterministic and hedged
- *   signing, and HashSLH-DSA. Only explicit entropy bytes stay on Ox's default
- *   implementation.
- * - **`node:crypto`** signs only with its own randomness, so it always signs
- *   hedged, even when `extraEntropy` is `false` (the default): signatures verify
- *   everywhere but are not reproducible. Explicit entropy bytes and HashSLH-DSA
- *   stay on Ox's default implementation, as do seeded key generation and public
- *   key extraction. It requires Node.js 24.8 or later built with OpenSSL 3.5 or
- *   later.
- *
- * Rejects with `UnsupportedError` when the selected implementation, or neither,
- * is available.
+ * Rejects with `UnsupportedError` when `node:crypto` lacks SLH-DSA.
  *
  * @example
  * ```ts twoslash
@@ -42,32 +36,22 @@ export { UnsupportedError } from './internal/slhDsa.js'
  * })
  * ```
  *
- * @param options - Options.
  * @returns The Node.js implementation of part of the `SlhDsaSha2_128s` slot.
  */
-export function engine(
-  options: engine.Options = {},
-): Promise<engine.ReturnType> {
-  return slhDsa.select(
-    {
-      fallback: { sign: signDefault, verify: verifyDefault },
-      n: 16,
-      name: 'SLH-DSA-SHA2-128s',
-      oid: 0x14,
-      set: 'SHA2_128S',
-      signatureSize: 7856,
-      type: 'slh-dsa-sha2-128s',
-    },
-    options,
-  )
+export function engine(): Promise<engine.ReturnType> {
+  return slhDsa.engine({
+    fallback: { sign: signDefault, verify: verifyDefault },
+    n: 16,
+    name: 'SLH-DSA-SHA2-128s',
+    oid: 0x14,
+    signatureSize: 7856,
+    type: 'slh-dsa-sha2-128s',
+  })
 }
 
 export declare namespace engine {
-  /** Options for {@link engine}. */
-  type Options = slhDsa.select.Options
-
-  /** Every `SlhDsaSha2_128s` primitive the chosen implementation provides. */
-  type ReturnType = slhDsa.select.ReturnType
+  /** Every `SlhDsaSha2_128s` primitive `node:crypto` implements. */
+  type ReturnType = slhDsa.engine.ReturnType
 
   type ErrorType = slhDsa.UnsupportedError | Errors.GlobalErrorType
 }

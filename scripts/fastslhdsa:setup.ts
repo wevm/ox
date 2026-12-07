@@ -1,6 +1,7 @@
 /**
  * Builds the optional `fastslhdsa` peer dependency from a pinned commit and
- * installs it into this checkout's `node_modules`, so `ox/node` picks it up.
+ * installs it into this checkout's `node_modules`, where `FastSlhDsa` from
+ * `ox/node` loads it.
  *
  * fastslhdsa is not on npm yet, and its Node package builds a native addon with
  * Zig 0.17.1, found as `$ZIG`, `zig` on `PATH`, or `python3 -m ziglang`.

@@ -86,7 +86,7 @@ export declare namespace createKeyPair {
  * {@link ox#SlhDsaShake256s.(fromSeed:function)} derives it from.
  *
  * A signer gives the same signatures as {@link ox#SlhDsaShake256s.(sign:function)}.
- * An engine installed from `ox/node` (fastslhdsa) checks the key against
+ * An engine installed with `FastSlhDsa` from `ox/node` checks the key against
  * `PK.root` and builds its signing state once per signer instead of on every
  * signature. From a seed, key generation computes `PK.root` itself, so the
  * separate check is skipped.
