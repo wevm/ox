@@ -76,6 +76,7 @@ jobs:
       - name: Run tests
         run: pnpm test --project core --bail=1 src/node
         env:
+          FASTSLHDSA: '1'
           SKIP_GLOBAL_SETUP: '1'
 
   test-frames:

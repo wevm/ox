@@ -78,10 +78,13 @@ describe.runIf(supported)('engine', () => {
 })
 
 // fastslhdsa is an optional peer dependency (`pnpm fastslhdsa:setup`).
-const fastslhdsa = await SlhDsaShake128s.engine({ backend: 'fastslhdsa' }).then(
-  () => true,
-  () => false,
-)
+// `FASTSLHDSA=1`, set by its CI job, runs its tests even when it fails to load.
+const fastslhdsa =
+  process.env.FASTSLHDSA === '1' ||
+  (await SlhDsaShake128s.engine({ backend: 'fastslhdsa' }).then(
+    () => true,
+    () => false,
+  ))
 
 describe.runIf(fastslhdsa)('engine: fastslhdsa', () => {
   test('behavior: matches the reference keys and deterministic signatures', async () => {
