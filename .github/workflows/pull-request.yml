@@ -32,7 +32,7 @@ jobs:
 
       # The metric scripts are TypeScript run by Bun.
       - name: Install Bun
-        uses: wevm/actions/vendor/oven-sh/setup-bun/v2.2.0@b518cf981b50a4c745a8b7335fc693f34b108a75
+        uses: wevm/actions/vendor/oven-sh/setup-bun/v2.2.0@a48ae01b0813ecd847b1edfaaff27c7271c9a6fb
         with:
           bun-version: 1.4.4
 
@@ -49,7 +49,7 @@ jobs:
 
       # Compares the pull request with its base branch and keeps one comment with the report.
       - name: Run Uphill
-        uses: wevm/uphill@394c8764428b77bfe54b064ba80881cc2fffc4e6 # v0.0.12
+        uses: wevm/uphill@22118526655636b9d51c02030da8cd6ebe4a0029 # v0.0.13
         env:
           VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
         with:
