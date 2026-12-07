@@ -24,7 +24,7 @@ Generated artifacts, and the module that loads them:
 | `scrypt`       | `src/wasm/internal/scrypt.wasm.ts`    | `src/wasm/Keystore.ts` (`ox/wasm/Keystore`)      |
 | `secp256k1`    | `src/wasm/internal/secp256k1.wasm.ts` | `src/wasm/Secp256k1.ts` (`ox/wasm/Secp256k1`)    |
 | `mldsa44`      | `src/wasm/internal/mldsa44.wasm.ts`   | `src/wasm/MlDsa44.ts` (`ox/wasm/MlDsa44`)        |
-| `slhdsa`       | `src/wasm/internal/slhdsa.wasm.ts`    | `src/wasm/SlhDsa*.ts` (`ox/wasm/SlhDsaSha2_128s`, `ox/wasm/SlhDsaShake256s`) |
+| `slhdsa`       | `src/wasm/internal/slhdsa.wasm.ts`    | `src/wasm/SlhDsa*.ts` (`ox/wasm/SlhDsaSha2_128s`, `ox/wasm/SlhDsaSha2_256s`, `ox/wasm/SlhDsaShake128s`, `ox/wasm/SlhDsaShake256s`) |
 | `kzg`          | `src/wasm/internal/kzg.wasm.ts`       | `src/wasm/Kzg.ts` (`ox/wasm/Kzg`)                |
 | `mine`         | `src/tempo/internal/mine.wasm.ts`     | `src/tempo/internal/virtualMasterPool.ts`        |
 | `runtime-test` | `src/wasm/_test/runtime.wasm.ts`      | `src/wasm/_test/Runtime.test.ts` (test only)     |
