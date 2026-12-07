@@ -214,7 +214,10 @@ export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
 
   return {
     getPublicKey(privateKey: Uint8Array): Uint8Array {
-      return privateKey.slice(privateKey.length - publicKeySize)
+      // `Buffer.slice` shares memory, so copy through `Uint8Array.from`.
+      return Uint8Array.from(
+        privateKey.subarray(privateKey.length - publicKeySize),
+      )
     },
     keygen(seed: Uint8Array): { publicKey: Uint8Array; secretKey: Uint8Array } {
       return runtimeSigner.keygen(seed)

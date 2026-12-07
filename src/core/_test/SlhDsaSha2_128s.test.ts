@@ -61,6 +61,19 @@ describe('fromSeed', () => {
 })
 
 describe('getPublicKey', () => {
+  test('behavior: copies the public key out of a Buffer', () => {
+    // A Buffer, whose `slice` shares memory with the original.
+    const key = Buffer.from(Bytes.from(privateKey))
+    const publicKey = SlhDsaSha2_128s.getPublicKey({
+      as: 'Bytes',
+      privateKey: key,
+    })
+    const expected = Uint8Array.from(publicKey)
+    key.fill(0)
+
+    expect(publicKey).toEqual(expected)
+  })
+
   test('error: invalid private key size', () => {
     expect(() =>
       SlhDsaSha2_128s.getPublicKey({ privateKey: new Uint8Array(63) }),
