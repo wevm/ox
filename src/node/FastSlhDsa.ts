@@ -59,7 +59,6 @@ export async function engine(
 }
 
 export declare namespace engine {
-  /** Options for {@link engine}. */
   type Options = {
     /**
      * Threads each signature uses, from 1 to 16, or `'auto'` for
@@ -90,7 +89,7 @@ export declare namespace engine {
  * Routes every later SLH-DSA operation through
  * [fastslhdsa](https://github.com/gakonst/fastslhdsa), for all four parameter
  * sets, including calls made through `ox` by other libraries (see
- * {@link engine}).
+ * `FastSlhDsa.engine`).
  *
  * Call this once during startup. When you also call
  * [`Engine.install`](/node/crypto/Engine/install), which puts SLH-DSA on
@@ -125,7 +124,6 @@ export async function install(
 }
 
 export declare namespace install {
-  /** Options for {@link install}. */
   type Options = engine.Options
 
   /** The slots that were installed. */
