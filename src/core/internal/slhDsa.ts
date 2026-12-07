@@ -238,8 +238,8 @@ export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
           ? undefined
           : extraEntropy === true
             ? randomBytes(runtimeSigner.signRandBytes)
-            : // noble 0.4 zeroes the randomizer after signing.
-              extraEntropy.slice()
+            : // noble 0.4 zeroes the randomizer after signing; a Buffer slice would share memory.
+              Uint8Array.from(extraEntropy)
       if (prehash)
         return getPrehashSigner(prehash).sign(
           privateKey,

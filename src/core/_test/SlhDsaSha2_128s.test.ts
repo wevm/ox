@@ -155,10 +155,11 @@ describe('sign & verify', () => {
   )
 
   test('explicit extraEntropy is not mutated', { timeout: 120_000 }, () => {
-    const extraEntropy = new Uint8Array(16).fill(9)
+    // A Buffer, whose `slice` shares memory with the original.
+    const extraEntropy = Buffer.alloc(16, 9)
     SlhDsaSha2_128s.sign({ extraEntropy, payload, privateKey })
 
-    expect(extraEntropy).toEqual(new Uint8Array(16).fill(9))
+    expect(extraEntropy).toEqual(Buffer.alloc(16, 9))
   })
 
   test('error: context > 255 bytes & bad extraEntropy size', () => {
