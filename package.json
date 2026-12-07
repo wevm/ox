@@ -565,6 +565,11 @@
       "types": "./dist/core/SlhDsaSha2_256s.d.ts",
       "default": "./dist/core/SlhDsaSha2_256s.js"
     },
+    "./SlhDsaShake128s": {
+      "src": "./src/core/SlhDsaShake128s.ts",
+      "types": "./dist/core/SlhDsaShake128s.d.ts",
+      "default": "./dist/core/SlhDsaShake128s.js"
+    },
     "./SlhDsaShake256s": {
       "src": "./src/core/SlhDsaShake256s.ts",
       "types": "./dist/core/SlhDsaShake256s.d.ts",
