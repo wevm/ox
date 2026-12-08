@@ -1,6 +1,7 @@
 import type { SphincsSigner } from '@noble/post-quantum/slh-dsa'
 import { randomBytes } from '@noble/post-quantum/utils'
 import * as Bytes from '../Bytes.js'
+import * as Errors from '../Errors.js'
 import * as Hash from '../Hash.js'
 
 export type Prehash = 'sha256' | 'sha512' | 'shake128' | 'shake256'
@@ -10,6 +11,57 @@ const prehashNames: Record<Prehash, string> = {
   sha512: 'SHA2-512',
   shake128: 'SHAKE-128',
   shake256: 'SHAKE-256',
+}
+
+/**
+ * Throws unless `prehash` is a supported HashSLH-DSA prehash name. Engines that
+ * map names to their own identifiers, or cache per name, check first, so a name
+ * outside the TypeScript union cannot reach them.
+ *
+ * @internal
+ */
+export function assertPrehash(prehash: unknown): asserts prehash is Prehash {
+  if (!(Object.keys(prehashNames) as readonly unknown[]).includes(prehash))
+    throw new InvalidPrehashError({ prehash })
+}
+
+/**
+ * Wraps a `@noble/post-quantum` v0.4.x SLH-DSA signer so that `keygen` and
+ * `sign` never write to the caller's bytes. noble v0.4 copies seeds and keys
+ * with `slice`, which shares a Node `Buffer`'s memory, then wipes the copy:
+ * that zeroes a caller's seed, or bytes of a caller's private key.
+ *
+ * @internal
+ */
+export function copyInputs(signer: SphincsSigner): SphincsSigner {
+  return {
+    ...copySigner(signer),
+    internal: copySigner(signer.internal),
+    prehash: (hashName: string) => copySigner(signer.prehash(hashName)),
+  }
+}
+
+function copySigner<signer extends Pick<SphincsSigner, 'keygen' | 'sign'>>(
+  signer: signer,
+): signer {
+  return {
+    ...signer,
+    keygen: copyArgs(signer.keygen),
+    sign: copyArgs(signer.sign),
+  }
+}
+
+function copyArgs<fn extends (...args: any[]) => unknown>(fn: fn): fn {
+  return ((...args: unknown[]) => {
+    const copies = args.map((arg) =>
+      arg instanceof Uint8Array ? Uint8Array.from(arg) : arg,
+    )
+    try {
+      return fn(...copies)
+    } finally {
+      for (const copy of copies) if (copy instanceof Uint8Array) copy.fill(0)
+    }
+  }) as fn
 }
 
 type RuntimeSigner = {
@@ -204,6 +256,8 @@ export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
   const prehashCache = new Map<Prehash, RuntimeSigner>()
 
   function getPrehashSigner(prehash: Prehash) {
+    // Check before caching, so an unsupported name never becomes an entry.
+    assertPrehash(prehash)
     let instance = prehashCache.get(prehash)
     if (!instance) {
       instance = runtimeSigner.prehash(prehashNames[prehash])
@@ -268,5 +322,21 @@ export function createDefaults(signer: SphincsSigner, publicKeySize: number) {
         )
       return runtimeSigner.verify(publicKey, payload, signature, context)
     },
+  }
+}
+
+/**
+ * Thrown when an SLH-DSA operation is given an unsupported prehash name.
+ *
+ * @internal
+ */
+export class InvalidPrehashError extends Errors.BaseError {
+  override readonly name = 'SlhDsa.InvalidPrehashError'
+
+  constructor({ prehash }: { prehash: unknown }) {
+    super(
+      `Prehash ${typeof prehash === 'string' ? `"${prehash}"` : typeof prehash} is not supported.`,
+      { metaMessages: [`Supported: ${Object.keys(prehashNames).join(', ')}`] },
+    )
   }
 }

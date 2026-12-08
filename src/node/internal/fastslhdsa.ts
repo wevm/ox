@@ -3,7 +3,9 @@
  * an optional peer dependency that `ox/node` loads only when
  * `FastSlhDsa.engine` or `FastSlhDsa.install` asks for it.
  */
+
 import type * as SlhDsa from '../../core/internal/slhDsa.js'
+import { assertPrehash } from '../../core/internal/slhDsa.js'
 
 /** A fastslhdsa parameter set, as the slot that uses it names it. */
 export type Parameters = {
@@ -43,10 +45,18 @@ export function engine(parameters: Parameters): engine.ReturnType {
   // Checking a key against PK.root, and building a multi-threaded signer,
   // each recompute the top XMSS tree, so both happen once per key here.
   const signer = (key: SlhDsa.SignerKey): SlhDsa.Signer => {
-    const secretKey =
-      'seed' in key
-        ? fastslhdsa.keygenFromSeed(set, key.seed).secretKey
-        : fastslhdsa.SecretKey.fromBytes(set, key.privateKey)
+    // fastslhdsa copies key bytes with `slice`, which shares a Node `Buffer`'s
+    // memory, and wipes its copy on close. Hand it a copy Ox owns instead.
+    const bytes = Uint8Array.from('seed' in key ? key.seed : key.privateKey)
+    const secretKey = (() => {
+      try {
+        return 'seed' in key
+          ? fastslhdsa.keygenFromSeed(set, bytes).secretKey
+          : fastslhdsa.SecretKey.fromBytes(set, bytes)
+      } finally {
+        bytes.fill(0)
+      }
+    })()
     let instance: Signer | undefined
     return {
       close() {
@@ -56,6 +66,7 @@ export function engine(parameters: Parameters): engine.ReturnType {
       publicKey: secretKey.publicKey.toBytes(),
       sign(payload, options) {
         const { context, extraEntropy, prehash } = options
+        if (prehash) assertPrehash(prehash)
         // fastslhdsa draws its own randomizer, so fixed entropy stays on Ox's default.
         if (typeof extraEntropy !== 'boolean') {
           const privateKey = secretKey.exportBytes()
@@ -109,7 +120,14 @@ export function engine(parameters: Parameters): engine.ReturnType {
 
   return {
     keygen(seed) {
-      const { publicKey, secretKey } = fastslhdsa.keygenFromSeed(set, seed)
+      const bytes = Uint8Array.from(seed)
+      const { publicKey, secretKey } = (() => {
+        try {
+          return fastslhdsa.keygenFromSeed(set, bytes)
+        } finally {
+          bytes.fill(0)
+        }
+      })()
       try {
         return {
           publicKey: publicKey.toBytes(),
@@ -141,6 +159,7 @@ export function engine(parameters: Parameters): engine.ReturnType {
     signer,
     verify(signature, payload, publicKey, options) {
       const { context, prehash } = options
+      if (prehash) assertPrehash(prehash)
       const key = fastslhdsa.PublicKey.fromBytes(set, publicKey)
       const opts = context?.length ? { context } : {}
       if (prehash)
