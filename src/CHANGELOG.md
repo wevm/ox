@@ -1,5 +1,21 @@
 # ox
 
+## 0.16.3
+
+### Patch Changes
+
+- [#782](https://github.com/wevm/ox/pull/782) [`9907c4b`](https://github.com/wevm/ox/commit/9907c4b5c5f22bdf8d0a8cf720f861ae3b31840b) Thanks [@jxom](https://github.com/jxom)! - Added `FastSlhDsa` to `ox/node`, whose `engine()`, `install()`, and `uninstall()` cover all four SLH-DSA modules with the optional [fastslhdsa](https://github.com/gakonst/fastslhdsa) peer dependency, with a `threads` option (a count or `'auto'`) for multi-threaded signing.
+
+- [#782](https://github.com/wevm/ox/pull/782) [`9907c4b`](https://github.com/wevm/ox/commit/9907c4b5c5f22bdf8d0a8cf720f861ae3b31840b) Thanks [@jxom](https://github.com/jxom)! - Added an `ox/node` entrypoint with `node:crypto` implementations of `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` that `install()` routes signing (always with fresh randomness), pure verification, and random key generation through on Node.js 24.8 and later.
+
+- [#782](https://github.com/wevm/ox/pull/782) [`9907c4b`](https://github.com/wevm/ox/commit/9907c4b5c5f22bdf8d0a8cf720f861ae3b31840b) Thanks [@jxom](https://github.com/jxom)! - Added `createSigner` to the SLH-DSA modules: a signer holds one private key, or the seed `fromSeed` derives it from, for repeated signing. With `FastSlhDsa` from `ox/node` installed, a signer checks the key against `PK.root` and builds its multi-threaded signer once instead of on every signature, and a signer from a seed skips the separate check because key generation computes `PK.root` itself.
+
+- [#782](https://github.com/wevm/ox/pull/782) [`9907c4b`](https://github.com/wevm/ox/commit/9907c4b5c5f22bdf8d0a8cf720f861ae3b31840b) Thanks [@jxom](https://github.com/jxom)! - Added `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` modules, backed by `@noble/post-quantum`.
+
+- [#782](https://github.com/wevm/ox/pull/782) [`9907c4b`](https://github.com/wevm/ox/commit/9907c4b5c5f22bdf8d0a8cf720f861ae3b31840b) Thanks [@jxom](https://github.com/jxom)! - Added an `ox/wasm` entrypoint with WASM `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` implementations, backed by slhdsa-c, that `install()` routes every later SLH-DSA key generation, signature, and verification through.
+
+  Payloads over 1 MiB run on Ox's default implementation, since WASM memory never shrinks once grown.
+
 ## 0.16.2
 
 ### Patch Changes
