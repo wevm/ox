@@ -78,7 +78,8 @@ It supplies the following partial slots:
 
 - `Hash`: BLAKE3, HMAC-SHA256, Keccak256, RIPEMD-160, and SHA-256.
 - `Keystore`: synchronous PBKDF2-HMAC-SHA256.
-- `MlDsa44`: public-key derivation, signing, and verification.
+- `MlDsa44`, `MlDsa65`, and `MlDsa87`: public-key derivation, signing, and
+  verification.
 - `Mnemonic`: BIP-39 seed derivation.
 - `Secp256k1`: public-key derivation, shared-secret calculation, recovery,
   signing, and verification.
@@ -92,7 +93,7 @@ Other operations keep their current implementation, or use Ox's default when
 no earlier override exists. In particular, asynchronous KDFs remain on the
 default because wrapping synchronous WASM in a promise would not make it yield.
 
-Random key generation for `MlDsa44` and `Secp256k1` remains host-backed.
+Random key generation for the ML-DSA slots and `Secp256k1` remains host-backed.
 
 The dedicated `ox/wasm/Keystore` provider also supplies synchronous scrypt.
 Install that provider explicitly. The aggregate engine excludes scrypt because

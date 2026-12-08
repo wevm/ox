@@ -175,6 +175,18 @@
       "limit": "24 kB"
     },
     {
+      "name": "import { engine } from 'ox/wasm/MlDsa65'",
+      "path": "./dist/wasm/MlDsa65.js",
+      "import": "{ engine }",
+      "limit": "26 kB"
+    },
+    {
+      "name": "import { engine } from 'ox/wasm/MlDsa87'",
+      "path": "./dist/wasm/MlDsa87.js",
+      "import": "{ engine }",
+      "limit": "24 kB"
+    },
+    {
       "name": "import { engine } from 'ox/wasm/SlhDsaSha2_128s'",
       "path": "./dist/wasm/SlhDsaSha2_128s.js",
       "import": "{ engine }",
@@ -496,6 +508,16 @@
       "src": "./src/core/MlDsa44.ts",
       "types": "./dist/core/MlDsa44.d.ts",
       "default": "./dist/core/MlDsa44.js"
+    },
+    "./MlDsa65": {
+      "src": "./src/core/MlDsa65.ts",
+      "types": "./dist/core/MlDsa65.d.ts",
+      "default": "./dist/core/MlDsa65.js"
+    },
+    "./MlDsa87": {
+      "src": "./src/core/MlDsa87.ts",
+      "types": "./dist/core/MlDsa87.d.ts",
+      "default": "./dist/core/MlDsa87.js"
     },
     "./Mnemonic": {
       "src": "./src/core/Mnemonic.ts",
@@ -1001,6 +1023,16 @@
       "src": "./src/wasm/MlDsa44.ts",
       "types": "./dist/wasm/MlDsa44.d.ts",
       "default": "./dist/wasm/MlDsa44.js"
+    },
+    "./wasm/MlDsa65": {
+      "src": "./src/wasm/MlDsa65.ts",
+      "types": "./dist/wasm/MlDsa65.d.ts",
+      "default": "./dist/wasm/MlDsa65.js"
+    },
+    "./wasm/MlDsa87": {
+      "src": "./src/wasm/MlDsa87.ts",
+      "types": "./dist/wasm/MlDsa87.d.ts",
+      "default": "./dist/wasm/MlDsa87.js"
     },
     "./wasm/Mnemonic": {
       "src": "./src/wasm/Mnemonic.ts",

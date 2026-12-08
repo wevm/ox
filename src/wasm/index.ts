@@ -128,6 +128,50 @@ export * as Kzg from './Kzg.js'
 export * as MlDsa44 from './MlDsa44.js'
 
 /**
+ * WASM implementations of Ox's supported ML-DSA-65 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { MlDsa65 } from 'ox/wasm'
+ *
+ * await Engine.install({ MlDsa65: MlDsa65.engine() })
+ *
+ * MlDsa65.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa65 from './MlDsa65.js'
+
+/**
+ * WASM implementations of Ox's supported ML-DSA-87 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { MlDsa87 } from 'ox/wasm'
+ *
+ * await Engine.install({ MlDsa87: MlDsa87.engine() })
+ *
+ * MlDsa87.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa87 from './MlDsa87.js'
+
+/**
  * WASM implementation of Ox's BIP-39 seed derivation.
  *
  * @example
