@@ -12,12 +12,12 @@ SLH-DSA (FIPS 205, the standardized SPHINCS+) is a post-quantum signature scheme
 security rests only on its hash function. Ox ships the four "small" parameter sets, which
 trade slow signing for short signatures:
 
-| Module                                       | Hash     | Security | Private key | Public key | Signature    |
-| -------------------------------------------- | -------- | -------- | ----------- | ---------- | ------------ |
-| [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s)    | SHA-2    | 128-bit  | 64 bytes    | 32 bytes   | 7,856 bytes  |
-| [`SlhDsaShake128s`](/api/SlhDsaShake128s)    | SHAKE    | 128-bit  | 64 bytes    | 32 bytes   | 7,856 bytes  |
-| [`SlhDsaSha2_256s`](/api/SlhDsaSha2_256s)    | SHA-2    | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
-| [`SlhDsaShake256s`](/api/SlhDsaShake256s)    | SHAKE    | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
+| Module                                    | Hash  | Security | Private key | Public key | Signature    |
+| ----------------------------------------- | ----- | -------- | ----------- | ---------- | ------------ |
+| [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s) | SHA-2 | 128-bit  | 64 bytes    | 32 bytes   | 7,856 bytes  |
+| [`SlhDsaShake128s`](/api/SlhDsaShake128s) | SHAKE | 128-bit  | 64 bytes    | 32 bytes   | 7,856 bytes  |
+| [`SlhDsaSha2_256s`](/api/SlhDsaSha2_256s) | SHA-2 | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
+| [`SlhDsaShake256s`](/api/SlhDsaShake256s) | SHAKE | 256-bit  | 128 bytes   | 64 bytes   | 29,792 bytes |
 
 All four modules share one API.
 
