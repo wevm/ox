@@ -5,19 +5,19 @@ import * as Hex from './Hex.js'
 import * as Entropy from './internal/entropy.js'
 import * as mnemonic_ from './internal/mnemonic.js'
 import {
+  copyInputs,
   createPrimitives,
   deriveSeed,
   type SignOptions,
 } from './internal/slhDsa.js'
 
-/** Re-export of noble/post-quantum SLH-DSA-SHAKE-256s utilities. */
-export const noble = slh_dsa_shake_256s
+/**
+ * Re-export of noble/post-quantum SLH-DSA-SHAKE-256s utilities, whose `keygen`
+ * and `sign` take copies of their byte inputs.
+ */
+export const noble = /*#__PURE__*/ copyInputs(slh_dsa_shake_256s)
 
-const engine = /*#__PURE__*/ createPrimitives(
-  'SlhDsaShake256s',
-  slh_dsa_shake_256s,
-  64,
-)
+const engine = /*#__PURE__*/ createPrimitives('SlhDsaShake256s', noble, 64)
 
 /** Size of an SLH-DSA-SHAKE-256s private key (`SK.seed || SK.prf || PK.seed || PK.root`) in bytes. */
 export const privateKeySize = 128

@@ -63,6 +63,67 @@ describe.runIf(fastslhdsa)('engine', () => {
   })
 })
 
+describe.runIf(fastslhdsa)('engine: input handling', () => {
+  const payload = Uint8Array.of(0xde, 0xad, 0xbe, 0xef)
+  const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
+
+  test('behavior: leaves caller-owned Buffer seeds and keys intact', async () => {
+    const { SlhDsaShake128s: engine } = await FastSlhDsa.engine({ threads: 1 })
+    const seedBuffer = Buffer.from(seed)
+    const { publicKey, secretKey } = engine.keygen(seedBuffer)
+    expect(Uint8Array.from(seedBuffer)).toEqual(seed)
+
+    const privateKey = Buffer.from(secretKey)
+    const signature = engine.sign(payload, privateKey, { extraEntropy: false })
+    expect(Uint8Array.from(privateKey)).toEqual(secretKey)
+    expect(engine.verify(signature, payload, publicKey, {})).toBe(true)
+
+    const signer = engine.signer({ privateKey })
+    signer.sign(payload, { extraEntropy: new Uint8Array(16).fill(9) })
+    expect(Uint8Array.from(privateKey)).toEqual(secretKey)
+    expect(
+      engine.verify(
+        signer.sign(payload, { extraEntropy: false }),
+        payload,
+        publicKey,
+        {},
+      ),
+    ).toBe(true)
+    signer.close()
+    expect(Uint8Array.from(privateKey)).toEqual(secretKey)
+
+    const seeded = engine.signer({ seed: seedBuffer })
+    seeded.close()
+    expect(Uint8Array.from(seedBuffer)).toEqual(seed)
+  })
+
+  test('error: rejects unknown prehash names', async () => {
+    const { SlhDsaShake128s: engine } = await FastSlhDsa.engine({ threads: 1 })
+    const { publicKey, secretKey } = engine.keygen(seed)
+    const signature = engine.sign(payload, secretKey, { extraEntropy: false })
+
+    expect(() =>
+      engine.sign(payload, secretKey, {
+        extraEntropy: false,
+        prehash: 'md5' as never,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "md5" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+    expect(() =>
+      engine.verify(signature, payload, publicKey, {
+        prehash: 'toString' as never,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "toString" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+  })
+})
+
 describe.runIf(fastslhdsa)('install', () => {
   test('behavior: routes every module through fastslhdsa', async () => {
     await FastSlhDsa.install({ threads: 2 })

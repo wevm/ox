@@ -1,6 +1,7 @@
-import { SlhDsaSha2_128s as Core, Hash } from 'ox'
+import { SlhDsaSha2_128s as Core, Hash, Hex } from 'ox'
 import { afterEach, describe, expect, test } from 'vitest'
 import { overrides } from '../../core/internal/slhDsa.js'
+import { load } from '../internal/slhdsa.js'
 import * as SlhDsaSha2_128s from '../SlhDsaSha2_128s.js'
 
 const seed = Uint8Array.from({ length: 48 }, (_, i) => i)
@@ -54,6 +55,62 @@ describe('engine', () => {
       `[RangeError: SLH-DSA-SHA2-128s extra entropy must be 16 bytes, got 32]`,
     )
   })
+
+  test('error: rejects unknown prehash names', async () => {
+    const engine = await SlhDsaSha2_128s.engine()
+    const signature = engine.sign(payload, keys.secretKey, {
+      extraEntropy: false,
+    })
+
+    expect(() =>
+      engine.sign(payload, keys.secretKey, {
+        extraEntropy: false,
+        prehash: 'md5' as never,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "md5" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+    expect(() =>
+      engine.verify(signature, payload, keys.publicKey, {
+        prehash: 'toString' as never,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "toString" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+  })
+
+  test('behavior: runs payloads above the WASM limit on the default implementation', async () => {
+    const engine = await SlhDsaSha2_128s.engine()
+    const { exports } = (await load()) as unknown as {
+      exports: { memory: WebAssembly.Memory }
+    }
+    const before = exports.memory.buffer.byteLength
+    // Larger than both the 1 MiB limit and the memory already reserved, so a copy
+    // into WASM would have to grow it.
+    const large = new Uint8Array(Math.max(2 ** 20, before) + 1).fill(3)
+
+    const signature = engine.sign(large, keys.secretKey, {
+      extraEntropy: false,
+      prehash: 'sha256',
+    })
+
+    expect(Hex.fromBytes(signature)).toBe(
+      Core.sign({
+        extraEntropy: false,
+        payload: large,
+        prehash: 'sha256',
+        privateKey: keys.secretKey,
+      }),
+    )
+    expect(
+      engine.verify(signature, large, keys.publicKey, { prehash: 'sha256' }),
+    ).toBe(true)
+    expect(exports.memory.buffer.byteLength).toBe(before)
+  }, 60_000)
 })
 
 describe('install', () => {

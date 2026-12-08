@@ -266,3 +266,46 @@ describe('createSigner', () => {
     signer.close()
   })
 })
+
+describe('input handling', () => {
+  test('behavior: noble keygen leaves a caller-owned Buffer seed intact', () => {
+    const bytes = Uint8Array.from({ length: 48 }, (_, i) => i)
+    const buffer = Buffer.from(bytes)
+    const keys = SlhDsaSha2_128s.noble.keygen(buffer)
+
+    expect(Uint8Array.from(buffer)).toEqual(bytes)
+    expect(keys).toEqual(SlhDsaSha2_128s.noble.keygen(bytes))
+  })
+
+  test('behavior: deterministic sign leaves a caller-owned Buffer key intact', () => {
+    const bytes = Hex.toBytes(privateKey)
+    const buffer = Buffer.from(bytes)
+    const signature = SlhDsaSha2_128s.sign({ payload, privateKey: buffer })
+
+    expect(Uint8Array.from(buffer)).toEqual(bytes)
+    expect(signature).toBe(SlhDsaSha2_128s.sign({ payload, privateKey }))
+    expect(SlhDsaSha2_128s.verify({ payload, publicKey, signature })).toBe(true)
+  })
+
+  test('error: rejects unknown prehash names', () => {
+    expect(() =>
+      SlhDsaSha2_128s.sign({ payload, prehash: 'md5' as never, privateKey }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "md5" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+    expect(() =>
+      SlhDsaSha2_128s.verify({
+        payload,
+        prehash: 'toString' as never,
+        publicKey,
+        signature: SlhDsaSha2_128s.sign({ payload, privateKey }),
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [SlhDsa.InvalidPrehashError: Prehash "toString" is not supported.
+
+      Supported: sha256, sha512, shake128, shake256]
+    `)
+  })
+})
