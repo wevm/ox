@@ -243,7 +243,7 @@
   },
   "peerDependencies": {
     "fastslhdsa": "^0.1.0",
-    "typescript": ">=5.4.0"
+    "typescript": ">=5.7.0"
   },
   "peerDependenciesMeta": {
     "fastslhdsa": {
@@ -1438,10 +1438,6 @@
       "src": "./src/zod/tempo/z.ts",
       "types": "./dist/zod/tempo/z.d.ts",
       "default": "./dist/zod/tempo/z.js"
-    },
-    "./_types/*": {
-      "types": "./dist/*.d.ts",
-      "default": "./dist/*.js"
     }
   },
   "module": "./dist/index.js",
