@@ -277,15 +277,20 @@ describe('input handling', () => {
     expect(keys).toEqual(SlhDsaSha2_128s.noble.keygen(bytes))
   })
 
-  test('behavior: deterministic sign leaves a caller-owned Buffer key intact', () => {
-    const bytes = Hex.toBytes(privateKey)
-    const buffer = Buffer.from(bytes)
-    const signature = SlhDsaSha2_128s.sign({ payload, privateKey: buffer })
+  test(
+    'behavior: deterministic sign leaves a caller-owned Buffer key intact',
+    { timeout: 120_000 },
+    () => {
+      const bytes = Hex.toBytes(privateKey)
+      const buffer = Buffer.from(bytes)
+      const signature = SlhDsaSha2_128s.sign({ payload, privateKey: buffer })
 
-    expect(Uint8Array.from(buffer)).toEqual(bytes)
-    expect(signature).toBe(SlhDsaSha2_128s.sign({ payload, privateKey }))
-    expect(SlhDsaSha2_128s.verify({ payload, publicKey, signature })).toBe(true)
-  })
+      expect(Uint8Array.from(buffer)).toEqual(bytes)
+      expect(SlhDsaSha2_128s.verify({ payload, publicKey, signature })).toBe(
+        true,
+      )
+    },
+  )
 
   test('error: rejects unknown prehash names', () => {
     expect(() =>

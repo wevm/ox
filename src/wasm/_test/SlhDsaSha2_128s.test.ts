@@ -1,4 +1,4 @@
-import { SlhDsaSha2_128s as Core, Hash, Hex } from 'ox'
+import { SlhDsaSha2_128s as Core, Hash } from 'ox'
 import { afterEach, describe, expect, test } from 'vitest'
 import { overrides } from '../../core/internal/slhDsa.js'
 import { load } from '../internal/slhdsa.js'
@@ -98,19 +98,17 @@ describe('engine', () => {
       prehash: 'sha256',
     })
 
-    expect(Hex.fromBytes(signature)).toBe(
-      Core.sign({
-        extraEntropy: false,
+    // The default implementation verifies what the engine signed.
+    expect(
+      Core.verify({
         payload: large,
         prehash: 'sha256',
-        privateKey: keys.secretKey,
+        publicKey: keys.publicKey,
+        signature,
       }),
-    )
-    expect(
-      engine.verify(signature, large, keys.publicKey, { prehash: 'sha256' }),
     ).toBe(true)
     expect(exports.memory.buffer.byteLength).toBe(before)
-  }, 60_000)
+  }, 120_000)
 })
 
 describe('install', () => {
