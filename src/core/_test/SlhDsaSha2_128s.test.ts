@@ -305,7 +305,7 @@ describe('input handling', () => {
         payload,
         prehash: 'toString' as never,
         publicKey,
-        signature: SlhDsaSha2_128s.sign({ payload, privateKey }),
+        signature: new Uint8Array(SlhDsaSha2_128s.signatureSize),
       }),
     ).toThrowErrorMatchingInlineSnapshot(`
       [SlhDsa.InvalidPrehashError: Prehash "toString" is not supported.
