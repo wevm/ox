@@ -50,6 +50,7 @@ export function derive(
   assertNumber(r, 'r')
   assertNumber(p, 'p')
   assertNumber(dkLen, 'dkLen')
+  if (r < 1) throw new Error('"r" expected integer >= 1')
 
   const blockSize = 128 * r
   if (N <= 1 || (N & (N - 1)) !== 0 || N > pow32)
@@ -57,14 +58,13 @@ export function derive(
   if (p < 1 || p > ((pow32 - 1) * 32) / blockSize)
     throw new Error('"p" expected integer 1..((2^32 - 1) * 32) / (128 * r)')
   if (dkLen < 1 || dkLen > (pow32 - 1) * 32)
-    throw new Error('"dkLen" expected integer 1..(2^32 - 1) * 32')
+    throw new RangeError('"dkLen" expected integer 1..(2^32 - 1) * 32')
 
   const workspace = blockSize * (N + p + 1)
   if (workspace > maximumWorkspace)
-    throw new Error(
+    throw new RangeError(
       `"maxmem" limit was hit: memUsed(128*r*(N+p+1))=${workspace}, maxmem=${maximumWorkspace}`,
     )
-  if (blockSize === 0) throw new Error('"dkLen" must be >= 1')
 
   const passwordPtr = module.heapBase
   const saltPtr = passwordPtr + password.length
