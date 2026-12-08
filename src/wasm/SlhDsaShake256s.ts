@@ -1,4 +1,5 @@
 import type * as Errors from '../core/Errors.js'
+import { signDefault, verifyDefault } from '../core/internal/slhDsaShake256s.js'
 import type * as internal from './internal/instantiate.js'
 import * as slhdsa from './internal/slhdsa.js'
 
@@ -33,6 +34,7 @@ export { InvalidInputError } from './internal/slhdsa.js'
  */
 export async function engine(): Promise<engine.ReturnType> {
   return slhdsa.engine({
+    fallback: { sign: signDefault, verify: verifyDefault },
     n: 32,
     name: 'SLH-DSA-SHAKE-256s',
     set: 1,

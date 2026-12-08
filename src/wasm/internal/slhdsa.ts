@@ -1,5 +1,6 @@
 import type * as Engine from '../../core/Engine.js'
 import * as Errors from '../../core/Errors.js'
+import { assertPrehash } from '../../core/internal/slhDsa.js'
 import {
   instantiate,
   memoize,
@@ -47,6 +48,11 @@ export const load = memoize(() => instantiate<Exports>(wasmBase64))
 
 /** A parameter set compiled into the SLH-DSA module. */
 export type Parameters = {
+  /** Ox's default `sign` and `verify`, for payloads above {@link maxPayloadSize}. */
+  fallback: {
+    sign: NonNullable<Engine.SlhDsa['sign']>
+    verify: NonNullable<Engine.SlhDsa['verify']>
+  }
   /** Display name, used in error messages. */
   name: string
   /** Security parameter `n`, in bytes. */
@@ -68,6 +74,22 @@ const prehashes = {
 const maxContextSize = 255
 
 /**
+ * Largest payload, in bytes, signed or verified in WASM. WASM memory grows to
+ * fit each call and never shrinks, so larger payloads run on Ox's default
+ * implementation instead of keeping that memory for the life of the process.
+ *
+ * @internal
+ */
+export const maxPayloadSize = 1_048_576
+
+/** Module identifier for an optional prehash name; `0` is pure SLH-DSA. */
+function toPrehash(prehash: Engine.SlhDsaPrehash | undefined): number {
+  if (!prehash) return 0
+  assertPrehash(prehash)
+  return prehashes[prehash]
+}
+
+/**
  * Builds the WASM implementation of an SLH-DSA slot for one parameter set.
  *
  * @internal
@@ -75,7 +97,7 @@ const maxContextSize = 255
 export async function engine(
   parameters: Parameters,
 ): Promise<engine.ReturnType> {
-  const { n, name, set, signatureSize } = parameters
+  const { fallback, n, name, set, signatureSize } = parameters
   const module = await load()
   const seedSize = 3 * n
   const secretKeySize = 4 * n
@@ -120,7 +142,10 @@ export async function engine(
       }
     },
     sign(payload, privateKey, options) {
+      if (payload.length > maxPayloadSize)
+        return fallback.sign(payload, privateKey, options)
       assertLength(privateKey, secretKeySize, 'private key')
+      const prehash = toPrehash(options.prehash)
       const context = options.context ?? new Uint8Array(0)
       assertContextLength(context, name)
       // FIPS 205 hedged signing draws n bytes of randomness; the
@@ -159,7 +184,7 @@ export async function engine(
             payload.length,
             contextPtr,
             context.length,
-            options.prehash ? prehashes[options.prehash] : 0,
+            prehash,
             random ? randomPtr : 0,
             signaturePtr,
           ) !== 1
@@ -171,7 +196,10 @@ export async function engine(
       }
     },
     verify(signature, payload, publicKey, options) {
+      if (payload.length > maxPayloadSize)
+        return fallback.verify(signature, payload, publicKey, options)
       assertLength(publicKey, publicKeySize, 'public key')
+      const prehash = toPrehash(options.prehash)
       const context = options.context ?? new Uint8Array(0)
       assertContextLength(context, name)
       // A malformed signature is a verification failure, not an error.
@@ -198,7 +226,7 @@ export async function engine(
             payload.length,
             contextPtr,
             context.length,
-            options.prehash ? prehashes[options.prehash] : 0,
+            prehash,
             publicKeyPtr,
           ) === 1
         )
