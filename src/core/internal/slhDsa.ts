@@ -1,6 +1,7 @@
 import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import { shake128_32, shake256_64 } from '@noble/hashes/sha3.js'
 import * as Bytes from '../Bytes.js'
+import * as Errors from '../Errors.js'
 import * as Hash from '../Hash.js'
 import type { SlhDsaPrehash } from './engine.js'
 
@@ -47,4 +48,42 @@ export function deriveSeed(
     offset += take
   }
   return out
+}
+
+/** HashSLH-DSA prehash names every engine accepts. */
+const prehashes = [
+  'sha256',
+  'sha512',
+  'shake128',
+  'shake256',
+] as const satisfies readonly SlhDsaPrehash[]
+
+/**
+ * Throws unless `prehash` is a supported HashSLH-DSA prehash name. Engines that
+ * map names to their own identifiers check first, so a name outside the
+ * TypeScript union cannot reach them.
+ *
+ * @internal
+ */
+export function assertPrehash(
+  prehash: unknown,
+): asserts prehash is SlhDsaPrehash {
+  if (!(prehashes as readonly unknown[]).includes(prehash))
+    throw new InvalidPrehashError({ prehash })
+}
+
+/**
+ * Thrown when an SLH-DSA operation is given an unsupported prehash name.
+ *
+ * @internal
+ */
+export class InvalidPrehashError extends Errors.BaseError {
+  override readonly name = 'SlhDsa.InvalidPrehashError'
+
+  constructor({ prehash }: { prehash: unknown }) {
+    super(
+      `Prehash ${typeof prehash === 'string' ? `"${prehash}"` : typeof prehash} is not supported.`,
+      { metaMessages: [`Supported: ${prehashes.join(', ')}`] },
+    )
+  }
 }
