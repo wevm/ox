@@ -70,14 +70,12 @@ const prehashes = {
 
 const maxContextSize = 255
 
-/**
- * Largest payload, in bytes, signed or verified in WASM. WASM memory grows to
- * fit each call and never shrinks, so larger payloads run on Ox's default
- * implementation instead of keeping that memory for the life of the process.
- */
+// Largest payload, in bytes, signed or verified in WASM. WASM memory grows to
+// fit each call and never shrinks, so larger payloads run on Ox's default
+// implementation instead of keeping that memory for the life of the process.
 const maxPayloadSize = 1_048_576
 
-/** Module identifier for an optional prehash name; `0` is pure SLH-DSA. */
+// Module identifier for an optional prehash name; `0` is pure SLH-DSA.
 function toPrehash(prehash: SlhDsa.Prehash | undefined): number {
   if (!prehash) return 0
   assertPrehash(prehash)
