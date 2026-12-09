@@ -33,20 +33,6 @@ const serializedSlhDsa128Type = '0x06'
 
 const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
 
-/** FIPS 205 HashSLH-DSA domain-separation context strings by Tempo signing role (TIP-1190). */
-export const slhDsaContext = {
-  configurableKeyAuthorization: 'tempo:configurable-account:key-auth:v1',
-  configurableKeychainMessage: 'tempo:configurable-account:keychain-message:v1',
-  configurableKeychainTx: 'tempo:configurable-account:keychain:v1',
-  configurableMessage: 'tempo:configurable-account:message:v1',
-  configurableTx: 'tempo:configurable-account:tx:v1',
-  keyAuthorization: 'tempo:key-auth:v1',
-  keychainMessage: 'tempo:keychain:message:v1',
-  keychainTx: 'tempo:keychain:tx:v1',
-  message: 'tempo:message:v1',
-  tx: 'tempo:tx:v1',
-} as const
-
 /**
  * Maximum WebAuthn signature size in bytes, excluding the type identifier
  * (Tempo's `MAX_WEBAUTHN_SIGNATURE_LENGTH`).
@@ -278,11 +264,15 @@ export type WebAuthnRpc = {
   webauthnData: Hex.Hex
 }
 
-/** SLH-DSA-SHAKE-128s HashSLH-DSA signature envelope (type `0x06`, 7,889 bytes, TIP-1190). */
+/**
+ * SLH-DSA-SHAKE-128s signature envelope (type `0x06`, 7,889 bytes, TIP-1190).
+ * Signs the same 32-byte role digest as a classical signature, with pure-mode
+ * FIPS 205 and an empty context.
+ */
 export type SlhDsa128 = {
   /** Raw 32-byte FIPS 205 public key (`PK.seed || PK.root`). */
   publicKey: Hex.Hex
-  /** Raw 7,856-byte FIPS 205 HashSLH-DSA-SHAKE-128s signature. */
+  /** Raw 7,856-byte pure-mode FIPS 205 SLH-DSA-SHAKE-128s signature. */
   signature: Hex.Hex
   type: 'slhDsa128'
 }
@@ -595,165 +585,6 @@ export function deriveSlhDsa128Address(
     }),
   )
   return Hex.slice(digest, 12)
-}
-
-/**
- * Constructs the canonical payload `X` and FIPS 205 ASCII context `ctx` for
- * any of the Tempo SLH-DSA signing roles defined in TIP-1190 §3.
- *
- * @example
- * ```ts twoslash
- * import { SignatureEnvelope } from 'ox/tempo'
- *
- * const { payload, context } =
- *   SignatureEnvelope.getSlhDsaSignPayload({
- *     role: 'message',
- *     hash: '0x0000000000000000000000000000000000000000000000000000000000000001'
- *   })
- * ```
- */
-export function getSlhDsaSignPayload(
-  options: getSlhDsaSignPayload.Options,
-): getSlhDsaSignPayload.ReturnType {
-  switch (options.role) {
-    case 'tx':
-      return {
-        context: Bytes.fromString(slhDsaContext.tx),
-        payload: options.transaction,
-      }
-    case 'configurableTx':
-      return {
-        context: Bytes.fromString(slhDsaContext.configurableTx),
-        payload: Hex.concat(
-          options.transaction,
-          options.account,
-          Hex.fromNumber(options.version, { size: 8 }),
-        ),
-      }
-    case 'keychainTx':
-      return {
-        context: Bytes.fromString(slhDsaContext.keychainTx),
-        payload: Hex.concat('0x04', options.transaction, options.userAddress),
-      }
-    case 'configurableKeychainTx':
-      return {
-        context: Bytes.fromString(slhDsaContext.configurableKeychainTx),
-        payload: Hex.concat(
-          '0x04',
-          options.transaction,
-          options.userAddress,
-          options.delegateAccount,
-          Hex.fromNumber(options.version, { size: 8 }),
-        ),
-      }
-    case 'keyAuthorization':
-      return {
-        context: Bytes.fromString(slhDsaContext.keyAuthorization),
-        payload: options.keyAuthorization,
-      }
-    case 'configurableKeyAuthorization':
-      return {
-        context: Bytes.fromString(slhDsaContext.configurableKeyAuthorization),
-        payload: Hex.concat(
-          options.keyAuthorization,
-          options.account,
-          Hex.fromNumber(options.version, { size: 8 }),
-        ),
-      }
-    case 'message':
-      return {
-        context: Bytes.fromString(slhDsaContext.message),
-        payload: options.hash,
-      }
-    case 'configurableMessage':
-      return {
-        context: Bytes.fromString(slhDsaContext.configurableMessage),
-        payload: Hex.concat(
-          options.hash,
-          options.account,
-          Hex.fromNumber(options.version, { size: 8 }),
-        ),
-      }
-    case 'keychainMessage':
-      return {
-        context: Bytes.fromString(slhDsaContext.keychainMessage),
-        payload: Hex.concat('0x04', options.hash, options.account),
-      }
-    case 'configurableKeychainMessage':
-      return {
-        context: Bytes.fromString(slhDsaContext.configurableKeychainMessage),
-        payload: Hex.concat(
-          '0x04',
-          options.hash,
-          options.account,
-          options.delegateAccount,
-          Hex.fromNumber(options.version, { size: 8 }),
-        ),
-      }
-  }
-}
-
-export declare namespace getSlhDsaSignPayload {
-  type Options =
-    | {
-        role: 'tx'
-        transaction: Hex.Hex
-      }
-    | {
-        role: 'configurableTx'
-        account: Address.Address
-        transaction: Hex.Hex
-        version: bigint | number
-      }
-    | {
-        role: 'keychainTx'
-        transaction: Hex.Hex
-        userAddress: Address.Address
-      }
-    | {
-        role: 'configurableKeychainTx'
-        delegateAccount: Address.Address
-        transaction: Hex.Hex
-        userAddress: Address.Address
-        version: bigint | number
-      }
-    | {
-        role: 'keyAuthorization'
-        keyAuthorization: Hex.Hex
-      }
-    | {
-        role: 'configurableKeyAuthorization'
-        account: Address.Address
-        keyAuthorization: Hex.Hex
-        version: bigint | number
-      }
-    | {
-        role: 'message'
-        hash: Hex.Hex
-      }
-    | {
-        role: 'configurableMessage'
-        account: Address.Address
-        hash: Hex.Hex
-        version: bigint | number
-      }
-    | {
-        role: 'keychainMessage'
-        account: Address.Address
-        hash: Hex.Hex
-      }
-    | {
-        role: 'configurableKeychainMessage'
-        account: Address.Address
-        delegateAccount: Address.Address
-        hash: Hex.Hex
-        version: bigint | number
-      }
-
-  type ReturnType = {
-    context: Bytes.Bytes
-    payload: Hex.Hex
-  }
 }
 
 /**
@@ -2045,7 +1876,7 @@ export function verify(
   signature: SignatureEnvelope,
   parameters: verify.Parameters,
 ): boolean {
-  const { context, payload } = parameters
+  const { payload } = parameters
   const envelope = from(signature)
 
   if (envelope.type === 'slhDsa128') {
@@ -2058,18 +1889,9 @@ export function verify(
     if (!expectedAddress) return false
     const envelopeAddress = deriveSlhDsa128Address(envelope.publicKey)
     if (!Address.isEqual(envelopeAddress, expectedAddress)) return false
-    const ctx =
-      context !== undefined
-        ? typeof context === 'string'
-          ? Hex.validate(context)
-            ? Bytes.fromHex(context)
-            : Bytes.fromString(context)
-          : context
-        : Bytes.fromString(slhDsaContext.message)
+    // TIP-1190: pure-mode FIPS 205 with an empty context over the role digest.
     return ox_SlhDsaShake128s.verify({
-      context: ctx,
       payload,
-      prehash: 'shake256',
       publicKey: envelope.publicKey,
       signature: envelope.signature,
     })
@@ -2123,8 +1945,6 @@ export function verify(
 
 export declare namespace verify {
   type Parameters = {
-    /** Optional FIPS 205 context string/bytes for SLH-DSA verification (defaults to `'tempo:message:v1'`). */
-    context?: Hex.Hex | Bytes.Bytes | string | undefined
     /** Payload that was signed. */
     payload: Hex.Hex | Bytes.Bytes
   } & OneOf<

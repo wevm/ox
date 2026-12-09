@@ -926,35 +926,6 @@ export function getSignPayload(
   return sigHash
 }
 
-/**
- * Returns the canonical unsigned `0x76 || rlp(...)` transaction bytes `S`
- * (`encode_for_signing(tx)`) used for TIP-1190 HashSLH-DSA signing.
- *
- * @example
- * ```ts twoslash
- * import { TxEnvelopeTempo } from 'ox/tempo'
- *
- * const bytes = TxEnvelopeTempo.getSignBytes(
- *   TxEnvelopeTempo.from({
- *     calls: [
- *       { to: '0x1234567890123456789012345678901234567890' }
- *     ],
- *     chainId: 42429
- *   })
- * )
- * ```
- *
- * @param envelope - The {@link ox#TxEnvelopeTempo.TxEnvelopeTempo}.
- * @returns The canonical unsigned transaction bytes.
- */
-export function getSignBytes(envelope: TxEnvelopeTempo): Hex.Hex {
-  return encodeForSigning(envelope)
-}
-
-export declare namespace getSignBytes {
-  type ErrorType = encodeForSigning.ErrorType | Errors.GlobalErrorType
-}
-
 export declare namespace getSignPayload {
   type Options = {
     /**
