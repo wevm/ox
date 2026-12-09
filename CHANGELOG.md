@@ -1,5 +1,25 @@
 # ox
 
+## 1.10.1
+
+### Patch Changes
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added `MlDsa65` and `MlDsa87` modules for the ML-DSA-65 and ML-DSA-87 parameter sets of FIPS 204, backed by `@noble/post-quantum`.
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added WASM `MlDsa65` and `MlDsa87` engines to `ox/wasm`, backed by mldsa-native, which `Engine.install` from `ox/wasm` now installs.
+
+- [#791](https://github.com/wevm/ox/pull/791) [`e024383`](https://github.com/wevm/ox/commit/e0243834ed244f773b24c594796d1c70e4517258) Thanks [@jxom](https://github.com/jxom)! - Updated `@noble/ciphers`, `@noble/curves` and `@noble/hashes` to 2.5.0 and `@noble/post-quantum` to 0.8.0, and raised the minimum `typescript` peer version to 5.7, which those releases require. `MlDsa44.verify`, `MlDsa65.verify` and `MlDsa87.verify` keep returning `false` for wrong-length signatures, which `@noble/post-quantum` 0.8 now throws on. The WebAuthn PRF input types (`PrfExtension`, `PrfValues`) no longer accept explicit `undefined` on optional properties, so they stay assignable to the DOM's `CredentialCreationOptions` and `CredentialRequestOptions` under `exactOptionalPropertyTypes`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `FastSlhDsa` to `ox/node`, whose `engine()` and `install()` back all four SLH-DSA slots with the optional [fastslhdsa](https://github.com/gakonst/fastslhdsa) peer dependency, with a `threads` option (a count or `'auto'`) for multi-threaded signing.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `node:crypto` implementations of the `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engine slots to `ox/node`, which always sign with fresh randomness and verify pure SLH-DSA in OpenSSL, and which `Engine.install` from `ox/node` installs on Node.js 24.8 and later.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `createSigner` to the SLH-DSA modules: a signer holds one private key, or the seed `fromSeed` derives it from, for repeated signing. With `FastSlhDsa` from `ox/node` installed, a signer checks the key against `PK.root` and builds its multi-threaded signer once instead of on every signature, and a signer from a seed skips the separate check because key generation computes `PK.root` itself.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` modules, backed by `@noble/post-quantum`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added WASM `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engines to `ox/wasm`, backed by slhdsa-c, which `Engine.install` from `ox/wasm` now installs. Payloads over 1 MiB run on Ox's default implementation, since WASM memory never shrinks once grown.
+
 ## 1.10.0
 
 ### Minor Changes
