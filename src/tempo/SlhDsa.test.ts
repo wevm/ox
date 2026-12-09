@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { Bytes, Hash, Hex, Secp256k1, SlhDsaShake128s } from 'ox'
+import { Hash, Hex, Secp256k1, SlhDsaShake128s } from 'ox'
 import {
   AccountConfig,
   AccountOperation,
@@ -30,11 +30,10 @@ const sigs128 = JSON.parse(
     'utf8',
   ),
 ) as {
-  configurableKeychainMessage: Hex.Hex
-  configurableMessage: Hex.Hex
-  configurableTx: Hex.Hex
   hash: Hex.Hex
   message: Hex.Hex
+  operation: Hex.Hex
+  operationHash: Hex.Hex
 }
 
 const dummySig128 = Hex.fromBytes(
@@ -55,28 +54,23 @@ describe('TIP-1190 Tempo node vector', () => {
     )
   })
 
-  test('verifies Tempo node signatures per role and rejects cross-role reuse', () => {
-    const message = SignatureEnvelope.getSlhDsaSignPayload({
-      hash: vector.hash,
-      role: 'message',
-    })
-    const configurableMessage = SignatureEnvelope.getSlhDsaSignPayload({
+  test('verifies Tempo node signatures over role digests and rejects cross-digest reuse', () => {
+    const configurableDigest = AccountConfig.getSignPayload({
       account: vector.account,
-      hash: vector.hash,
-      role: 'configurableMessage',
-      version: BigInt(vector.version),
+      config: { version: BigInt(vector.version) },
+      payload: vector.hash,
     })
-    const verify = (signature: Hex.Hex, role: typeof message) =>
+    const verify = (signature: Hex.Hex, payload: Hex.Hex) =>
       SignatureEnvelope.verify(
         { publicKey: vector.publicKey, signature, type: 'slhDsa128' },
-        { address: vector.address, ...role },
+        { address: vector.address, payload },
       )
 
     expect([
-      verify(vector.messageSignature, message),
-      verify(vector.configurableMessageSignature, configurableMessage),
-      verify(vector.messageSignature, configurableMessage),
-      verify(vector.configurableMessageSignature, message),
+      verify(vector.messageSignature, vector.hash),
+      verify(vector.configurableMessageSignature, configurableDigest),
+      verify(vector.messageSignature, configurableDigest),
+      verify(vector.configurableMessageSignature, vector.hash),
     ]).toEqual([true, true, false, false])
   })
 })
@@ -85,7 +79,7 @@ describe('TIP-1190 SignatureEnvelope 0x06', () => {
   const hash =
     '0x4242424242424242424242424242424242424242424242424242424242424242' as const
 
-  test('0x06 serialize, deserialize, RPC, extractAddress, and HashSLH-DSA verify', () => {
+  test('0x06 serialize, deserialize, RPC, extractAddress, and pure-mode verify', () => {
     const sig = sigs128.message
     const envelope = SignatureEnvelope.from({
       publicKey: pk128,
@@ -104,11 +98,20 @@ describe('TIP-1190 SignatureEnvelope 0x06', () => {
     expect(
       SignatureEnvelope.verify(decoded, { address: addr128, payload: hash }),
     ).toBe(true)
+    // Signing a further hash of the digest does not verify over the digest.
     expect(
       SignatureEnvelope.verify(decoded, {
-        context: SignatureEnvelope.slhDsaContext.tx,
         address: addr128,
+        payload: Hash.keccak256(hash),
+      }),
+    ).toBe(false)
+    // Neither does a HashSLH-DSA signature.
+    expect(
+      SlhDsaShake128s.verify({
         payload: hash,
+        prehash: 'shake256',
+        publicKey: pk128,
+        signature: sig,
       }),
     ).toBe(false)
 
@@ -196,7 +199,7 @@ describe('TIP-1190 SignatureEnvelope 0x06', () => {
 })
 
 describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => {
-  test('KeyAuthorization supports SignatureType::SlhDsa128 = 4 (0x04) and getSignBytes', () => {
+  test('KeyAuthorization supports SignatureType::SlhDsa128 = 4 (0x04)', () => {
     const auth = KeyAuthorization.from({
       address: addr128,
       chainId: 4217n,
@@ -205,11 +208,6 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
     const tuple = KeyAuthorization.toTuple(auth)
     expect(tuple[0][1]).toBe('0x04')
     expect(KeyAuthorization.fromTuple(tuple as any).type).toBe('slhDsa128')
-
-    const signBytes = KeyAuthorization.getSignBytes(auth)
-    expect(Hash.keccak256(signBytes)).toBe(
-      KeyAuthorization.getSignPayload(auth),
-    )
 
     // The node names the key type and its SLH-DSA signature `slhDsa128s`
     const signed = KeyAuthorization.from(auth, {
@@ -227,19 +225,6 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
       'slhDsa128',
       'slhDsa128',
     ])
-  })
-
-  test('TxEnvelopeTempo.getSignBytes matches getSignPayload preimage', () => {
-    const envelope = TxEnvelopeTempo.from({
-      calls: [{ to: ecdsaAddr }],
-      chainId: 4217,
-      nonce: 1n,
-    })
-    const signBytes = TxEnvelopeTempo.getSignBytes(envelope)
-    expect(Hex.slice(signBytes, 0, 1)).toBe('0x76')
-    expect(Hash.keccak256(signBytes)).toBe(
-      TxEnvelopeTempo.getSignPayload(envelope),
-    )
   })
 
   test('AccountSimulation supports slhDsa128 owners', () => {
@@ -260,25 +245,6 @@ describe('TIP-1190 KeyAuthorization, TxEnvelopeTempo, AccountSimulation', () => 
     const rpc = AccountSimulation.toRpc(spec)
     expect(rpc.approvals[0]!.keyType).toBe('slhDsa128s')
     expect(AccountSimulation.fromRpc(rpc)).toEqual(spec)
-  })
-
-  test('getSlhDsaSignPayload builds all 10 unique TIP-1190 contexts', () => {
-    const contexts = new Set(Object.values(SignatureEnvelope.slhDsaContext))
-    expect(contexts.size).toBe(10)
-
-    const { context, payload } = SignatureEnvelope.getSlhDsaSignPayload({
-      role: 'configurableKeychainTx',
-      delegateAccount: addr128,
-      transaction: '0x76c0',
-      userAddress: ecdsaAddr,
-      version: 3n,
-    })
-    expect(Bytes.toString(context)).toBe(
-      'tempo:configurable-account:keychain:v1',
-    )
-    expect(payload).toBe(
-      Hex.concat('0x04', '0x76c0', ecdsaAddr, addr128, '0x0000000000000003'),
-    )
   })
 })
 
@@ -360,7 +326,7 @@ describe('TIP-1190 edge cases and regressions', () => {
     ).toThrow(SignatureEnvelope.InvalidApprovalError)
   })
 
-  test('AccountOperation supports SLH-DSA approvals with TIP-1190 HashSLH-DSA payload', async () => {
+  test('AccountOperation verifies SLH-DSA approvals over the operation hash', async () => {
     const config = AccountConfig.from({
       owners: [
         { owner: addr128, weight: 1 },
@@ -381,31 +347,38 @@ describe('TIP-1190 edge cases and regressions', () => {
       transaction: txSerialized,
       type: 'transaction',
     })
+    expect(hash).toBe(sigs128.operationHash)
 
     const approval128 = SignatureEnvelope.serialize({
       publicKey: pk128,
-      signature: sigs128.configurableTx,
+      signature: sigs128.operation,
       type: 'slhDsa128',
     })
-
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [approval128],
-        config,
-        hash,
-      }),
-    ).rejects.toThrow(AccountOperation.InvalidApprovalError)
 
     const selection = await AccountOperation.selectApprovals({
       account,
       approvals: [approval128],
       config,
       hash,
-      transaction: txSerialized,
     })
     expect(selection.selectedApprovals).toEqual([approval128])
     expect(selection.weight).toBe(1)
+
+    // A signature over another digest.
+    await expect(
+      AccountOperation.selectApprovals({
+        account,
+        approvals: [
+          SignatureEnvelope.serialize({
+            publicKey: pk128,
+            signature: sigs128.message,
+            type: 'slhDsa128',
+          }),
+        ],
+        config,
+        hash,
+      }),
+    ).rejects.toThrow(AccountOperation.InvalidApprovalError)
 
     const operation = AccountOperation.from({
       account,
@@ -426,135 +399,5 @@ describe('TIP-1190 edge cases and regressions', () => {
       approvals: [approval128],
     })
     expect(finalTx.startsWith('0x76')).toBe(true)
-  })
-
-  test('AccountOperation verifies SLH-DSA approvals for configurable messages', async () => {
-    const config = AccountConfig.from({
-      owners: [
-        { owner: addr128, weight: 1 },
-        { owner: ecdsaAddr, weight: 1 },
-      ],
-      threshold: 1,
-    })
-    const account = AccountConfig.getAddress(config)
-    const message = sigs128.hash
-    const approval = SignatureEnvelope.serialize({
-      publicKey: pk128,
-      signature: sigs128.configurableMessage,
-      type: 'slhDsa128',
-    })
-    const hash = AccountConfig.getSignPayload({
-      account,
-      config,
-      payload: message,
-    })
-
-    const selection = await AccountOperation.selectApprovals({
-      account,
-      approvals: [approval],
-      config,
-      hash,
-      message,
-    })
-    expect(selection.selectedApprovals).toEqual([approval])
-    expect(selection.weight).toBe(1)
-
-    // A message the hash does not commit to.
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [approval],
-        config,
-        hash,
-        message: Hex.padLeft('0x01', 32),
-      }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: message does not match the operation hash.]`,
-    )
-  })
-
-  test('AccountOperation verifies SLH-DSA approvals for configurable keychain messages', async () => {
-    const config = AccountConfig.from({
-      owners: [
-        { owner: addr128, weight: 1 },
-        { owner: ecdsaAddr, weight: 1 },
-      ],
-      threshold: 1,
-    })
-    const account = AccountConfig.getAddress(config)
-    const userAddress = '0x2222222222222222222222222222222222222222'
-    const message = sigs128.hash
-    const approval = SignatureEnvelope.serialize({
-      publicKey: pk128,
-      signature: sigs128.configurableKeychainMessage,
-      type: 'slhDsa128',
-    })
-    const hash = AccountConfig.getSignPayload({
-      account,
-      config,
-      payload: Hash.keccak256(Hex.concat('0x04', message, userAddress)),
-    })
-
-    const selection = await AccountOperation.selectApprovals({
-      account,
-      approvals: [approval],
-      config,
-      hash,
-      message,
-      userAddress,
-    })
-    expect(selection.selectedApprovals).toEqual([approval])
-    expect(selection.weight).toBe(1)
-
-    // The plain message approval signs another payload.
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [
-          SignatureEnvelope.serialize({
-            publicKey: pk128,
-            signature: sigs128.configurableMessage,
-            type: 'slhDsa128',
-          }),
-        ],
-        config,
-        hash,
-        message,
-        userAddress,
-      }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: signature from owner 0x7ba1daddb0a85501988ec1b8515f5875a74ada28 is invalid.]`,
-    )
-
-    // Another parent account.
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [approval],
-        config,
-        hash,
-        message,
-        userAddress: '0x3333333333333333333333333333333333333333',
-      }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: message does not match the operation hash.]`,
-    )
-
-    // Only one operation is allowed.
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [approval],
-        config,
-        hash,
-        message,
-        transaction: TxEnvelopeTempo.serialize(
-          TxEnvelopeTempo.from({ calls: [{ to: ecdsaAddr }], chainId: 4217 }),
-        ),
-        userAddress,
-      }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: only one of transaction, keyAuthorization or message is allowed.]`,
-    )
   })
 })

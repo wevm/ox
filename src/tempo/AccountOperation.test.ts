@@ -1,4 +1,4 @@
-import { Address, Hash, Hex, P256 } from 'ox'
+import { Address, Hash, P256 } from 'ox'
 import {
   AccountConfig,
   AccountOperation,
@@ -289,37 +289,6 @@ describe('selectApprovals', () => {
       }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
       `[AccountOperation.InvalidApprovalError: Invalid operation approval: signature is from non-owner 0xd3a9f047ad43d7e2e4e7e491f1fe2e657a2651b6.]`,
-    )
-  })
-  test('error: rejects SLH-DSA approvals without operation bytes', async () => {
-    const publicKey = Hex.padLeft('0x01', 32)
-    const owner = SignatureEnvelope.deriveSlhDsa128Address(publicKey)
-    const config = AccountConfig.from({
-      owners: [{ owner, weight: 1 }],
-      threshold: 1,
-    })
-    const account = AccountConfig.getAddress(config)
-    const hash = AccountOperation.getHash({
-      account,
-      config,
-      transaction,
-      type: 'transaction',
-    })
-    const approval = SignatureEnvelope.serialize({
-      publicKey,
-      signature: Hex.padLeft('0x', 7856),
-      type: 'slhDsa128',
-    })
-
-    await expect(
-      AccountOperation.selectApprovals({
-        account,
-        approvals: [approval],
-        config,
-        hash,
-      }),
-    ).rejects.toThrowErrorMatchingInlineSnapshot(
-      `[AccountOperation.InvalidApprovalError: Invalid operation approval: SLH-DSA approvals require operation signing bytes (transaction, keyAuthorization or message).]`,
     )
   })
 })
