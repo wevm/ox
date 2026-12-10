@@ -7,7 +7,7 @@
  * automated key (`b = 18`) in reasonable time, so the automated case is built
  * by `ox/wasm` and only its signature's verdict comes from the Spec.
  *
- * Usage: `node proofs/lean-sphincs/vectors.ts [oracle binary]`.
+ * Usage: `node --import tsx proofs/lean-sphincs/vectors.ts [oracle binary]`.
  *
  * @module
  */

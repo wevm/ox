@@ -1,4 +1,5 @@
 import * as module from 'node:module'
+import * as path from 'node:path'
 import type * as Engine from '../core/Engine.js'
 import * as Errors from '../core/Errors.js'
 
@@ -36,7 +37,9 @@ export * from '../core/LeanSphincs.js'
  * @returns The native implementation of the `LeanSphincs` slot.
  */
 export function engine(options: engine.Options): Promise<engine.ReturnType> {
-  const binding = module.createRequire(import.meta.url)(options.path) as {
+  const binding = module.createRequire(import.meta.url)(
+    path.resolve(options.path),
+  ) as {
     keygen(seed: Uint8Array, b: number): Uint8Array
     sign(payload: Uint8Array, signingKey: Uint8Array): Uint8Array | null
     verify(
@@ -63,7 +66,10 @@ export function engine(options: engine.Options): Promise<engine.ReturnType> {
 
 export declare namespace engine {
   type Options = {
-    /** The path of the compiled binding, `leansphincs.node`. */
+    /**
+     * The path of the compiled binding, `leansphincs.node`, relative to the
+     * working directory or absolute.
+     */
     path: string
   }
 

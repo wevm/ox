@@ -4,7 +4,7 @@
  * randomly edited signatures, payloads and public keys through `verify`, on
  * the TypeScript default, `ox/wasm` and the `ox/node` binding.
  *
- * Usage: `node proofs/lean-sphincs/fuzz.ts [cases] [oracle binary]`. Build the
+ * Usage: `node --import tsx proofs/lean-sphincs/fuzz.ts [cases] [oracle binary]`. Build the
  * binding first with `node native/leansphincs/build.ts`.
  *
  * @module

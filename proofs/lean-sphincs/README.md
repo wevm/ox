@@ -41,8 +41,8 @@ source ~/.elan/env
 cd proofs/lean-sphincs
 lake exe cache get   # Mathlib's prebuilt files
 lake build oracle    # VCVio and lean-sphincs build from source: about an hour
-cd ../.. && node proofs/lean-sphincs/vectors.ts   # about 30 minutes
-node native/leansphincs/build.ts && node proofs/lean-sphincs/fuzz.ts 5000
+cd ../.. && node --import tsx proofs/lean-sphincs/vectors.ts   # about 30 minutes
+node native/leansphincs/build.ts && node --import tsx proofs/lean-sphincs/fuzz.ts 5000
 ```
 
 The Spec takes about a minute per standard key and five minutes per
