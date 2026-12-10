@@ -42,7 +42,7 @@ void ox_keccak256(const uint8_t *, uint32_t, uint8_t *);
 void ox_keccak256_finalize(void *, uint8_t *);
 void ox_keccak256_init(void *);
 void ox_keccak256_update(void *, const uint8_t *, uint32_t);
-void ox_leansphincs_get_public_key(const uint8_t *, uint8_t *);
+int ox_leansphincs_keygen(const uint8_t *, uint32_t, uint8_t *);
 int ox_leansphincs_sign(const uint8_t *, const uint8_t *, uint8_t *);
 int ox_leansphincs_verify(const uint8_t *, const uint8_t *, const uint8_t *);
 int ox_mldsa44_get_public_key(const uint8_t *, uint8_t *);
@@ -397,21 +397,25 @@ static void run_ed25519_verify(void *opaque) {
 
 struct leansphincs_context {
     uint8_t seed[32];
-    uint8_t public_key[32];
-    uint8_t payload[32];
-    uint8_t signature[7740];
-    uint8_t output[7740];
+    uint8_t public_key[36];
+    uint8_t payload[36];
+    // The signing key of the standard profile.
+    uint8_t signing_key[37091];
+    uint8_t keygen_output[37091];
+    uint8_t signature[5646];
+    uint8_t output[5646];
     int valid;
 };
 
-static void run_leansphincs_get_public_key(void *opaque) {
+static void run_leansphincs_keygen(void *opaque) {
     struct leansphincs_context *context = opaque;
-    ox_leansphincs_get_public_key(context->seed, context->output);
+    CHECK(ox_leansphincs_keygen(context->seed, 10, context->keygen_output));
 }
 
 static void run_leansphincs_sign(void *opaque) {
     struct leansphincs_context *context = opaque;
-    CHECK(ox_leansphincs_sign(context->seed, context->payload, context->output));
+    CHECK(ox_leansphincs_sign(context->signing_key, context->payload,
+                              context->output));
 }
 
 static void run_leansphincs_verify(void *opaque) {
@@ -752,20 +756,22 @@ int main(void) {
     static struct leansphincs_context leansphincs;
     fill(leansphincs.seed, sizeof(leansphincs.seed), 97);
     fill(leansphincs.payload, sizeof(leansphincs.payload), 251);
-    run_leansphincs_get_public_key(&leansphincs);
-    memcpy(leansphincs.public_key, leansphincs.output,
-           sizeof(leansphincs.public_key));
+    run_leansphincs_keygen(&leansphincs);
+    memcpy(leansphincs.signing_key, leansphincs.keygen_output,
+           sizeof(leansphincs.signing_key));
+    memcpy(leansphincs.public_key, leansphincs.signing_key + 32, 18);
+    memcpy(leansphincs.public_key + 18, leansphincs.signing_key + 82, 18);
     run_leansphincs_sign(&leansphincs);
     memcpy(leansphincs.signature, leansphincs.output,
            sizeof(leansphincs.signature));
     run_leansphincs_verify(&leansphincs);
     CHECK(leansphincs.valid);
 
-    row("leansphincs.getPublicKey", 32, run_leansphincs_get_public_key,
+    row("leansphincs.getSigningKey", 32, run_leansphincs_keygen,
         &leansphincs, warmup_ms, budget_ms, repeat_count);
-    row("leansphincs.sign", 32, run_leansphincs_sign, &leansphincs,
+    row("leansphincs.sign", 36, run_leansphincs_sign, &leansphincs,
         warmup_ms, budget_ms, repeat_count);
-    row("leansphincs.verify", 32, run_leansphincs_verify, &leansphincs,
+    row("leansphincs.verify", 36, run_leansphincs_verify, &leansphincs,
         warmup_ms, budget_ms, repeat_count);
 
     static struct mldsa44_context mldsa44;

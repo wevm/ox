@@ -6,8 +6,13 @@ import {
 import { wasmBase64 } from './leansphincs.wasm.js'
 
 export type Exports = {
-  leansphincs_get_public_key(seed: number, publicKey: number): void
-  leansphincs_sign(seed: number, payload: number, signature: number): number
+  leansphincs_keygen(seed: number, b: number, signingKey: number): number
+  leansphincs_sign(
+    signingKey: number,
+    payload: number,
+    signature: number,
+  ): number
+  leansphincs_signing_key_size(b: number): number
   leansphincs_verify(
     publicKey: number,
     payload: number,

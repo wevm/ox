@@ -1,62 +1,63 @@
 import { fc, test } from '@fast-check/vitest'
-import { LeanSphincs as CoreLeanSphincs } from 'ox'
 import { LeanSphincs as WasmLeanSphincs } from 'ox/wasm'
 import { beforeAll, describe, expect } from 'vp/test'
 import { numRuns } from '../../../test/fuzz/numRuns.js'
+import * as internal from '../../core/internal/leanSphincs.js'
 
 const seed = new Uint8Array(32).fill(0x33)
-const payload = new Uint8Array(32).fill(0x44)
+const payload = new Uint8Array(36).fill(0x44)
 let engine: WasmLeanSphincs.engine.ReturnType
 let publicKey: Uint8Array
 let signature: Uint8Array
 
+function publicKeyOf(signingKey: Uint8Array) {
+  return new Uint8Array([
+    ...signingKey.subarray(32, 50),
+    ...signingKey.subarray(82, 100),
+  ])
+}
+
 beforeAll(async () => {
   engine = await WasmLeanSphincs.engine()
-  publicKey = engine.getPublicKey(seed)
-  signature = engine.sign(payload, seed)
+  const signingKey = engine.getSigningKey(seed, { b: 10 })
+  publicKey = publicKeyOf(signingKey)
+  signature = engine.sign(payload, signingKey)
 })
 
 /**
- * The TypeScript implementation is the oracle here, and the Lean vectors in
- * `LeanSphincs.lean.vectors.test.ts` pin both to EthLib's specification.
- *
- * Accepting a signature checks every hash on the path from the FORS leaves to
- * `PK.root`. So the TypeScript verifier accepting what the C signed, under the
- * key the C derived, checks the C's key generation and signing for that seed
- * and payload.
+ * The TypeScript implementation is the oracle here, and the vectors of the
+ * compiled `Scheme/Spec.lean` in `LeanSphincs.lean.vectors.test.ts` pin both
+ * to the specification. Small kept trees (`b` up to 6) keep key generation
+ * fast and exercise the surrogates.
  */
 describe('LeanSphincs', () => {
   test.prop(
     {
-      payload: fc.uint8Array({ maxLength: 32, minLength: 32 }),
+      b: fc.integer({ max: 6, min: 0 }),
+      payload: fc.uint8Array({ maxLength: 36, minLength: 36 }),
       seed: fc.uint8Array({ maxLength: 32, minLength: 32 }),
     },
-    // A key and a signature cost about half a second.
+    // A TypeScript signature costs about half a second.
     { numRuns: Math.min(numRuns, 20) },
-  )('the TypeScript verifier accepts what the C signs', (options) => {
-    const { payload: message, seed: key } = options
-    const derived = engine.getPublicKey(key)
-    const signed = engine.sign(message, key)
-    expect(
-      CoreLeanSphincs.verify({
-        payload: message,
-        publicKey: derived,
-        signature: signed,
-      }),
-    ).toBe(true)
-    expect(engine.verify(signed, message, derived)).toBe(true)
+  )('the C computes the keys and signatures of the TypeScript', (options) => {
+    const { b, payload: message, seed: key } = options
+    const signingKey = engine.getSigningKey(key, { b })
+    expect(signingKey).toEqual(internal.getSigningKey(key, { b }))
+    const signed = engine.sign(message, signingKey)
+    expect(signed).toEqual(internal.sign(message, signingKey))
+    expect(engine.verify(signed, message, publicKeyOf(signingKey))).toBe(true)
   })
 
   test.prop(
     {
       edits: fc.array(
         fc.record({
-          offset: fc.nat({ max: 7_739 }),
+          offset: fc.nat({ max: 5_645 }),
           value: fc.integer({ max: 255, min: 1 }),
         }),
         { maxLength: 4, minLength: 0 },
       ),
-      payloadBit: fc.option(fc.nat({ max: 255 })),
+      payloadBit: fc.option(fc.nat({ max: 287 })),
     },
     { numRuns },
   )(
@@ -68,11 +69,7 @@ describe('LeanSphincs', () => {
       if (payloadBit !== null)
         message[payloadBit >> 3]! ^= 1 << (payloadBit & 7)
       expect(engine.verify(edited, message, publicKey)).toBe(
-        CoreLeanSphincs.verify({
-          payload: message,
-          publicKey,
-          signature: edited,
-        }),
+        internal.verify(edited, message, publicKey),
       )
     },
   )

@@ -1,0 +1,49 @@
+# leanSPHINCS oracle
+
+`LeanSphincs` (`src/core/LeanSphincs.ts`, `wasm/src/leansphincs.c`) implements
+`formal/Scheme/Spec.lean` of
+[ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at
+`28e21de4740a7028094fc8ceb29faa6fbd8fcdd3`. That repository's theorems are
+stated about `Spec.scheme`, the definitions in that file:
+
+| Theorem (`formal/Statements/`) | Property |
+| --- | --- |
+| `correctness` | A signature verifies, except with probability `q² / 2^436`. |
+| `unforgeabilityStandardUsers`, `unforgeabilityAutomatedUsers` | 143 bits of SUF-CMA security for up to 340,000 and 32,610,000 signatures. |
+| `fixedCostsStandardUsers`, `fixedCostsAutomatedUsers` | Key generation and verification costs in calls of Keccak-f[1600]. |
+
+The Spec is executable: run over Keccak-f[1600], it computes keys and
+signatures. This package compiles it into `oracle`, a program that answers
+`keygen`, `sign` and `verify` requests, one per line. It depends on Mathlib and
+VCVio through lean-sphincs, which `proofs/lean` does not allow, so it is a
+package of its own.
+
+`vectors.ts` runs the oracle and writes `test/vectors/lean-sphincs/spec.json`:
+
+- the keys of 4 seeds, 2 of the standard profile (one is the known answer of
+  `formal/Tests/Spec.lean`) and 2 with smaller kept trees (`b = 4`, `b = 7`),
+  and 6 signatures, all computed by the Spec;
+- an automated key and signature computed by `ox/wasm`, since the Spec takes
+  hours for an automated key, and the Spec's verdict on the signature;
+- the Spec's verdict on a signature with one bit flipped in each region, on
+  another payload and public key, and at the wrong lengths.
+
+`src/core/_test/LeanSphincs.lean.vectors.test.ts` checks the TypeScript and
+the C against every vector. `src/wasm/_test/LeanSphincs.fuzz.ts` checks the C
+against the TypeScript on random seeds, payloads, kept-tree heights and
+edited signatures.
+
+```sh
+source ~/.elan/env
+cd proofs/lean-sphincs
+lake exe cache get   # Mathlib's prebuilt files
+lake build oracle    # VCVio and lean-sphincs build from source: about an hour
+node ../../proofs/lean-sphincs/vectors.ts   # about 30 minutes
+```
+
+The Spec takes about a minute per standard key and five minutes per
+signature, most of it in the randomizer search.
+
+**Not covered:** no theorem links the TypeScript or the C to the Spec; the
+vectors and fuzzing do. The oracle trusts the Lean compiler and the Spec's own
+Keccak-f[1600], which `formal/Tests` checks against known answers.

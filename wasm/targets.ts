@@ -190,15 +190,19 @@ export const targets = [
     stackSize: 1_048_576,
   },
   {
+    // Two Keccak lanes per WASM SIMD vector.
+    cflags: ['-msimd128'],
     initialMemory: 262_144,
-    maxBytes: 24_576,
-    maxMemory: 1_048_576,
+    maxBytes: 32_768,
+    // An automated signing key is 9,437,267 bytes.
+    maxMemory: 16_777_216,
     name: 'leansphincs',
     out: 'src/wasm/internal/leansphincs.wasm.ts',
     sources: ['wasm/src/leansphincs.c', 'wasm/src/ox_rt.c'],
-    // Signing holds two trees of 2^11 - 1 nodes on the stack (65,504 bytes),
-    // plus a one-time key's chains.
+    // Signing holds a FORS tree of 2^11 - 1 nodes on the stack (36,846
+    // bytes), plus a one-time key's chains for each lane.
     stackSize: 131_072,
+    wasmOpt: ['-O4', '--enable-simd'],
   },
   {
     defines: {

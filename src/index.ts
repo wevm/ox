@@ -1932,17 +1932,19 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
- * Utilities for leanSPHINCS, the stateless hash-based signature scheme of
- * [EIP-8504](https://eips.ethereum.org/EIPS/eip-8504): SLH-DSA (FIPS 205) on Keccak-256, with
- * WOTS+C one-time keys and a hypertree of heights 8, 8 and 10, as specified by EthLib's
- * `Cryptography/Sphincs` module.
+ * Utilities for leanSPHINCS, the stateless hash-based signature scheme specified by
+ * [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs): SLH-DSA (FIPS 205) on
+ * Keccak-256 and SHAKE256, with WOTS+C one-time keys, a hypertree of heights 5, 5 and 18, and
+ * hypertree pruning.
  *
- * Private keys are 32-byte seeds, public keys are 32 bytes (`PK.seed ‖ PK.root`), a signature
- * signs a 32-byte payload and is 7740 bytes, and one key signs at most `2^30` payloads.
+ * Private keys are 32-byte seeds, public keys are 36 bytes (`P ‖ root`), and a signature signs a
+ * 36-byte payload and is 5646 bytes. A pruning profile decides how much of the top tree the
+ * signer keeps: `standard` (the default) signs up to 340,000 payloads per key, `automated` up to
+ * 32,610,000 but takes 256 times longer to build a key.
  *
  * :::warning
- * `LeanSphincs` is experimental: its specification and this implementation may still change, and
- * neither has been audited. Do not use it in production yet.
+ * `LeanSphincs` is experimental: its specification is under audit and may still change, and this
+ * implementation has not been audited. Do not use it in production yet.
  * :::
  *
  * @example
@@ -1954,13 +1956,31 @@ export * as Kzg from './core/Kzg.js'
  * const { privateKey, publicKey } =
  *   LeanSphincs.createKeyPair()
  * const payload =
- *   '0x0000000000000000000000000000000000000000000000000000000000000001'
+ *   '0x000000000000000000000000000000000000000000000000000000000000000000000001'
  *
  * const signature = LeanSphincs.sign({ payload, privateKey })
  * const isValid = LeanSphincs.verify({
  *   payload,
  *   publicKey,
  *   signature
+ * })
+ * ```
+ *
+ * @example
+ * ### Signing Many Payloads
+ *
+ * Signing from a private key builds the signing key every time. Build it once instead:
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const signingKey = LeanSphincs.getSigningKey({
+ *   privateKey: '0x...'
+ * })
+ * const signature = LeanSphincs.sign({
+ *   payload:
+ *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *   signingKey
  * })
  * ```
  *

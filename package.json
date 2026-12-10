@@ -766,6 +766,11 @@
       "types": "./dist/node/Keystore.d.ts",
       "default": "./dist/node/Keystore.js"
     },
+    "./node/LeanSphincs": {
+      "src": "./src/node/LeanSphincs.ts",
+      "types": "./dist/node/LeanSphincs.d.ts",
+      "default": "./dist/node/LeanSphincs.js"
+    },
     "./node/Mnemonic": {
       "src": "./src/node/Mnemonic.ts",
       "types": "./dist/node/Mnemonic.d.ts",

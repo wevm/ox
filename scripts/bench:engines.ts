@@ -504,29 +504,44 @@ async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
 )
 
 const leanSphincsPrivateKey = bytes(32, 97)
-const leanSphincsPublicKey = leanSphincs.getPublicKey(leanSphincsPrivateKey)
-const leanSphincsSignature = leanSphincs.sign(payload, leanSphincsPrivateKey)
+const leanSphincsPayload = bytes(36)
+const leanSphincsSigningKey = leanSphincs.getSigningKey(leanSphincsPrivateKey, {
+  b: 10,
+})
+const leanSphincsPublicKey = new Uint8Array([
+  ...leanSphincsSigningKey.subarray(32, 50),
+  ...leanSphincsSigningKey.subarray(82, 100),
+])
+const leanSphincsSignature = leanSphincs.sign(
+  leanSphincsPayload,
+  leanSphincsSigningKey,
+)
 
 sync(
   'LeanSphincs',
-  'getPublicKey',
-  '32 B seed',
-  () => leanSphincs.getPublicKey(leanSphincsPrivateKey),
-  { batch: 1, cKey: 'leansphincs.getPublicKey:32' },
+  'getSigningKey',
+  '32 B seed, standard',
+  () => leanSphincs.getSigningKey(leanSphincsPrivateKey, { b: 10 }),
+  { batch: 1, cKey: 'leansphincs.getSigningKey:32' },
 )
 sync(
   'LeanSphincs',
   'sign',
-  '32 B payload',
-  () => leanSphincs.sign(payload, leanSphincsPrivateKey),
-  { batch: 1, cKey: 'leansphincs.sign:32' },
+  '36 B payload',
+  () => leanSphincs.sign(leanSphincsPayload, leanSphincsSigningKey),
+  { batch: 1, cKey: 'leansphincs.sign:36' },
 )
 sync(
   'LeanSphincs',
   'verify',
-  '32 B payload',
-  () => leanSphincs.verify(leanSphincsSignature, payload, leanSphincsPublicKey),
-  { cKey: 'leansphincs.verify:32' },
+  '36 B payload',
+  () =>
+    leanSphincs.verify(
+      leanSphincsSignature,
+      leanSphincsPayload,
+      leanSphincsPublicKey,
+    ),
+  { cKey: 'leansphincs.verify:36' },
 )
 
 const mlDsa44PrivateKey = bytes(32, 97)

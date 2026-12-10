@@ -3,7 +3,7 @@ import { expectTypeOf, test } from 'vp/test'
 
 const privateKey = LeanSphincs.randomPrivateKey()
 const payload =
-  '0x0000000000000000000000000000000000000000000000000000000000000001'
+  '0x000000000000000000000000000000000000000000000000000000000000000000000001'
 
 test('createKeyPair', () => {
   expectTypeOf(LeanSphincs.createKeyPair()).toEqualTypeOf<{
@@ -25,6 +25,15 @@ test('getPublicKey', () => {
   ).toEqualTypeOf<Bytes.Bytes>()
 })
 
+test('getSigningKey', () => {
+  expectTypeOf(
+    LeanSphincs.getSigningKey({ privateKey, profile: 'automated' }),
+  ).toEqualTypeOf<Hex.Hex>()
+  expectTypeOf(
+    LeanSphincs.getSigningKey({ as: 'Bytes', privateKey }),
+  ).toEqualTypeOf<Bytes.Bytes>()
+})
+
 test('randomPrivateKey', () => {
   expectTypeOf(privateKey).toEqualTypeOf<Hex.Hex>()
   expectTypeOf(
@@ -39,6 +48,11 @@ test('sign', () => {
   expectTypeOf(
     LeanSphincs.sign({ as: 'Bytes', payload, privateKey }),
   ).toEqualTypeOf<Bytes.Bytes>()
+  expectTypeOf(
+    LeanSphincs.sign({ payload, signingKey: privateKey }),
+  ).toEqualTypeOf<Hex.Hex>()
+  // @ts-expect-error a signing key carries its own profile
+  LeanSphincs.sign({ payload, profile: 'standard', signingKey: privateKey })
 })
 
 test('verify', () => {

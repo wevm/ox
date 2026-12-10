@@ -159,22 +159,38 @@ export type Eddsa = {
 }
 
 /**
- * leanSPHINCS hash-based signatures (EIP-8504). Used by the `LeanSphincs` slot.
+ * leanSPHINCS hash-based signatures. Used by the `LeanSphincs` slot.
  *
- * Private keys cross this boundary as the 32-byte `SK.seed`, from which every
- * other secret derives. Payloads are 32 bytes, and the caller checks every
- * length before calling.
+ * Private keys cross this boundary as the 32-byte seed `S`, and signers take a
+ * signing key: the seed with the kept part of the top tree, as
+ * `getSigningKey` serializes it. Payloads are 36 bytes, and the caller checks
+ * every length before calling.
  *
  * @internal
  */
 export type LeanSphincs = {
-  /** Derives the 32-byte public key `PK.seed ‖ PK.root` from `SK.seed`. */
-  getPublicKey?: ((privateKey: Uint8Array) => Uint8Array) | undefined
-  /** Signs a 32-byte payload, deterministically. */
-  sign?:
-    | ((payload: Uint8Array, privateKey: Uint8Array) => Uint8Array)
+  /**
+   * Builds the signing key of a 32-byte seed that keeps the first `2^b`
+   * leaves of the top tree. Its bytes 32 to 50 and 82 to 100 are the public
+   * key `P ‖ root`.
+   */
+  getSigningKey?:
+    | ((
+        privateKey: Uint8Array,
+        options: {
+          /**
+           * The height of the kept top tree, from 0 to 18: 10 for the
+           * `standard` profile and 18 for `automated`.
+           */
+          b: number
+        },
+      ) => Uint8Array)
     | undefined
-  /** Verifies a signature of a 32-byte payload. */
+  /** Signs a 36-byte payload with a signing key, deterministically. */
+  sign?:
+    | ((payload: Uint8Array, signingKey: Uint8Array) => Uint8Array)
+    | undefined
+  /** Verifies a signature of a 36-byte payload. */
   verify?:
     | ((
         signature: Uint8Array,
@@ -462,7 +478,7 @@ export const primitives = {
     'scrypt',
     'scryptAsync',
   ],
-  LeanSphincs: ['getPublicKey', 'sign', 'verify'],
+  LeanSphincs: ['getSigningKey', 'sign', 'verify'],
   MlDsa44: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   Mnemonic: ['toSeed'],
   P256: [

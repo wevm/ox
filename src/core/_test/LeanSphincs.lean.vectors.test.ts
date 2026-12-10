@@ -1,192 +1,148 @@
+import * as childProcess from 'node:child_process'
 import * as fs from 'node:fs'
+import * as url from 'node:url'
 import { Bytes, Engine, Hex, LeanSphincs } from 'ox'
 import { describe, expect, test } from 'vp/test'
+import * as NodeLeanSphincs from '../../node/LeanSphincs.js'
 import * as WasmLeanSphincs from '../../wasm/LeanSphincs.js'
+import * as internal from '../internal/leanSphincs.js'
 
 /**
- * Two sources, both EIP-8504's leanSPHINCS (EthLib `c4474ed`):
+ * `test/vectors/lean-sphincs/spec.json`, which `proofs/lean-sphincs/vectors.ts`
+ * writes by running the compiled `Scheme/Spec.lean` of ethereum/lean-sphincs:
  *
- * - `test/vectors/lean/lean-sphincs.json`, computed by `lake exe vectors` with
- *   the EthLib Lean specification vendored in `proofs/lean/vendor/ethlib`: the
- *   public keys of 4 seeds, and 3 signatures with EthLib's verdict on each
- *   with one bit flipped per region, in the payload and in the public key, and
- *   at the wrong length.
- * - `test/vectors/lean-sphincs/`, EthLib's own test cases, vendored verbatim:
- *   4 `key_gen`, 5 `sign` and 26 `verify`. The known-answer cases come from an
- *   independent implementation (leanVM's `lean_sphincs` crate).
+ * - keys of the standard profile and of `b = 4` and `b = 7`, with their
+ *   signatures, all computed by the Spec;
+ * - an automated key (`b = 18`) computed by `ox/wasm`, too slow for the Spec,
+ *   whose signature the Spec verified;
+ * - the Spec's verdict on each signature with one bit flipped per region, on
+ *   another payload and public key, and at the wrong length.
  *
- * A `null` output is EthLib's rejection of an input of the wrong length:
- * `getPublicKey` and `sign` throw, and `verify` returns `false`.
- *
- * Every vector runs twice: on the default TypeScript implementation, and with
- * the `ox/wasm` C engine installed.
+ * Every vector runs on the default TypeScript implementation, on the
+ * `ox/wasm` C engine, and on the `ox/node` binding of the same C, built here.
+ * Keys whose `b` is not a profile's go through the engine slot, which takes
+ * any `b`.
  */
 
-type Case = {
-  field?: 'payload' | 'publicKey' | 'signature' | undefined
-  mask?: number | undefined
-  name: string
-  offset?: number | undefined
-  signatureLength?: number | undefined
-  valid: boolean | null
+type Vectors = {
+  keys: readonly {
+    b: number
+    by: 'ox/wasm' | 'spec'
+    publicKey: string
+    seed: string
+    signatures: readonly { message: string; signature: string }[]
+  }[]
+  verify: readonly {
+    description: string
+    flip?: number | undefined
+    key: number
+    length?: number | undefined
+    message?: string | undefined
+    publicKey?: string | undefined
+    signature: number
+    valid: boolean
+  }[]
 }
-
-type Vector =
-  | { privateKey: Hex.Hex; publicKey: Hex.Hex; type: 'key_gen' }
-  | {
-      cases: readonly Case[]
-      payload: Hex.Hex
-      privateKey: Hex.Hex
-      publicKey: Hex.Hex
-      signature: Hex.Hex
-      type: 'sign'
-    }
 
 /** Key generation and signing take seconds each; a loaded CI runner needs more than the default. */
-const timeout = 60_000
-
-const root = new URL('../../../test/vectors/', import.meta.url)
+const timeout = 120_000
 
 const vectors = JSON.parse(
-  fs.readFileSync(new URL('lean/lean-sphincs.json', root), 'utf8'),
-) as readonly Vector[]
+  fs.readFileSync(
+    new URL('../../../test/vectors/lean-sphincs/spec.json', import.meta.url),
+    'utf8',
+  ),
+) as Vectors
 
-/** The `input` fields and `output` of one EthLib `data.yaml`. */
-function ethlib(kind: 'key_gen' | 'sign' | 'verify') {
-  const dir = new URL(`lean-sphincs/${kind}/`, root)
-  return fs
-    .readdirSync(dir)
-    .filter((name) => !name.endsWith('.md'))
-    .sort()
-    .map((name) => {
-      const text = fs.readFileSync(new URL(`${name}/data.yaml`, dir), 'utf8')
-      const field = (key: string) =>
-        text.match(
-          new RegExp(`^  ${key}: '(0x[0-9a-f]*)'$`, 'm'),
-        )?.[1] as Hex.Hex
-      const output = text.match(/^output: '?([^'\n]*)'?$/m)![1]!
-      return { field, name, output }
-    })
-}
+const root = url.fileURLToPath(new URL('../../../', import.meta.url))
+childProcess.execFileSync(process.execPath, ['native/leansphincs/build.ts'], {
+  cwd: root,
+})
 
-function flip(hex: Hex.Hex, offset: number, mask: number) {
-  const bytes = Bytes.fromHex(hex)
-  bytes[offset]! ^= mask
-  return Hex.fromBytes(bytes)
-}
-
-/** The engines every vector runs on: `undefined` is Ox's default. */
+/** The engines every vector runs on. */
 const engines = {
-  default: undefined,
-  wasm: { LeanSphincs: await WasmLeanSphincs.engine() },
+  default: internal,
+  node: await NodeLeanSphincs.engine({
+    path: `${root}native/leansphincs/build/leansphincs.node`,
+  }),
+  wasm: await WasmLeanSphincs.engine(),
 } as const
 
 for (const [name, engine] of Object.entries(engines)) {
-  /** Runs `fn` with the engine installed. */
+  /** Runs `fn` with the engine installed; the default needs none. */
   const run = <result>(fn: () => result) =>
-    engine ? Engine.with(engine, fn) : fn()
+    engine === internal ? fn() : Engine.with({ LeanSphincs: engine }, fn)
 
-  describe(`${name}: lean model`, () => {
-    for (const vector of vectors) {
-      if (vector.type === 'key_gen')
-        test(
-          `getPublicKey ${vector.privateKey}`,
-          () => {
-            expect(
-              run(() =>
-                LeanSphincs.getPublicKey({ privateKey: vector.privateKey }),
+  describe(name, () => {
+    for (const key of vectors.keys) {
+      if (key.by !== 'spec') continue
+      describe(`key ${key.seed} b=${key.b}`, () => {
+        const seed = Bytes.fromHex(`0x${key.seed}`)
+        const signingKey = engine.getSigningKey(seed, { b: key.b })
+
+        test('getSigningKey', () => {
+          expect(
+            Hex.fromBytes(
+              Bytes.concat(
+                signingKey.subarray(32, 50),
+                signingKey.subarray(82, 100),
               ),
-            ).toBe(vector.publicKey)
-          },
-          timeout,
-        )
-      else
-        describe(`sign ${vector.privateKey}`, () => {
-          const { payload, privateKey, publicKey, signature } = vector
+            ),
+          ).toBe(`0x${key.publicKey}`)
+        })
 
+        if (key.b === 10)
+          test('getPublicKey', () => {
+            expect(
+              run(() => LeanSphincs.getPublicKey({ privateKey: seed })),
+            ).toBe(`0x${key.publicKey}`)
+          })
+
+        for (const { message, signature } of key.signatures)
           test(
-            'sign',
+            `sign ${message.slice(0, 8)}`,
             () => {
-              expect(run(() => LeanSphincs.sign({ payload, privateKey }))).toBe(
-                signature,
-              )
+              expect(
+                Hex.fromBytes(
+                  engine.sign(Bytes.fromHex(`0x${message}`), signingKey),
+                ),
+              ).toBe(`0x${signature}`)
             },
             timeout,
           )
-
-          for (const c of vector.cases)
-            test(`verify: ${c.name}`, () => {
-              const input = { payload, publicKey, signature }
-              if (c.field)
-                input[c.field] = flip(input[c.field], c.offset!, c.mask!)
-              if (c.signatureLength !== undefined) {
-                // Dropped bytes or appended zero bytes, as the model resizes.
-                const resized = new Uint8Array(c.signatureLength)
-                resized.set(
-                  Bytes.fromHex(signature).subarray(0, c.signatureLength),
-                )
-                input.signature = Hex.fromBytes(resized)
-              }
-              expect(run(() => LeanSphincs.verify(input))).toBe(
-                c.valid ?? false,
-              )
-            })
-        })
+      })
     }
-  })
 
-  describe(`${name}: ethlib`, () => {
-    for (const { field, name, output } of ethlib('key_gen'))
-      test(
-        name,
-        () => {
-          const privateKey = field('seed')
-          if (output === 'null')
-            expect(() =>
-              run(() => LeanSphincs.getPublicKey({ privateKey })),
-            ).toThrow(LeanSphincs.InvalidPrivateKeySizeError)
-          else
-            expect(run(() => LeanSphincs.getPublicKey({ privateKey }))).toBe(
-              output,
-            )
-        },
-        timeout,
-      )
-
-    for (const { field, name, output } of ethlib('sign'))
-      test(
-        name,
-        () => {
-          const options = {
-            payload: field('message'),
-            privateKey: field('seed'),
-          }
-          if (output === 'null')
-            expect(() => run(() => LeanSphincs.sign(options))).toThrow()
-          else expect(run(() => LeanSphincs.sign(options))).toBe(output)
-        },
-        timeout,
-      )
-
-    for (const { field, name, output } of ethlib('verify'))
-      test(name, () => {
+    for (const c of vectors.verify)
+      test(`verify: ${c.description}`, () => {
+        const key = vectors.keys[c.key]!
+        const original = key.signatures[c.signature]!
+        const signature = Bytes.fromHex(`0x${original.signature}`)
+        if (c.flip !== undefined) signature[c.flip]! ^= 1
+        const resized = new Uint8Array(c.length ?? signature.length)
+        resized.set(signature.subarray(0, resized.length))
         expect(
           run(() =>
             LeanSphincs.verify({
-              payload: field('message'),
-              publicKey: field('public_key'),
-              signature: field('signature'),
+              payload: `0x${c.message ?? original.message}`,
+              publicKey: `0x${c.publicKey ?? key.publicKey}`,
+              signature: resized,
             }),
           ),
-        ).toBe(output === 'true')
+        ).toBe(c.valid)
       })
   })
 }
 
-test('the lean model reproduces the known answer', () => {
-  const known = ethlib('sign').find((c) => c.name === 'sign_known_answer')!
-  const vector = vectors.find(
-    (v) => v.type === 'sign' && v.privateKey === known.field('seed'),
-  )
-  expect(vector?.type === 'sign' && vector.signature).toBe(known.output)
+test('the vectors include the known answer of `formal/Tests/Spec.lean`', () => {
+  const key = vectors.keys[0]!
+  expect({
+    publicKey: key.publicKey,
+    signature: key.signatures[0]!.signature.slice(0, 36),
+  }).toMatchInlineSnapshot(`
+    {
+      "publicKey": "44912ee3d24337b15f6a4a72f5a7660a52498f47d487be44cb276ae40de787f98b48a2d3",
+      "signature": "7ae0291285c9a798a61f90bf65f48c9ad08f",
+    }
+  `)
 })

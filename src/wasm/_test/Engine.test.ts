@@ -95,7 +95,7 @@ describe('install', () => {
             "pbkdf2Sha256",
           ],
           "LeanSphincs": [
-            "getPublicKey",
+            "getSigningKey",
             "sign",
             "verify",
           ],

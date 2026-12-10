@@ -106,9 +106,9 @@ export * as Keystore from './Keystore.js'
 export * as Kzg from './Kzg.js'
 
 /**
- * WASM implementation of [`LeanSphincs`](/api/LeanSphincs), EIP-8504's
- * leanSPHINCS signatures, following the algorithm `proofs/lean` proves equal to
- * its Lean specification.
+ * WASM implementation of [`LeanSphincs`](/api/LeanSphincs), leanSPHINCS
+ * signatures, checked against vectors of its Lean specification. It hashes
+ * two Keccak lanes at once with WASM SIMD.
  *
  * :::warning
  * `LeanSphincs` is experimental. Do not use it in production yet.

@@ -7,17 +7,17 @@ export * from '../core/LeanSphincs.js'
 export { MemoryError } from './internal/instantiate.js'
 
 const privateKeySize = 32
-const publicKeySize = 32
-const payloadSize = 32
-const signatureSize = 7740
+const publicKeySize = 36
+const payloadSize = 36
+const signatureSize = 5646
 
 /**
  * Compiles a WASM implementation of [`LeanSphincs`](/api/LeanSphincs), without
  * installing it.
  *
- * The C follows the algorithm that `proofs/lean` models and proves equal to
- * EIP-8504's Lean specification. It runs more than ten times faster than
- * the default TypeScript implementation.
+ * The C follows `formal/Scheme/Spec.lean` of ethereum/lean-sphincs and hashes
+ * two Keccak lanes at once with WASM SIMD. It runs about ten times faster
+ * than the default TypeScript implementation.
  *
  * :::warning
  * `LeanSphincs` is experimental. Do not use it in production yet.
@@ -40,46 +40,56 @@ export async function engine(): Promise<engine.ReturnType> {
   const module = await leansphincs.load()
 
   return {
-    getPublicKey(privateKey) {
+    getSigningKey(privateKey, options) {
       assertLength(privateKey, privateKeySize, 'private key')
-      const size = privateKeySize + publicKeySize
+      const { b } = options
+      if (!Number.isInteger(b) || b < 0 || b > 18)
+        throw new RangeError(`leanSPHINCS b must be from 0 to 18, got ${b}`)
+      const signingKeySize = module.exports.leansphincs_signing_key_size(b)
+      const size = privateKeySize + signingKeySize
       module.reserve(size)
       const privateKeyPtr = module.heapBase
-      const publicKeyPtr = privateKeyPtr + privateKeySize
+      const signingKeyPtr = privateKeyPtr + privateKeySize
       try {
         module.view().set(privateKey, privateKeyPtr)
-        module.exports.leansphincs_get_public_key(privateKeyPtr, publicKeyPtr)
-        return module.view().slice(publicKeyPtr, publicKeyPtr + publicKeySize)
+        module.exports.leansphincs_keygen(privateKeyPtr, b, signingKeyPtr)
+        return module
+          .view()
+          .slice(signingKeyPtr, signingKeyPtr + signingKeySize)
       } finally {
         module.exports.zero(privateKeyPtr, size)
       }
     },
-    sign(payload, privateKey) {
+    sign(payload, signingKey) {
       assertLength(payload, payloadSize, 'payload')
-      assertLength(privateKey, privateKeySize, 'private key')
-      const size = privateKeySize + payloadSize + signatureSize
+      const b = signingKey[100] ?? 0xff
+      if (
+        b > 18 ||
+        signingKey.length !== module.exports.leansphincs_signing_key_size(b)
+      )
+        throw new RangeError('leanSPHINCS signing key is malformed')
+      const size = signingKey.length + payloadSize + signatureSize
       module.reserve(size)
-      const privateKeyPtr = module.heapBase
-      const payloadPtr = privateKeyPtr + privateKeySize
+      const signingKeyPtr = module.heapBase
+      const payloadPtr = signingKeyPtr + signingKey.length
       const signaturePtr = payloadPtr + payloadSize
       try {
         const memory = module.view()
-        memory.set(privateKey, privateKeyPtr)
+        memory.set(signingKey, signingKeyPtr)
         memory.set(payload, payloadPtr)
         if (
           module.exports.leansphincs_sign(
-            privateKeyPtr,
+            signingKeyPtr,
             payloadPtr,
             signaturePtr,
           ) !== 1
         )
-          // EIP-8504 puts the chance of this below `exp(-2^18)`.
           throw new Errors.BaseError(
-            'No admissible WOTS+C encoding in 2^32 counters.',
+            'No randomizer or WOTS+C counter in 2^32 attempts.',
           )
         return module.view().slice(signaturePtr, signaturePtr + signatureSize)
       } finally {
-        module.exports.zero(privateKeyPtr, size)
+        module.exports.zero(signingKeyPtr, size)
       }
     },
     verify(signature, payload, publicKey) {
@@ -117,7 +127,7 @@ export async function engine(): Promise<engine.ReturnType> {
 export declare namespace engine {
   /** Every `LeanSphincs` primitive this module implements. */
   type ReturnType = {
-    [key in 'getPublicKey' | 'sign' | 'verify']-?: NonNullable<
+    [key in 'getSigningKey' | 'sign' | 'verify']-?: NonNullable<
       Engine.LeanSphincs[key]
     >
   }

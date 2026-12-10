@@ -4,9 +4,10 @@ import { describe, expect } from 'vp/test'
 import { numRuns } from '../../../test/fuzz/numRuns.js'
 
 const privateKey = Bytes.from(new Uint8Array(32).fill(7))
-const payload = Bytes.from(new Uint8Array(32).fill(1))
+const payload = Bytes.from(new Uint8Array(36).fill(1))
+const signingKey = LeanSphincs.getSigningKey({ as: 'Bytes', privateKey })
 const publicKey = LeanSphincs.getPublicKey({ as: 'Bytes', privateKey })
-const signature = LeanSphincs.sign({ as: 'Bytes', payload, privateKey })
+const signature = LeanSphincs.sign({ as: 'Bytes', payload, signingKey })
 
 function flip(bytes: Bytes.Bytes, bit: number) {
   const copy = bytes.slice()
