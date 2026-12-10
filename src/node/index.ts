@@ -22,6 +22,30 @@
 export * as FastSlhDsa from './FastSlhDsa.js'
 
 /**
+ * Native implementation of [`LeanSphincs`](/api/LeanSphincs): a Node-API
+ * binding of the C that `ox/wasm` compiles, which hashes up to eight Keccak
+ * lanes at once with AVX2, AVX-512 or the Arm SHA3 extension.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { LeanSphincs } from 'ox'
+ * import { LeanSphincs as Node } from 'ox/node'
+ *
+ * await Node.install({ path: './leansphincs.node' })
+ *
+ * LeanSphincs.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './LeanSphincs.js'
+
+/**
  * Node.js implementations of Ox's SLH-DSA-SHA2-128s primitives, backed by OpenSSL
  * through `node:crypto` (Node.js 24.8 or later, always hedged). For fastslhdsa,
  * use `FastSlhDsa`.
