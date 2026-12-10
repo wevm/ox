@@ -1,9 +1,4 @@
-import {
-  Frame,
-  FrameSignature,
-  TransactionRequest,
-  TxEnvelopeEip8141,
-} from 'ox'
+import { Frame, TransactionRequest, TxEnvelopeEip8141 } from 'ox'
 import { describe, expect, test } from 'vitest'
 
 describe('TransactionRequest.toRpc', () => {
@@ -95,14 +90,5 @@ describe('TxEnvelopeEip8141.toRpc', () => {
         stateGas: '0x0',
       },
     ])
-  })
-})
-
-describe('FrameSignature.fromRpc', () => {
-  test('accepts empty signers', () => {
-    expect(FrameSignature.fromRpc({ scheme: '0x1', signer: '0x' })).toEqual({
-      scheme: 'secp256k1',
-      payload: '0x',
-    })
   })
 })

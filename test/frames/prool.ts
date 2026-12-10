@@ -18,7 +18,7 @@ export const reth = Instance.define(() => {
     port: 8545,
     async start({ port = 8545 }, { emitter }) {
       container = await new GenericContainer(
-        'ethpandaops/reth:bogota-devnet-2-9886f25',
+        'ethpandaops/reth:hegota-devnet-0-5f26a52',
       )
         .withPlatform('linux/amd64')
         .withExposedPorts({ container: 8545, host: port })
