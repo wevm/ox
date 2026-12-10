@@ -1932,6 +1932,63 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
+ * Utilities for leanSPHINCS, the stateless hash-based signature scheme specified by
+ * [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs): SLH-DSA (FIPS 205) on
+ * Keccak-256 and SHAKE256, with WOTS+C one-time keys, a hypertree of heights 5, 5 and 18, and
+ * hypertree pruning.
+ *
+ * Private keys are 32-byte seeds, public keys are 36 bytes (`P ‖ root`), and a signature signs a
+ * 36-byte payload and is 5646 bytes. A pruning profile decides how much of the top tree the
+ * signer keeps: `standard` (the default) signs up to 340,000 payloads per key, `automated` up to
+ * 32,610,000 but takes 256 times longer to build a key.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental: its specification is under audit and may still change, and this
+ * implementation has not been audited. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   LeanSphincs.createKeyPair()
+ * const payload =
+ *   '0x000000000000000000000000000000000000000000000000000000000000000000000001'
+ *
+ * const signature = LeanSphincs.sign({ payload, privateKey })
+ * const isValid = LeanSphincs.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @example
+ * ### Signing Many Payloads
+ *
+ * Signing from a private key builds the signing key every time. Build it once instead:
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const signingKey = LeanSphincs.getSigningKey({
+ *   privateKey: '0x...'
+ * })
+ * const signature = LeanSphincs.sign({
+ *   payload:
+ *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *   signingKey
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './core/LeanSphincs.js'
+
+/**
  * Utilities & types for working with Logs as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/receipt.yaml)
  *
  * :::tip

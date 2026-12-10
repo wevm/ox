@@ -23,6 +23,7 @@ Generated artifacts, and the module that loads them:
 | `hashes`       | `src/wasm/internal/hashes.wasm.ts`    | `src/wasm/Hash.ts` (`ox/wasm/Hash`)              |
 | `scrypt`       | `src/wasm/internal/scrypt.wasm.ts`    | `src/wasm/Keystore.ts` (`ox/wasm/Keystore`)      |
 | `secp256k1`    | `src/wasm/internal/secp256k1.wasm.ts` | `src/wasm/Secp256k1.ts` (`ox/wasm/Secp256k1`)    |
+| `leansphincs`  | `src/wasm/internal/leansphincs.wasm.ts` | `src/wasm/LeanSphincs.ts` (`ox/wasm/LeanSphincs`) |
 | `mldsa44`      | `src/wasm/internal/mldsa44.wasm.ts`   | `src/wasm/MlDsa44.ts` (`ox/wasm/MlDsa44`)        |
 | `mldsa65`      | `src/wasm/internal/mldsa65.wasm.ts`   | `src/wasm/MlDsa65.ts` (`ox/wasm/MlDsa65`)        |
 | `mldsa87`      | `src/wasm/internal/mldsa87.wasm.ts`   | `src/wasm/MlDsa87.ts` (`ox/wasm/MlDsa87`)        |

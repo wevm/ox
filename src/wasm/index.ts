@@ -106,6 +106,33 @@ export * as Keystore from './Keystore.js'
 export * as Kzg from './Kzg.js'
 
 /**
+ * WASM implementation of [`LeanSphincs`](/api/LeanSphincs), leanSPHINCS
+ * signatures, checked against vectors of its Lean specification. It hashes
+ * two Keccak lanes at once with WASM SIMD.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { LeanSphincs } from 'ox/wasm'
+ *
+ * await Engine.install({ LeanSphincs: LeanSphincs.engine() })
+ *
+ * LeanSphincs.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './LeanSphincs.js'
+
+/**
  * WASM implementations of Ox's supported ML-DSA-44 primitives, backed by
  * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
  *

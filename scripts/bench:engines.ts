@@ -23,6 +23,7 @@ import * as ed25519 from '../src/core/internal/ed25519.js'
 import * as engineContract from '../src/core/internal/engine.js'
 import * as hash from '../src/core/internal/hash.js'
 import * as keystore from '../src/core/internal/keystore.js'
+import * as leanSphincs from '../src/core/internal/leanSphincs.js'
 import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
 import * as mlDsa65 from '../src/core/internal/mlDsa65.js'
 import * as mlDsa87 from '../src/core/internal/mlDsa87.js'
@@ -162,6 +163,7 @@ const cTargetNames = new Set([
   'blake3',
   'crypto25519',
   'hashes',
+  'leansphincs',
   'mldsa44',
   'mldsa65',
   'mldsa87',
@@ -173,6 +175,7 @@ const cSourceOverrides = {
   'wasm/src/blake3.c': 'bench/native/blake3.c',
   'wasm/src/crypto25519.c': 'bench/native/crypto25519.c',
   'wasm/src/hashes.c': 'bench/native/hashes.c',
+  'wasm/src/leansphincs.c': 'bench/native/leansphincs.c',
   'wasm/src/mldsa44.c': 'bench/native/mldsa44.c',
   'wasm/src/mldsa65.c': 'bench/native/mldsa65.c',
   'wasm/src/mldsa87.c': 'bench/native/mldsa87.c',
@@ -518,6 +521,47 @@ for (const options of scryptCases)
 const scryptOptions = scryptCases[1]
 async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
   keystore.scryptAsync(password, salt, scryptOptions),
+)
+
+const leanSphincsPrivateKey = bytes(32, 97)
+const leanSphincsPayload = bytes(36)
+const leanSphincsSigningKey = leanSphincs.getSigningKey(leanSphincsPrivateKey, {
+  b: 10,
+})
+const leanSphincsPublicKey = new Uint8Array([
+  ...leanSphincsSigningKey.subarray(32, 50),
+  ...leanSphincsSigningKey.subarray(82, 100),
+])
+const leanSphincsSignature = leanSphincs.sign(
+  leanSphincsPayload,
+  leanSphincsSigningKey,
+)
+
+sync(
+  'LeanSphincs',
+  'getSigningKey',
+  '32 B seed, standard',
+  () => leanSphincs.getSigningKey(leanSphincsPrivateKey, { b: 10 }),
+  { batch: 1, cKey: 'leansphincs.getSigningKey:32' },
+)
+sync(
+  'LeanSphincs',
+  'sign',
+  '36 B payload',
+  () => leanSphincs.sign(leanSphincsPayload, leanSphincsSigningKey),
+  { batch: 1, cKey: 'leansphincs.sign:36' },
+)
+sync(
+  'LeanSphincs',
+  'verify',
+  '36 B payload',
+  () =>
+    leanSphincs.verify(
+      leanSphincsSignature,
+      leanSphincsPayload,
+      leanSphincsPublicKey,
+    ),
+  { cKey: 'leansphincs.verify:36' },
 )
 
 for (const [slot, mlDsa, key] of [

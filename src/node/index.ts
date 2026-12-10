@@ -98,6 +98,34 @@ export * as Hash from './Hash.js'
 export * as Keystore from './Keystore.js'
 
 /**
+ * Ox's leanSPHINCS API and its native engine: a Node-API binding of the C that
+ * `ox/wasm` compiles, which hashes up to eight Keccak lanes at once with AVX2,
+ * AVX-512 or the Arm SHA3 extension.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { LeanSphincs } from 'ox/node'
+ *
+ * await Engine.install({
+ *   LeanSphincs: LeanSphincs.engine({
+ *     path: './leansphincs.node'
+ *   })
+ * })
+ *
+ * LeanSphincs.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Crypto
+ */
+export * as LeanSphincs from './LeanSphincs.js'
+
+/**
  * Ox's mnemonic API and its Node.js BIP-39 seed engine primitive.
  *
  * @example
