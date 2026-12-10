@@ -13,6 +13,7 @@ export const Type = z.union([
   /* @__PURE__ */ z.literal('secp256k1'),
   /* @__PURE__ */ z.literal('p256'),
   /* @__PURE__ */ z.literal('webAuthn'),
+  /* @__PURE__ */ z.literal('slhDsa128'),
 ])
 
 /** Keychain signature version schema. */
@@ -99,8 +100,27 @@ export const WebAuthnRpc = z.object({
   ),
 })
 
+const SlhDsa128Signature = /* @__PURE__ */ z_Hex.Hex.check(
+  /* @__PURE__ */ z.refine(
+    (value) => core_Hex.size(value) === 7856,
+    'expected 7856 bytes',
+  ),
+)
+
+/** RPC SLH-DSA-128s signature envelope schema. The node tags it `slhDsa128s`. */
+export const SlhDsa128Rpc = z.object({
+  publicKey: z_Hex.Hex32,
+  signature: SlhDsa128Signature,
+  type: /* @__PURE__ */ z.literal('slhDsa128s'),
+})
+
 /** RPC primitive signature envelope schema. */
-export const PrimitiveRpc = z.union([Secp256k1Rpc, P256Rpc, WebAuthnRpc])
+export const PrimitiveRpc = z.union([
+  Secp256k1Rpc,
+  P256Rpc,
+  WebAuthnRpc,
+  SlhDsa128Rpc,
+])
 
 /** RPC keychain signature envelope schema. */
 export const KeychainRpc = /* @__PURE__ */ z
@@ -143,6 +163,7 @@ export const Rpc = z.union([
   Secp256k1Rpc,
   P256Rpc,
   WebAuthnRpc,
+  SlhDsa128Rpc,
   KeychainRpc,
   ConfigurableRpc,
 ])
@@ -172,8 +193,15 @@ export const WebAuthn = z.object({
   type: /* @__PURE__ */ z.literal('webAuthn'),
 })
 
+/** SLH-DSA-128s signature envelope schema. */
+export const SlhDsa128 = z.object({
+  publicKey: z_Hex.Hex32,
+  signature: SlhDsa128Signature,
+  type: /* @__PURE__ */ z.literal('slhDsa128'),
+})
+
 /** Primitive signature envelope schema. */
-export const Primitive = z.union([Secp256k1, P256, WebAuthn])
+export const Primitive = z.union([Secp256k1, P256, WebAuthn, SlhDsa128])
 
 /** Keychain signature envelope schema. */
 export const Keychain = /* @__PURE__ */ z
@@ -223,6 +251,7 @@ export const Domain = z.union([
   Secp256k1,
   P256,
   WebAuthn,
+  SlhDsa128,
   Keychain,
   Configurable,
 ])
@@ -287,6 +316,8 @@ function fromRpc(
     }
   }
 
+  if (value.type === 'slhDsa128s') return core_SignatureEnvelope.fromRpc(value)
+
   const keychain = value as core_SignatureEnvelope.KeychainRpc
   return {
     inner: fromRpc(keychain.signature),
@@ -337,6 +368,8 @@ function toRpc(
       ),
     }
   }
+
+  if (value.type === 'slhDsa128') return core_SignatureEnvelope.toRpc(value)
 
   if (value.type === 'configurable')
     return core_SignatureEnvelope.toRpc(

@@ -51,7 +51,7 @@ describe('TxEnvelopeEip8141', () => {
       sender: '0x1111111111111111111111111111111111111111',
     })
     const serialized =
-      '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
+      '0x06e601c080941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
     expect(z.encode(z.TxEnvelopeEip8141.serialized, envelope)).toBe(serialized)
     const decoded = z.decode(z.TransactionEnvelope.serialized, serialized)
     expect(decoded.type).toBe('eip8141')

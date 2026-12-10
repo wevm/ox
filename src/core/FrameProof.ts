@@ -15,11 +15,6 @@ const zero = `0x${'00'.repeat(32)}` as Hex.Hex
  */
 export type FrameProof<bigintType = bigint> = {
   /**
-   * Whether the signature hash commits to the proof's digest. Requires `message`.
-   * @default false
-   */
-  commit?: boolean | undefined
-  /**
    * Execution gas budget for the verifier.
    * @default 0n
    */
@@ -85,7 +80,7 @@ export const verifierProofSize = {
  * @param proof - The proof to assert.
  */
 export function assert(proof: FrameProof): void {
-  const { commit = false, executionGas = 0n, key, message } = proof
+  const { executionGas = 0n, key, message } = proof
   Address.assert(proof.verifier, { strict: false })
   Hex.assert(key, { strict: true })
   if (Hex.size(key) !== 32 || key === zero)
@@ -97,8 +92,6 @@ export function assert(proof: FrameProof): void {
         'message must be a non-zero 32-byte value; omit it to claim the signature hash.',
       )
   }
-  if (commit && message === undefined)
-    throw new InvalidError('A committed proof requires an explicit message.')
   if (
     typeof executionGas !== 'bigint' ||
     executionGas < 0n ||
@@ -124,7 +117,7 @@ export declare namespace assert {
  * Omit `message` to claim the transaction's signature hash. For a protocol
  * verifier, omitted `proof` becomes a zero placeholder of the verifier's proof
  * length, and omitted `executionGas` becomes {@link ox#FrameProof.verifierGas}.
- * The signature hash commits only to each uncommitted proof's length, so sign with
+ * The signature hash commits only to each proof's length, so sign with
  * the placeholder and replace `proof` afterwards.
  *
  * @example
@@ -160,7 +153,7 @@ export declare namespace assert {
  * @returns The proof.
  */
 export function from(options: from.Options): FrameProof {
-  const { commit = false, message } = options
+  const { message } = options
   const name = (Object.keys(verifiers) as Verifier[]).find(
     (name) =>
       name === options.verifier ||
@@ -169,7 +162,6 @@ export function from(options: from.Options): FrameProof {
   const executionGas =
     options.executionGas ?? (name ? verifierGas[name] : undefined)
   const proof: FrameProof = {
-    commit,
     ...(executionGas === undefined ? {} : { executionGas }),
     key: Hex.padLeft(options.key, 32),
     ...(message === undefined ? {} : { message: Hex.padLeft(message, 32) }),
@@ -184,8 +176,6 @@ export function from(options: from.Options): FrameProof {
 
 export declare namespace from {
   type Options = {
-    /** Whether the signature hash commits to the proof's digest. Requires `message`. @default false */
-    commit?: boolean | undefined
     /** Execution gas budget. Defaults to {@link ox#FrameProof.verifierGas} for protocol verifiers. */
     executionGas?: bigint | undefined
     /** The key that authorizes `message`: a public key or an address, left-padded to 32 bytes. */
@@ -379,7 +369,7 @@ export function toTuple(proof: FrameProof): Frame.Tuple {
   const { executionGas = 0n } = proof
   return [
     Hex.fromBytes(Bytes.fromNumber(mode)),
-    proof.commit ? Hex.fromBytes(Bytes.fromNumber(commitFlag)) : '0x',
+    '0x',
     proof.verifier,
     [executionGas ? Hex.fromBytes(Bytes.fromNumber(executionGas)) : '0x', '0x'],
     '0x',
@@ -436,8 +426,6 @@ export class InvalidError extends Errors.BaseError {
   }
 }
 
-const commitFlag = 8
-
 function decode(frame: {
   data: Hex.Hex
   executionGas?: bigint | undefined
@@ -447,8 +435,7 @@ function decode(frame: {
   value: bigint
 }): FrameProof {
   const { data, executionGas, flags, target } = frame
-  if (flags !== 0 && flags !== commitFlag)
-    throw new InvalidError('Proof frames only accept the commitProof flag.')
+  if (flags !== 0) throw new InvalidError('Proof frames cannot set flags.')
   if (frame.stateGas !== 0n)
     throw new InvalidError('Proof frames cannot have a state gas budget.')
   if (frame.value !== 0n)
@@ -462,7 +449,6 @@ function decode(frame: {
     )
   const message = Hex.slice(data, 32, 64)
   const proof: FrameProof = {
-    commit: flags === commitFlag,
     ...(executionGas === undefined ? {} : { executionGas }),
     key: Hex.slice(data, 0, 32),
     ...(message === zero ? {} : { message }),
@@ -477,7 +463,7 @@ function toFrame(proof: toRpc.Input) {
   return {
     data: Hex.concat(proof.key, proof.message ?? zero, proof.proof),
     executionGas: proof.executionGas ?? 0n,
-    flags: proof.commit ? commitFlag : 0,
+    flags: 0,
     mode,
     to: proof.verifier,
   }

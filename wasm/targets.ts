@@ -212,6 +212,73 @@ export const targets = [
     stackSize: 131_072,
   },
   {
+    defines: {
+      MLD_CONFIG_CORE_API_ONLY: 1,
+      MLD_CONFIG_NAMESPACE_PREFIX: 'mld65',
+      MLD_CONFIG_NO_SUPERCOP: 1,
+      MLD_CONFIG_PARAMETER_SET: 65,
+    },
+    includes: ['wasm/shim/mldsa', 'wasm/vendor/mldsa-native/mldsa'],
+    initialMemory: 262_144,
+    // wasm-opt inlines more of the ML-DSA-65 polynomial code than the other
+    // parameter sets, which puts it just over the 48 KiB they share.
+    maxBytes: 57_344,
+    maxMemory: 4_294_967_296,
+    name: 'mldsa65',
+    out: 'src/wasm/internal/mldsa65.wasm.ts',
+    sources: [
+      'wasm/src/mldsa65.c',
+      'wasm/vendor/mldsa-native/mldsa/mldsa_native.c',
+      'wasm/src/ox_rt.c',
+    ],
+    // ML-DSA-65 signing peaks at MLD_TOTAL_ALLOC_65_SIGN (69,312) bytes of
+    // stack inside mldsa-native, plus the wrapper's expanded key pair.
+    stackSize: 131_072,
+  },
+  {
+    defines: {
+      MLD_CONFIG_CORE_API_ONLY: 1,
+      MLD_CONFIG_NAMESPACE_PREFIX: 'mld87',
+      MLD_CONFIG_NO_SUPERCOP: 1,
+      MLD_CONFIG_PARAMETER_SET: 87,
+    },
+    includes: ['wasm/shim/mldsa', 'wasm/vendor/mldsa-native/mldsa'],
+    initialMemory: 393_216,
+    maxBytes: 49_152,
+    maxMemory: 4_294_967_296,
+    name: 'mldsa87',
+    out: 'src/wasm/internal/mldsa87.wasm.ts',
+    sources: [
+      'wasm/src/mldsa87.c',
+      'wasm/vendor/mldsa-native/mldsa/mldsa_native.c',
+      'wasm/src/ox_rt.c',
+    ],
+    // ML-DSA-87 signing peaks at MLD_TOTAL_ALLOC_87_SIGN (108,224) bytes of
+    // stack inside mldsa-native, plus the wrapper's 7,488-byte expanded key
+    // pair, which leaves too little headroom in 128 KiB.
+    stackSize: 262_144,
+  },
+  {
+    includes: ['wasm/shim', 'wasm/shim/slhdsa', 'wasm/vendor/slhdsa-c'],
+    initialMemory: 262_144,
+    maxBytes: 49_152,
+    maxMemory: 4_294_967_296,
+    name: 'slhdsa',
+    out: 'src/wasm/internal/slhdsa.wasm.ts',
+    sources: [
+      'wasm/src/slhdsa.c',
+      'wasm/vendor/slhdsa-c/sha2_256.c',
+      'wasm/vendor/slhdsa-c/sha2_512.c',
+      'wasm/vendor/slhdsa-c/sha3_api.c',
+      'wasm/vendor/slhdsa-c/sha3_f1600.c',
+      'wasm/vendor/slhdsa-c/slh_dsa.c',
+      'wasm/vendor/slhdsa-c/slh_sha2.c',
+      'wasm/vendor/slhdsa-c/slh_shake.c',
+      'wasm/src/ox_rt.c',
+    ],
+    stackSize: 131_072,
+  },
+  {
     initialMemory: 131_072,
     maxBytes: 8_192,
     maxMemory: 131_072,

@@ -561,7 +561,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize('0xdeadbeef'),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), or 0x05 (Configurable)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xdeadbeef]
       `,
@@ -809,7 +809,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize(unknownType),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), or 0x05 (Configurable)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
       `,
@@ -1356,6 +1356,20 @@ describe('getType', () => {
     test('behavior: infers type from properties', () => {
       const { type: _, ...signatureWithoutType } = signature_p256
       expect(SignatureEnvelope.getType(signatureWithoutType)).toBe('p256')
+    })
+  })
+
+  describe('slhDsa', () => {
+    test('behavior: infers slhDsa128 from publicKey and signature sizes', () => {
+      const untagged = {
+        publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
+        signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
+      }
+      expect(SignatureEnvelope.getType(untagged)).toBe('slhDsa128')
+      expect(SignatureEnvelope.from(untagged)).toEqual({
+        ...untagged,
+        type: 'slhDsa128',
+      })
     })
   })
 
@@ -3147,7 +3161,12 @@ describe('roundtrip: toRpc <-> fromRpc', () => {
 
 describe('types', () => {
   test('behavior: contains all signature types', () => {
-    expect(SignatureEnvelope.types).toEqual(['secp256k1', 'p256', 'webAuthn'])
+    expect(SignatureEnvelope.types).toEqual([
+      'secp256k1',
+      'p256',
+      'webAuthn',
+      'slhDsa128',
+    ])
   })
 })
 

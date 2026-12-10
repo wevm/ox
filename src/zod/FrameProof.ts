@@ -72,7 +72,6 @@ export const FrameProofRequestToRpc = z.codec(requestRpc, DecodedToRpc, {
 // @__NO_SIDE_EFFECTS__
 function fields<uint extends z.ZodMiniType>(uint: uint) {
   return {
-    commit: z.optional(z.boolean()),
     executionGas: z.optional(uint),
     key: z_Hex.Hex,
     message: z.optional(z_Hex.Hex),

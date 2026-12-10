@@ -1,5 +1,54 @@
 # ox
 
+## 1.10.2
+
+### Patch Changes
+
+- [#775](https://github.com/wevm/ox/pull/775) [`f1f2d6d`](https://github.com/wevm/ox/commit/f1f2d6db8b0519df1ab78240f2e25f440d7af941) Thanks [@jxom](https://github.com/jxom)! - Added TIP-1190 SLH-DSA-SHAKE-128s (`0x06`) support across `ox/tempo` and `ox/zod/tempo` (signature envelopes that sign each role's 32-byte digest with pure-mode FIPS 205, `configV0` owners, `KeyAuthorization` `slhDsa128` keys sent as `slhDsa128s` over RPC, and `slhDsa128` account simulations).
+
+## 1.10.1
+
+### Patch Changes
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added `MlDsa65` and `MlDsa87` modules for the ML-DSA-65 and ML-DSA-87 parameter sets of FIPS 204, backed by `@noble/post-quantum`.
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added WASM `MlDsa65` and `MlDsa87` engines to `ox/wasm`, backed by mldsa-native, which `Engine.install` from `ox/wasm` now installs.
+
+- [#791](https://github.com/wevm/ox/pull/791) [`e024383`](https://github.com/wevm/ox/commit/e0243834ed244f773b24c594796d1c70e4517258) Thanks [@jxom](https://github.com/jxom)! - Updated `@noble/ciphers`, `@noble/curves` and `@noble/hashes` to 2.5.0 and `@noble/post-quantum` to 0.8.0, and raised the minimum `typescript` peer version to 5.7, which those releases require. `MlDsa44.verify`, `MlDsa65.verify` and `MlDsa87.verify` keep returning `false` for wrong-length signatures, which `@noble/post-quantum` 0.8 now throws on. The WebAuthn PRF input types (`PrfExtension`, `PrfValues`) no longer accept explicit `undefined` on optional properties, so they stay assignable to the DOM's `CredentialCreationOptions` and `CredentialRequestOptions` under `exactOptionalPropertyTypes`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `FastSlhDsa` to `ox/node`, whose `engine()` and `install()` back all four SLH-DSA slots with the optional [fastslhdsa](https://github.com/gakonst/fastslhdsa) peer dependency, with a `threads` option (a count or `'auto'`) for multi-threaded signing.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `node:crypto` implementations of the `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engine slots to `ox/node`, which always sign with fresh randomness and verify pure SLH-DSA in OpenSSL, and which `Engine.install` from `ox/node` installs on Node.js 24.8 and later.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `createSigner` to the SLH-DSA modules: a signer holds one private key, or the seed `fromSeed` derives it from, for repeated signing. With `FastSlhDsa` from `ox/node` installed, a signer checks the key against `PK.root` and builds its multi-threaded signer once instead of on every signature, and a signer from a seed skips the separate check because key generation computes `PK.root` itself.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` modules, backed by `@noble/post-quantum`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added WASM `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engines to `ox/wasm`, backed by slhdsa-c, which `Engine.install` from `ox/wasm` now installs. Payloads over 1 MiB run on Ox's default implementation, since WASM memory never shrinks once grown.
+
+## 1.10.0
+
+### Minor Changes
+
+- [#756](https://github.com/wevm/ox/pull/756) [`0a959b9`](https://github.com/wevm/ox/commit/0a959b9fe6ede66a06208431bba552ab1ad23b2f) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Updated EIP-8141 frame transactions and EIP-8250 keyed nonces to the current specifications: `TxEnvelopeEip8141` replaces `maxFeePerGas` and `maxFeePerBlobGas` with a total `maxFee` budget (encoded as `fees = [maxFee, maxPriorityFeePerGas]`, and as `maxFee` in RPC, `TransactionRequest`, `Transaction`, and the `ox/zod` schemas), `getSignPayload` commits to the byte length of canonical-payload signatures instead of eliding them, the expiry verifier moved to `0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf`, `nonceKeys: []` selects the legacy nonce (zero is an ordinary key), non-empty keys accept a single-use sequence of `2^64 - 1`, and intrinsic gas prices keyed nonce access and canonical-payload signature bytes as the specifications do.
+
+  ```diff
+   TxEnvelopeEip8141.from({
+     chainId,
+     frames,
+  -  maxFeePerGas: Value.fromGwei('10'),
+  +  maxFee: Value.fromEther('0.01'),
+     maxPriorityFeePerGas: Value.fromGwei('1'),
+  -  nonceKeys: [0n],
+  +  nonceKeys: [],
+     sender,
+   })
+  ```
+
+### Patch Changes
+
+- [#768](https://github.com/wevm/ox/pull/768) [`a1c202f`](https://github.com/wevm/ox/commit/a1c202f9caef4ce277586bd25724bc5989820a0a) Thanks [@jxom](https://github.com/jxom)! - Fixed `Registration.create` (and `WebAuthnP256.createCredential`) failing when `getPublicKey()` returns `null` or an SPKI layout other than the fixed P-256 one, as seen in Safari on iOS, by reading the public key from the attestation object's authenticator data, and stopped wrapping `Registration.CreateFailedError` in itself.
+
 ## 1.9.3
 
 ### Patch Changes

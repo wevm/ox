@@ -131,8 +131,7 @@ the right length. Pass an address to use a contract verifier instead.
 
 Omitting `message` claims the signature hash returned by `getSignPayload`. That hash
 replaces each proof with its byte length, so sign with the placeholder and attach the
-proof afterwards. Set `commit` with an explicit `message` to commit to the proof's
-digest as well. Changing frames, fees, nonce, a claim, or a proof's length requires
+proof afterwards. Changing frames, fees, nonce, a claim, or a proof's length requires
 signing again.
 
 `maxFee` is the total budget, in wei, for the transaction's execution, state, and blob
@@ -162,10 +161,10 @@ legacy account nonce. Sequences must be nonnegative 64-bit integers. A sequence 
 these constraints locally; the execution client checks each domain's current sequence
 and account authorization.
 
-Omitting `nonceKeys` preserves the six-field EIP-8141 encoding. Explicit keys,
-including `[]`, select the seven-field EIP-8250 encoding. Use `[]` for the
-legacy nonce domain after activation. Ox does not infer network activation or add
-keys automatically. Both keys and sequence affect transaction and signing hashes.
+Envelopes always encode `nonce_keys`, which EIP-8141 reserves and EIP-8250 fills.
+Omitting `nonceKeys` is the same as `[]`, the legacy nonce domain. Non-empty keys need
+EIP-8250, which hegota-devnet-0 does not activate. Both keys and sequence affect
+transaction and signing hashes.
 
 RPC uses `nonceKeys` and `nonce`. RLP encodes the keys followed by the sequence at
 the old nonce position. An incomplete request can omit `nonce` for client filling;

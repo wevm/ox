@@ -380,13 +380,14 @@ export function fromRpc<
         ? chainId
         : Number(chainId)
   }
-  if (transaction.type === '0x6' && transaction.nonceKeys !== undefined) {
+  if (transaction.type === '0x6') {
     if (transaction.nonce === undefined)
       throw new FrameNonce.InvalidError(
         'A keyed transaction result requires nonce.',
       )
+    // Clients that omit `nonceKeys` still use the EIP-8250 encoding.
     transaction_.nonceKeys = FrameNonce.fromRpc(
-      transaction.nonceKeys,
+      transaction.nonceKeys ?? [],
       transaction.nonce,
     )
   }

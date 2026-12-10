@@ -72,7 +72,7 @@ const eip8141 = TxEnvelopeEip8141.from({
   sender: '0x1111111111111111111111111111111111111111',
 })
 const serialized8141 =
-  '0x06e50180941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
+  '0x06e601c080941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
 
 test('exports', () => {
   expect(Object.keys(TransactionEnvelope)).toMatchInlineSnapshot(`
@@ -374,7 +374,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0x6f53553ee973d64a6cf03b49b6d188d8e8c55c2c0dc56ff5f8302d84b3b8ce59',
+      '0x9691a29973e2b3d67f5716439d84bc0c78147d8df3263c4a3d16860b2762f6a6',
     )
   })
 

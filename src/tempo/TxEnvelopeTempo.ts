@@ -707,7 +707,10 @@ export function serialize(
   assert(envelope)
 
   const accessTupleList = AccessList.toTupleList(accessList)
-  const signature = options.signature || envelope.signature
+  const rawSignature = options.signature || envelope.signature
+  const signature = rawSignature
+    ? SignatureEnvelope.from(rawSignature)
+    : undefined
 
   const authorizationTupleList =
     AuthorizationTempo.toTupleList(authorizationList)
@@ -732,14 +735,15 @@ export function serialize(
     // - p256/webAuthn: derive address from the embedded public key.
     // - keychain: use the explicit `userAddress` on the signature.
     if (options.format === 'feePayer' && signature) {
-      const sig = SignatureEnvelope.from(signature)
-      if (sig.type === 'keychain') return sig.userAddress
-      if (sig.type === 'p256' || sig.type === 'webAuthn')
-        return Address.fromPublicKey(sig.publicKey)
-      if (sig.type === 'secp256k1')
+      if (signature.type === 'keychain') return signature.userAddress
+      if (signature.type === 'slhDsa128')
+        return SignatureEnvelope.deriveSlhDsa128Address(signature.publicKey)
+      if (signature.type === 'p256' || signature.type === 'webAuthn')
+        return Address.fromPublicKey(signature.publicKey)
+      if (signature.type === 'secp256k1')
         return Secp256k1.recoverAddress({
           payload: getSignPayload(from(envelope)),
-          signature: sig.signature,
+          signature: signature.signature,
         })
     }
 
@@ -776,9 +780,7 @@ export function serialize(
     feePayerSignatureOrSender,
     authorizationTupleList,
     ...(keyAuthorization ? [KeyAuthorization.toTuple(keyAuthorization)] : []),
-    ...(signature
-      ? [SignatureEnvelope.serialize(SignatureEnvelope.from(signature))]
-      : []),
+    ...(signature ? [SignatureEnvelope.serialize(signature)] : []),
   ] as const
 
   return Hex.concat(

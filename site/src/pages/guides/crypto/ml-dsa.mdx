@@ -1,35 +1,71 @@
 ---
-description: Generate keys, sign, and verify with post-quantum ML-DSA-44.
+description: Generate keys, sign, and verify with post-quantum ML-DSA-44, ML-DSA-65, and ML-DSA-87.
 ---
 
 import { Card, Cards } from 'vocs'
 
-# Post-Quantum Signatures (ML-DSA)
+# Work with ML-DSA
 
 ## Overview
 
-[`MlDsa44`](/api/MlDsa44) implements ML-DSA-44 (FIPS 204, the standardized Dilithium2) — a
-lattice-based signature scheme that stays secure against quantum attackers. The private key is
-a compact 32-byte seed; the public key is 1,312 bytes and signatures are 2,420 bytes. The
-default implementation can be swapped for a faster backend via
-[engines](/guides/runtime/engines).
+ML-DSA (FIPS 204, the standardized Dilithium) is a lattice-based signature scheme that stays
+secure against quantum attackers. Ox has a module for each of its three parameter sets. They
+share one API, and differ in security level and size:
+
+| Module                    | NIST category | Public key  | Signature   |
+| ------------------------- | ------------- | ----------- | ----------- |
+| [`MlDsa44`](/api/MlDsa44) | 2             | 1,312 bytes | 2,420 bytes |
+| [`MlDsa65`](/api/MlDsa65) | 3             | 1,952 bytes | 3,309 bytes |
+| [`MlDsa87`](/api/MlDsa87) | 5             | 2,592 bytes | 4,627 bytes |
+
+Every private key is a compact 32-byte seed. The examples below use `MlDsa87`; swap in
+`MlDsa44` or `MlDsa65` for smaller keys and signatures.
+
+## Set Up an Engine
+
+ML-DSA runs on [`@noble/post-quantum`](https://github.com/paulmillr/noble-post-quantum) by
+default. The WASM engine in `ox/wasm`, built from
+[mldsa-native](https://github.com/pq-code-package/mldsa-native), is about 15× faster and runs
+everywhere WebAssembly does. Install it once during startup: every later ML-DSA call then runs on
+it, with no change to the calling code.
+
+```ts twoslash
+import { Engine } from 'ox/wasm'
+
+await Engine.install() // [!code hl]
+```
+
+To install only the ML-DSA parameter set you use, pass its engine to `Engine.install` from `ox`:
+
+```ts twoslash
+import { Engine } from 'ox'
+import { MlDsa87 } from 'ox/wasm'
+
+await Engine.install({ MlDsa87: MlDsa87.engine() }) // [!code hl]
+```
+
+:::info
+**Engines replace the implementation, not the API.** Deterministic signatures are byte-identical
+across engines. Random private keys and the entropy for hedged signing still come from the host.
+See [WASM & Engines](/guides/runtime/engines) for how engines install, merge, and fall back.
+:::
 
 ## Recipes
 
 ### Generate Keys, Sign, and Verify
 
-[`MlDsa44.createKeyPair`](/api/MlDsa44/createKeyPair) generates the seed and expands its
-public key; [`MlDsa44.sign`](/api/MlDsa44/sign) and [`MlDsa44.verify`](/api/MlDsa44/verify)
+[`MlDsa87.createKeyPair`](/api/MlDsa87/createKeyPair) generates the seed and expands its
+public key; [`MlDsa87.sign`](/api/MlDsa87/sign) and [`MlDsa87.verify`](/api/MlDsa87/verify)
 mirror the ECDSA signer APIs.
 
 ```ts twoslash
-import { MlDsa44 } from 'ox'
+import { MlDsa87 } from 'ox'
 
-const { privateKey, publicKey } = MlDsa44.createKeyPair()
+const { privateKey, publicKey } = MlDsa87.createKeyPair()
 
-const signature = MlDsa44.sign({ payload: '0xdeadbeef', privateKey }) // [!code hl]
+const signature = MlDsa87.sign({ payload: '0xdeadbeef', privateKey }) // [!code hl]
 
-const verified = MlDsa44.verify({
+const verified = MlDsa87.verify({
   payload: '0xdeadbeef',
   publicKey,
   signature,
@@ -38,7 +74,7 @@ const verified = MlDsa44.verify({
 ```
 
 The 32-byte seed is the canonical interchange form of an ML-DSA private key — back up the
-seed, and [`MlDsa44.getPublicKey`](/api/MlDsa44/getPublicKey) deterministically re-derives the
+seed, and [`MlDsa87.getPublicKey`](/api/MlDsa87/getPublicKey) deterministically re-derives the
 public key.
 
 ### Domain-Separate with a Context String
@@ -47,19 +83,19 @@ FIPS 204 supports a context string (up to 255 bytes) so signatures from one prot
 replayed in another. Pass the same `context` to both `sign` and `verify`.
 
 ```ts twoslash
-import { Hex, MlDsa44 } from 'ox'
+import { Hex, MlDsa87 } from 'ox'
 
-const { privateKey, publicKey } = MlDsa44.createKeyPair()
+const { privateKey, publicKey } = MlDsa87.createKeyPair()
 
 const context = Hex.fromString('my-app:login:v1')
 
-const signature = MlDsa44.sign({
+const signature = MlDsa87.sign({
   context, // [!code hl]
   payload: '0xdeadbeef',
   privateKey,
 })
 
-const verified = MlDsa44.verify({
+const verified = MlDsa87.verify({
   context, // [!code hl]
   payload: '0xdeadbeef',
   publicKey,
@@ -78,15 +114,28 @@ Signing is deterministic by default. Pass `extraEntropy: true` to `sign` for the
 204 variant, which protects against fault attacks and randomness-reuse pitfalls at the cost of
 reproducibility.
 
+### Pick a Parameter Set
+
+`MlDsa44` is the smallest and fastest, and suits most applications. Choose `MlDsa65` or
+`MlDsa87` when a protocol or policy requires NIST category 3 or 5. A private key belongs to one
+parameter set. To derive keys for several sets from one root seed, call each module's
+[`fromSeed`](/guides/crypto/seed-key-derivation), which applies its own derivation domain.
+
 ### Budget for Signature Size
 
-At 2,420 bytes per signature and 1,312 bytes per public key, ML-DSA payloads are two orders of
-magnitude larger than ECDSA. Plan storage and calldata costs accordingly before committing to
-onchain verification.
+At 2,420 to 4,627 bytes per signature and 1,312 to 2,592 bytes per public key, ML-DSA payloads
+are two orders of magnitude larger than ECDSA. Plan storage and calldata costs accordingly
+before committing to onchain verification.
 
 ## See More
 
 <Cards>
+  <Card
+    icon="lucide:shield-check"
+    title="Work with SLH-DSA"
+    description="Hash-based post-quantum signatures, secure on hash assumptions alone."
+    to="/guides/crypto/slh-dsa"
+  />
   <Card
     icon="lucide:key-round"
     title="Ed25519 & X25519"
@@ -96,7 +145,7 @@ onchain verification.
   <Card
     icon="lucide:key-round"
     title="Derive Secrets with PRF"
-    description="Derive an ML-DSA-44 key from a WebAuthn passkey."
+    description="Derive an ML-DSA key from a WebAuthn passkey."
     to="/guides/webauthn/prf"
   />
   <Card

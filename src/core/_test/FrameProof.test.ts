@@ -12,7 +12,6 @@ describe('from', () => {
       proof: `${proof.proof.slice(0, 10)}…`,
     }).toMatchInlineSnapshot(`
       {
-        "commit": false,
         "executionGas": 3100n,
         "key": "0x00000000000000000000000070997970c51812dc3a010c7d01b50e0d17dc79c8",
         "proof": "0x00000000…",
@@ -35,14 +34,12 @@ describe('from', () => {
   test('accepts a verifier address and leaves contract verifier gas to the node', () => {
     expect(
       FrameProof.from({
-        commit: true,
         key,
         message: '0xab',
         proof: '0xc0ffee',
         verifier: '0x1111111111111111111111111111111111111111',
       }),
     ).toEqual({
-      commit: true,
       key: paddedKey,
       message: `0x${'00'.repeat(31)}ab`,
       proof: '0xc0ffee',
@@ -57,16 +54,6 @@ describe('from', () => {
       executionGas: 13_300n,
       verifier: FrameProof.verifiers.leanSphincs,
     })
-  })
-
-  test('rejects a committed proof over the signature hash', () => {
-    expect(() =>
-      FrameProof.from({ commit: true, key, verifier: 'secp256k1' }),
-    ).toThrowErrorMatchingInlineSnapshot(
-      `[FrameProof.InvalidError: Invalid frame proof.
-
-Details: A committed proof requires an explicit message.]`,
-    )
   })
 })
 
@@ -100,7 +87,6 @@ describe('assert', () => {
 describe('tuple', () => {
   test('encodes the proof frame wire shape', () => {
     const proof = FrameProof.from({
-      commit: true,
       key,
       message: '0xab',
       proof: '0xc0ffee',
@@ -109,7 +95,7 @@ describe('tuple', () => {
     const tuple = FrameProof.toTuple(proof)
     expect(tuple).toEqual([
       '0x03',
-      '0x08',
+      '0x',
       FrameProof.verifiers.p256,
       ['0x1b58', '0x'],
       '0x',
@@ -129,7 +115,6 @@ describe('tuple', () => {
         `${paddedKey}${'00'.repeat(32)}`,
       ]),
     ).toEqual({
-      commit: false,
       executionGas: 0n,
       key: paddedKey,
       proof: '0x',
@@ -141,7 +126,8 @@ describe('tuple', () => {
   const target = FrameProof.verifiers.secp256k1
   test.each([
     [['0x02', '0x', target, ['0x', '0x'], '0x', data], 'mode 3'],
-    [['0x03', '0x01', target, ['0x', '0x'], '0x', data], 'commitProof flag'],
+    [['0x03', '0x01', target, ['0x', '0x'], '0x', data], 'cannot set flags'],
+    [['0x03', '0x08', target, ['0x', '0x'], '0x', data], 'cannot set flags'],
     [['0x03', '0x', target, ['0x', '0x01'], '0x', data], 'state gas'],
     [['0x03', '0x', target, ['0x', '0x'], '0x01', data], 'transfer value'],
     [['0x03', '0x', '0x', ['0x', '0x'], '0x', data], 'target a verifier'],
