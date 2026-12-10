@@ -5,11 +5,15 @@ import * as internal from '../../core/internal/leanSphincs.js'
 import * as LeanSphincs from '../LeanSphincs.js'
 
 const root = url.fileURLToPath(new URL('../../../', import.meta.url))
-childProcess.execFileSync(process.execPath, ['native/leansphincs/build.ts'], {
-  cwd: root,
-})
+childProcess.execFileSync(
+  process.execPath,
+  ['wasm/native/leansphincs/build.ts'],
+  {
+    cwd: root,
+  },
+)
 // Relative to the working directory, the repository root.
-const path = 'native/leansphincs/build/leansphincs.node'
+const path = 'wasm/native/leansphincs/build/leansphincs.node'
 
 const seed = new Uint8Array(32).fill(0x5a)
 const payload = new Uint8Array(36).fill(0xa5)

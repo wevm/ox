@@ -1,11 +1,11 @@
 /**
  * Compiles the Node-API binding of `wasm/src/leansphincs.c` for this machine
- * into `native/leansphincs/build/leansphincs.node`.
+ * into `wasm/native/leansphincs/build/leansphincs.node`.
  *
  * The C is compiled once per vector width (see `binding.c`), with `cc` from
  * the environment (`CC` overrides it) and Node's own `node_api.h`.
  *
- * Usage: `node native/leansphincs/build.ts`.
+ * Usage: `node wasm/native/leansphincs/build.ts`.
  *
  * @module
  */
@@ -52,7 +52,7 @@ const objects = variants.map(([prefix, lanes, flags]) => {
       ...flags,
       `-DLANES=${lanes}`,
       `-DLS(name)=${prefix}_##name`,
-      `-I${path.join(dir, '../../wasm/src')}`,
+      `-I${path.join(dir, '../../src')}`,
       '-c',
       path.join(dir, 'variant.c'),
       '-o',

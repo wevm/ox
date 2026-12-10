@@ -55,15 +55,19 @@ const vectors = JSON.parse(
 ) as Vectors
 
 const root = url.fileURLToPath(new URL('../../../', import.meta.url))
-childProcess.execFileSync(process.execPath, ['native/leansphincs/build.ts'], {
-  cwd: root,
-})
+childProcess.execFileSync(
+  process.execPath,
+  ['wasm/native/leansphincs/build.ts'],
+  {
+    cwd: root,
+  },
+)
 
 /** The engines every vector runs on. */
 const engines = {
   default: internal,
   node: await NodeLeanSphincs.engine({
-    path: `${root}native/leansphincs/build/leansphincs.node`,
+    path: `${root}wasm/native/leansphincs/build/leansphincs.node`,
   }),
   wasm: await WasmLeanSphincs.engine(),
 } as const

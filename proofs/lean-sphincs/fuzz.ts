@@ -5,7 +5,7 @@
  * the TypeScript default, `ox/wasm` and the `ox/node` binding.
  *
  * Usage: `node --import tsx proofs/lean-sphincs/fuzz.ts [cases] [oracle binary]`. Build the
- * binding first with `node native/leansphincs/build.ts`.
+ * binding first with `node wasm/native/leansphincs/build.ts`.
  *
  * @module
  */
@@ -37,7 +37,7 @@ const request = (line: string) =>
 const engines = {
   default: internal,
   node: await NodeLeanSphincs.engine({
-    path: path.join(root, 'native/leansphincs/build/leansphincs.node'),
+    path: path.join(root, 'wasm/native/leansphincs/build/leansphincs.node'),
   }),
   wasm: await WasmLeanSphincs.engine(),
 }

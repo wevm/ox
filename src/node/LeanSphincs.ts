@@ -8,7 +8,7 @@ export * from '../core/LeanSphincs.js'
 /**
  * Loads a native implementation of [`LeanSphincs`](/api/LeanSphincs), without
  * installing it: the Node-API binding of the C that `ox/wasm` compiles, which
- * `native/leansphincs/build.ts` builds for the machine it runs on.
+ * `wasm/native/leansphincs/build.ts` builds for the machine it runs on.
  *
  * The binding hashes up to eight Keccak lanes at once: it picks AVX-512,
  * AVX2 or SSE2 on x86-64, and NEON with or without the SHA3 extension on
