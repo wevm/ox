@@ -131,6 +131,33 @@ describe('KeyAuthorization', () => {
     )
   })
 
+  test('slhDsa128 key type maps to the slhDsa128s RPC key type', () => {
+    const slhRpc = {
+      ...rpc,
+      keyType: 'slhDsa128s',
+      signature: {
+        publicKey: `0x${'11'.repeat(32)}`,
+        signature: `0x${'22'.repeat(7856)}`,
+        type: 'slhDsa128s',
+      },
+    } as const
+    const decoded = z.decode(z_KeyAuthorization.KeyAuthorization, slhRpc)
+    expect(decoded.type).toBe('slhDsa128')
+    expect(decoded.signature.type).toBe('slhDsa128')
+    expect(decoded).toEqual(core_KeyAuthorization.fromRpc(slhRpc))
+
+    const encoded = z.encode(z_KeyAuthorization.KeyAuthorization, decoded)
+    expect(encoded.keyType).toBe('slhDsa128s')
+    expect(encoded.signature).toMatchObject({ type: 'slhDsa128s' })
+    expect(encoded).toEqual(core_KeyAuthorization.toRpc(decoded))
+    expect(
+      z.safeDecode(z_KeyAuthorization.KeyAuthorization, {
+        ...slhRpc,
+        keyType: 'slhDsa128',
+      } as never).success,
+    ).toBe(false)
+  })
+
   test('KeyAuthorizationToRpc accepts numberish encode inputs', () => {
     const decoded = z.decode(z_KeyAuthorization.KeyAuthorization, rpc)
     const strict = z.encode(z_KeyAuthorization.KeyAuthorization, decoded)

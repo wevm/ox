@@ -38,3 +38,19 @@ test('requires config and primitive approvals', () => {
   }
   expectTypeOf(rpc).toEqualTypeOf<Hex.Hex>()
 })
+
+test('preserves SLH-DSA envelope and RPC types', () => {
+  const slh128 = SignatureEnvelope.from({
+    publicKey: '0x01',
+    signature: '0x02',
+    type: 'slhDsa128',
+  })
+
+  expectTypeOf(slh128).toMatchTypeOf<SignatureEnvelope.SlhDsa128>()
+  expectTypeOf(
+    SignatureEnvelope.toRpc(slh128),
+  ).toEqualTypeOf<SignatureEnvelope.SlhDsa128Rpc>()
+  expectTypeOf<
+    SignatureEnvelope.GetType<typeof slh128>
+  >().toEqualTypeOf<'slhDsa128'>()
+})
