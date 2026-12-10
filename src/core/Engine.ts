@@ -14,6 +14,11 @@ export type {
   LeanSphincs,
   MlDsa,
   Mnemonic,
+  SlhDsa,
+  SlhDsaPrehash,
+  SlhDsaSignOptions,
+  SlhDsaSigner,
+  SlhDsaSignerKey,
 } from './internal/engine.js'
 
 /**

@@ -44,7 +44,7 @@ catalog:
   testcontainers: ^11.10.0
   ts-morph: ^24.0.0
   tsx: ^4.17.0
-  typescript: ^5.5.4
+  typescript: ~5.8.3
   viem: ^2.45.0
   vite: npm:@voidzero-dev/vite-plus-core@0.1.24
   vite-plus: 0.1.24
@@ -58,6 +58,8 @@ linkWorkspacePackages: true
 minimumReleaseAge: 1440
 
 minimumReleaseAgeExclude:
+  - '@noble/ciphers@2.5.0'
+  - '@noble/post-quantum@0.8.0'
   - bun@1.4.4
   - '@oven/bun-darwin-aarch64@1.4.4'
   - '@oven/bun-darwin-x64@1.4.4'
@@ -87,7 +89,7 @@ overrides:
   '@types/node': 24.10.2
   '@babel/helpers@<7.26.10': '>=7.26.10'
   '@babel/runtime@<7.26.10': '>=7.26.10'
-  '@microsoft/api-extractor>typescript': ^5.5.4
+  '@microsoft/api-extractor>typescript': ~5.8.3
   '@protobufjs/utf8@<1.1.1': '>=1.1.1'
   # Keep within 6.x — `>=6.14.0` (unbounded) resolves to ajv@8.x, which
   # breaks `@eslint/eslintrc@3.1.0` (uses the ajv@6 API).

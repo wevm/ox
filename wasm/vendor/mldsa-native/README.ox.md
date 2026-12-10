@@ -1,7 +1,7 @@
 # mldsa-native
 
 This directory contains the portable-C subset of mldsa-native v1.0.0-beta2
-needed by Ox's ML-DSA-44 WASM implementation.
+needed by Ox's ML-DSA-44, ML-DSA-65, and ML-DSA-87 WASM implementations.
 
 - Repository: https://github.com/pq-code-package/mldsa-native
 - Tag: `v1.0.0-beta2`
@@ -10,7 +10,8 @@ needed by Ox's ML-DSA-44 WASM implementation.
 
 `README.md` is the upstream readme; this file documents the vendoring.
 
-Ox compiles the single-compilation-unit build (`mldsa/mldsa_native.c`) with
+Ox compiles the single-compilation-unit build (`mldsa/mldsa_native.c`) once per
+parameter set, each into its own artifact, with
 `MLD_CONFIG_CORE_API_ONLY`, so only the deterministic `_internal` API is built
 and upstream's `randombytes` is never referenced — randomness crosses the WASM
 boundary explicitly. The `mldsa/src/native/` and `mldsa/src/fips202/native/`

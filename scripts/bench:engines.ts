@@ -25,9 +25,15 @@ import * as hash from '../src/core/internal/hash.js'
 import * as keystore from '../src/core/internal/keystore.js'
 import * as leanSphincs from '../src/core/internal/leanSphincs.js'
 import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
+import * as mlDsa65 from '../src/core/internal/mlDsa65.js'
+import * as mlDsa87 from '../src/core/internal/mlDsa87.js'
 import * as mnemonic from '../src/core/internal/mnemonic.js'
 import * as p256 from '../src/core/internal/p256.js'
 import * as secp256k1 from '../src/core/internal/secp256k1.js'
+import * as slhDsaSha2_128s from '../src/core/internal/slhDsaSha2_128s.js'
+import * as slhDsaSha2_256s from '../src/core/internal/slhDsaSha2_256s.js'
+import * as slhDsaShake128s from '../src/core/internal/slhDsaShake128s.js'
+import * as slhDsaShake256s from '../src/core/internal/slhDsaShake256s.js'
 import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
 import { engine as wasmEngine } from '../src/wasm/Engine.js'
@@ -159,8 +165,11 @@ const cTargetNames = new Set([
   'hashes',
   'leansphincs',
   'mldsa44',
+  'mldsa65',
+  'mldsa87',
   'scrypt',
   'secp256k1',
+  'slhdsa',
 ])
 const cSourceOverrides = {
   'wasm/src/blake3.c': 'bench/native/blake3.c',
@@ -168,31 +177,42 @@ const cSourceOverrides = {
   'wasm/src/hashes.c': 'bench/native/hashes.c',
   'wasm/src/leansphincs.c': 'bench/native/leansphincs.c',
   'wasm/src/mldsa44.c': 'bench/native/mldsa44.c',
+  'wasm/src/mldsa65.c': 'bench/native/mldsa65.c',
+  'wasm/src/mldsa87.c': 'bench/native/mldsa87.c',
   'wasm/src/ox_rt.c': 'bench/native/runtime.c',
   'wasm/src/scrypt.c': 'bench/native/scrypt.c',
   'wasm/src/secp256k1.c': 'bench/native/secp256k1.c',
+  'wasm/src/slhdsa.c': 'bench/native/slhdsa.c',
 } as const
 const cTargets: readonly Target[] = wasmTargets.filter((target) =>
   cTargetNames.has(target.name),
 )
+// Each ML-DSA override is a whole translation unit with its own parameter set,
+// so its defines and the shared mldsa-native source stay out of the command.
+const cSelfContained = (target: Target) => target.name.startsWith('mldsa')
+const mldsaNative = 'wasm/vendor/mldsa-native/mldsa/mldsa_native.c'
 
 /** Native C rows, or `undefined` where a C compiler is unavailable. */
 function c() {
   const directory = mkdtempSync(join(tmpdir(), 'ox-bench-native-'))
   const binary = join(directory, 'bench')
   const defines = cTargets.flatMap((target) =>
-    Object.entries(target.defines ?? {}).map(
+    Object.entries(cSelfContained(target) ? {} : (target.defines ?? {})).map(
       ([key, value]) => `-D${key}=${value}`,
     ),
   )
   const includes = [
     '-Iwasm/src',
     ...cTargets.flatMap((target) =>
-      (target.includes ?? []).map((include) => `-I${include}`),
+      (target.includes ?? [])
+        // The host's libc replaces the freestanding WASM headers.
+        .filter((include) => include !== 'wasm/shim')
+        .map((include) => `-I${include}`),
     ),
   ]
   const sources = cTargets
     .flatMap((target) => target.sources)
+    .filter((source) => source !== mldsaNative)
     .map(
       (source) =>
         cSourceOverrides[source as keyof typeof cSourceOverrides] ?? source,
@@ -544,37 +564,92 @@ sync(
   { cKey: 'leansphincs.verify:36' },
 )
 
-const mlDsa44PrivateKey = bytes(32, 97)
-const mlDsa44PublicKey = mlDsa44.getPublicKey(mlDsa44PrivateKey)
-const mlDsa44SignOptions = { extraEntropy: false } as const
-const mlDsa44Signature = mlDsa44.sign(
-  payload,
-  mlDsa44PrivateKey,
-  mlDsa44SignOptions,
-)
+for (const [slot, mlDsa, key] of [
+  ['MlDsa44', mlDsa44, 'mldsa44'],
+  ['MlDsa65', mlDsa65, 'mldsa65'],
+  ['MlDsa87', mlDsa87, 'mldsa87'],
+] as const) {
+  const privateKey = bytes(32, 97)
+  const publicKey = mlDsa.getPublicKey(privateKey)
+  const signOptions = { extraEntropy: false } as const
+  const signature = mlDsa.sign(payload, privateKey, signOptions)
 
-sync(
-  'MlDsa44',
-  'getPublicKey',
-  '32 B seed',
-  () => mlDsa44.getPublicKey(mlDsa44PrivateKey),
-  { cKey: 'mldsa44.getPublicKey:32' },
-)
-sync('MlDsa44', 'randomSecretKey', '32 B seed', mlDsa44.randomSecretKey)
-sync(
-  'MlDsa44',
-  'sign',
-  '32 B message',
-  () => mlDsa44.sign(payload, mlDsa44PrivateKey, mlDsa44SignOptions),
-  { cKey: 'mldsa44.sign:32' },
-)
-sync(
-  'MlDsa44',
-  'verify',
-  '32 B message',
-  () => mlDsa44.verify(mlDsa44Signature, payload, mlDsa44PublicKey, {}),
-  { cKey: 'mldsa44.verify:32' },
-)
+  sync(
+    slot,
+    'getPublicKey',
+    '32 B seed',
+    () => mlDsa.getPublicKey(privateKey),
+    {
+      cKey: `${key}.getPublicKey:32`,
+    },
+  )
+  sync(slot, 'randomSecretKey', '32 B seed', mlDsa.randomSecretKey)
+  sync(
+    slot,
+    'sign',
+    '32 B message',
+    () => mlDsa.sign(payload, privateKey, signOptions),
+    { cKey: `${key}.sign:32` },
+  )
+  sync(
+    slot,
+    'verify',
+    '32 B message',
+    () => mlDsa.verify(signature, payload, publicKey, {}),
+    { cKey: `${key}.verify:32` },
+  )
+}
+
+// SLH-DSA signing takes hundreds of milliseconds per call in every engine, so
+// each sign and verify runs once per batch. Signing is hedged: node:crypto
+// draws its own randomness and implements no other variant, and FIPS 205
+// signing costs the same with either randomizer.
+for (const [slot, slh, key, n] of [
+  ['SlhDsaSha2_128s', slhDsaSha2_128s, 'slhDsaSha2_128s', 16],
+  ['SlhDsaShake128s', slhDsaShake128s, 'slhDsaShake128s', 16],
+  ['SlhDsaSha2_256s', slhDsaSha2_256s, 'slhDsaSha2_256s', 32],
+  ['SlhDsaShake256s', slhDsaShake256s, 'slhDsaShake256s', 32],
+] as const) {
+  const seed = bytes(3 * n, 97)
+  const { publicKey, secretKey } = slh.keygen(seed)
+  const signOptions = { extraEntropy: true } as const
+  const signature = slh.sign(payload, secretKey, signOptions)
+
+  sync(slot, 'getPublicKey', `${4 * n} B private key`, () =>
+    slh.getPublicKey(secretKey),
+  )
+  sync(slot, 'keygen', `${3 * n} B seed`, () => slh.keygen(seed), {
+    batch: 1,
+    cKey: `${key}.keygen:${3 * n}`,
+  })
+  // C has no RNG binding; its row is the keygen that follows the random seed.
+  sync(slot, 'randomSecretKey', `${4 * n} B key`, slh.randomSecretKey, {
+    batch: 1,
+    cKey: `${key}.keygen:${3 * n}`,
+  })
+  sync(
+    slot,
+    'sign',
+    '32 B message, hedged',
+    () => slh.sign(payload, secretKey, signOptions),
+    { batch: 1, cKey: `${key}.sign:32` },
+  )
+  // Building a signer checks the key once; closing it releases the state.
+  sync(
+    slot,
+    'signer',
+    `${4 * n} B private key, built and closed`,
+    () => slh.signer({ privateKey: secretKey }).close(),
+    { batch: 1 },
+  )
+  sync(
+    slot,
+    'verify',
+    '32 B message',
+    () => slh.verify(signature, payload, publicKey, {}),
+    { batch: 1, cKey: `${key}.verify:32` },
+  )
+}
 
 const phrase =
   'abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon about'
@@ -690,6 +765,7 @@ for (const [slot, primitives] of Object.entries(engineContract.primitives))
     )
       throw new Error(`Missing benchmark for ${slot}.${primitive}`)
 
+// Node before 24.8 has no SLH-DSA, so its rows then report `n/a`.
 const node = await nodeEngine()
 const [wasmAggregate, wasmKeystore] = await Promise.all([
   wasmEngine(),

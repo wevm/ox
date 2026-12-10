@@ -10,8 +10,9 @@ import { Card, Cards } from 'vocs'
 
 Use a cryptographically strong root seed to deterministically derive keys for multiple
 algorithms. [`Secp256k1`](/api/Secp256k1), [`P256`](/api/P256),
-[`Ed25519`](/api/Ed25519), [`MlDsa44`](/api/MlDsa44), and [`AesGcm`](/api/AesGcm) each expose
-`fromSeed` and `fromMnemonic` functions.
+[`Ed25519`](/api/Ed25519), [`MlDsa44`](/api/MlDsa44), [`MlDsa65`](/api/MlDsa65),
+[`MlDsa87`](/api/MlDsa87), and [`AesGcm`](/api/AesGcm) each expose `fromSeed` and `fromMnemonic`
+functions.
 
 Each `fromSeed` function applies its own fixed, versioned HMAC-SHA256 derivation domain. The same
 seed therefore reproduces the same key for a given module without reusing raw key material
@@ -112,7 +113,7 @@ The other `fromMnemonic` functions are equivalent to
 `fromSeed(Mnemonic.toSeed(phrase, { passphrase }))`.
 
 :::warning
-P256, Ed25519, ML-DSA-44, and AES-GCM mnemonic-derived keys use Ox's `fromSeed` derivation domains.
+P256, Ed25519, ML-DSA, and AES-GCM mnemonic-derived keys use Ox's `fromSeed` derivation domains.
 They are not BIP-32 child keys. Only `Secp256k1.fromMnemonic` follows a BIP-32 derivation path.
 :::
 
