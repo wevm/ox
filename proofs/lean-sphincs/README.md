@@ -41,8 +41,7 @@ with random edits.
 at `4668945`, an independent implementation of the same Spec that matches its
 vectors, as a second oracle with the same requests for the two profiles. It
 signs in milliseconds, so it covers what the Lean oracle is too slow for:
-`src/node/_test/LeanSphincs.fuzz.ts`, a [tear](https://github.com/anomalyco/tear)
-property test in the CI fuzz job, builds it with `cargo` and checks that every
+`src/node/_test/LeanSphincs.fuzz.ts`, a property test in the CI fuzz job, builds it with `cargo` and checks that every
 engine signs random payloads under random seeds and verifies edited signatures
 exactly as it does. leansphincs-rs and `ox/wasm` also compute the same
 automated key and signature for the vectors' seed.

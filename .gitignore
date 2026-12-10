@@ -50,6 +50,3 @@ bench/native/target
 .uphill
 .stryker-tmp/
 proofs/mutation/reports/
-
-# tear property-test failure database
-.tear-failures/
