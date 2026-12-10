@@ -43,7 +43,7 @@ void ox_keccak256_finalize(void *, uint8_t *);
 void ox_keccak256_init(void *);
 void ox_keccak256_update(void *, const uint8_t *, uint32_t);
 int ox_leansphincs_keygen(const uint8_t *, uint32_t, uint8_t *);
-int ox_leansphincs_sign(const uint8_t *, const uint8_t *, uint8_t *);
+int ox_leansphincs_sign(const uint8_t *, uint32_t, const uint8_t *, uint8_t *);
 int ox_leansphincs_verify(const uint8_t *, const uint8_t *, const uint8_t *);
 int ox_mldsa44_get_public_key(const uint8_t *, uint8_t *);
 int ox_mldsa44_sign(
@@ -473,8 +473,9 @@ static void run_leansphincs_keygen(void *opaque) {
 
 static void run_leansphincs_sign(void *opaque) {
     struct leansphincs_context *context = opaque;
-    CHECK(ox_leansphincs_sign(context->signing_key, context->payload,
-                              context->output));
+    CHECK(ox_leansphincs_sign(context->signing_key,
+                              sizeof context->signing_key, context->payload,
+                              context->output) == 1);
 }
 
 static void run_leansphincs_verify(void *opaque) {

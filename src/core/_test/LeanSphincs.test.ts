@@ -1,3 +1,4 @@
+import * as workerThreads from 'node:worker_threads'
 import { Bytes, Hex, LeanSphincs } from 'ox'
 import { describe, expect, test } from 'vp/test'
 
@@ -95,6 +96,29 @@ describe('getSigningKey', () => {
     `)
   })
 
+  test(
+    'behavior: private key that another thread writes',
+    async () => {
+      const shared = new Uint8Array(new SharedArrayBuffer(32))
+      shared.set(Bytes.fromHex(privateKey))
+
+      // The key matches the key of the seed it stores, whichever that was.
+      const consistent = await whileWriting(shared, 'bytes[0] ^= 1', () => {
+        const key = LeanSphincs.getSigningKey({
+          as: 'Bytes',
+          privateKey: shared,
+        })
+        const again = LeanSphincs.getSigningKey({
+          as: 'Bytes',
+          privateKey: key.slice(0, 32),
+        })
+        return Bytes.isEqual(key, again)
+      })
+      expect(consistent).toMatchInlineSnapshot(`true`)
+    },
+    timeout,
+  )
+
   test('error: private key size', () => {
     expect(() =>
       LeanSphincs.getSigningKey({ privateKey: '0x01' }),
@@ -176,3 +200,33 @@ describe('verify', () => {
     ).toBe(false)
   })
 })
+
+/**
+ * Calls `fn` while a worker thread runs `write` on `shared` in a loop, as
+ * another thread holding the same memory could.
+ */
+async function whileWriting<result>(
+  shared: Uint8Array,
+  write: string,
+  fn: () => result,
+): Promise<result> {
+  const flags = new Int32Array(new SharedArrayBuffer(8))
+  const worker = new workerThreads.Worker(
+    `
+    const { workerData } = require('node:worker_threads')
+    const bytes = new Uint8Array(workerData.buffer)
+    const flags = new Int32Array(workerData.flags)
+    Atomics.store(flags, 1, 1)
+    Atomics.notify(flags, 1)
+    while (Atomics.load(flags, 0) === 0) { ${write} }
+    `,
+    { eval: true, workerData: { buffer: shared.buffer, flags: flags.buffer } },
+  )
+  Atomics.wait(flags, 1, 0, 10_000)
+  try {
+    return fn()
+  } finally {
+    Atomics.store(flags, 0, 1)
+    await new Promise((resolve) => worker.once('exit', resolve))
+  }
+}

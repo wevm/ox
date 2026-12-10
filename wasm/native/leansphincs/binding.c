@@ -17,13 +17,13 @@
 #endif
 
 typedef int (*keygen_fn)(const uint8_t *, uint32_t, uint8_t *);
-typedef int (*sign_fn)(const uint8_t *, const uint8_t *, uint8_t *);
+typedef int (*sign_fn)(const uint8_t *, uint32_t, const uint8_t *, uint8_t *);
 typedef int (*verify_fn)(const uint8_t *, const uint8_t *, const uint8_t *);
 typedef uint32_t (*size_fn)(uint32_t);
 
 #define DECLARE(prefix)                                                       \
     int prefix##_keygen(const uint8_t *, uint32_t, uint8_t *);                \
-    int prefix##_sign(const uint8_t *, const uint8_t *, uint8_t *);           \
+    int prefix##_sign(const uint8_t *, uint32_t, const uint8_t *, uint8_t *); \
     int prefix##_verify(const uint8_t *, const uint8_t *, const uint8_t *);   \
     uint32_t prefix##_signing_key_size(uint32_t);
 
@@ -45,35 +45,41 @@ typedef struct {
 } variant;
 
 #define VARIANT(name, prefix)                                                 \
-    (variant) {                                                               \
-        name, prefix##_keygen, prefix##_sign, prefix##_verify,                \
-            prefix##_signing_key_size                                         \
-    }
+    {name, prefix##_keygen, prefix##_sign, prefix##_verify,                   \
+     prefix##_signing_key_size}
 
-static variant pick(void) {
+// The widest variant this CPU runs. Each environment that loads the binding
+// passes it to its own functions as callback data, so no load writes state
+// that another environment's calls read.
+static const variant *pick(void) {
 #if defined(__x86_64__)
+    static const variant avx512 = VARIANT("avx512", ls_avx512);
+    static const variant avx2 = VARIANT("avx2", ls_avx2);
+    static const variant sse2 = VARIANT("sse2", ls_base);
     __builtin_cpu_init();
     if (__builtin_cpu_supports("avx512f") && __builtin_cpu_supports("avx512vl"))
-        return VARIANT("avx512", ls_avx512);
-    if (__builtin_cpu_supports("avx2")) return VARIANT("avx2", ls_avx2);
-    return VARIANT("sse2", ls_base);
+        return &avx512;
+    if (__builtin_cpu_supports("avx2")) return &avx2;
+    return &sse2;
 #elif defined(__aarch64__)
+    static const variant sha3 = VARIANT("neon-sha3", ls_sha3);
+    static const variant neon = VARIANT("neon", ls_base);
 #if defined(__linux__)
-    if (getauxval(AT_HWCAP) & HWCAP_SHA3) return VARIANT("neon-sha3", ls_sha3);
+    if (getauxval(AT_HWCAP) & HWCAP_SHA3) return &sha3;
 #elif defined(__APPLE__)
-    int sha3 = 0;
-    size_t len = sizeof sha3;
-    if (sysctlbyname("hw.optional.armv8_2_sha3", &sha3, &len, NULL, 0) == 0 &&
-        sha3)
-        return VARIANT("neon-sha3", ls_sha3);
+    int supported = 0;
+    size_t len = sizeof supported;
+    if (sysctlbyname("hw.optional.armv8_2_sha3", &supported, &len, NULL, 0) ==
+            0 &&
+        supported)
+        return &sha3;
 #endif
-    return VARIANT("neon", ls_base);
+    return &neon;
 #else
-    return VARIANT("scalar", ls_base);
+    static const variant scalar = VARIANT("scalar", ls_base);
+    return &scalar;
 #endif
 }
-
-static variant impl;
 
 static int bytes(napi_env env, napi_value value, uint8_t **data, size_t *len) {
     bool is;
@@ -105,17 +111,22 @@ static napi_value output(napi_env env, size_t len, uint8_t **data) {
 static napi_value keygen(napi_env env, napi_callback_info info) {
     size_t argc = 2;
     napi_value argv[2];
-    napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+    const variant *impl;
+    napi_get_cb_info(env, info, &argc, argv, NULL, (void **)&impl);
     uint8_t *seed;
     size_t len;
-    uint32_t b;
+    double height;
     if (argc < 2 || !bytes(env, argv[0], &seed, &len) || len != 32)
         return fail(env, "leanSPHINCS private key must be 32 bytes");
-    if (napi_get_value_uint32(env, argv[1], &b) != napi_ok || b > 18)
+    // An integer from 0 to 18: `napi_get_value_uint32` would truncate 10.5
+    // and wrap 2^32 + 10 to 10.
+    if (napi_get_value_double(env, argv[1], &height) != napi_ok ||
+        !(height >= 0 && height <= 18) || height != (uint32_t)height)
         return fail(env, "leanSPHINCS b must be from 0 to 18");
+    uint32_t b = (uint32_t)height;
     uint8_t *out;
-    napi_value result = output(env, impl.size(b), &out);
-    if (result) impl.keygen(seed, b, out);
+    napi_value result = output(env, impl->size(b), &out);
+    if (result) impl->keygen(seed, b, out);
     return result;
 }
 
@@ -123,17 +134,23 @@ static napi_value keygen(napi_env env, napi_callback_info info) {
 static napi_value sign(napi_env env, napi_callback_info info) {
     size_t argc = 2;
     napi_value argv[2];
-    napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+    const variant *impl;
+    napi_get_cb_info(env, info, &argc, argv, NULL, (void **)&impl);
     uint8_t *m, *sk;
     size_t m_len, sk_len;
     if (argc < 2 || !bytes(env, argv[0], &m, &m_len) || m_len != 36)
         return fail(env, "leanSPHINCS payload must be 36 bytes");
     if (!bytes(env, argv[1], &sk, &sk_len) || sk_len < 101 || sk[100] > 18 ||
-        sk_len != impl.size(sk[100]))
+        sk_len != impl->size(sk[100]))
         return fail(env, "leanSPHINCS signing key is malformed");
     uint8_t *out;
     napi_value result = output(env, 5646, &out);
-    if (result && !impl.sign(sk, m, out)) napi_get_null(env, &result);
+    if (!result) return NULL;
+    // The C checks the key again on the bytes it reads, which another thread
+    // can change after the check above when they live in shared memory.
+    int status = impl->sign(sk, (uint32_t)sk_len, m, out);
+    if (status < 0) return fail(env, "leanSPHINCS signing key is malformed");
+    if (status == 0) napi_get_null(env, &result);
     return result;
 }
 
@@ -141,28 +158,30 @@ static napi_value sign(napi_env env, napi_callback_info info) {
 static napi_value verify(napi_env env, napi_callback_info info) {
     size_t argc = 3;
     napi_value argv[3];
-    napi_get_cb_info(env, info, &argc, argv, NULL, NULL);
+    const variant *impl;
+    napi_get_cb_info(env, info, &argc, argv, NULL, (void **)&impl);
     uint8_t *sig, *m, *pk;
     size_t sig_len, m_len, pk_len;
     int ok = argc == 3 && bytes(env, argv[0], &sig, &sig_len) &&
              bytes(env, argv[1], &m, &m_len) &&
              bytes(env, argv[2], &pk, &pk_len) && sig_len == 5646 &&
-             m_len == 36 && pk_len == 36 && impl.verify(pk, m, sig);
+             m_len == 36 && pk_len == 36 && impl->verify(pk, m, sig);
     napi_value result;
     napi_get_boolean(env, ok, &result);
     return result;
 }
 
 NAPI_MODULE_INIT() {
-    impl = pick();
+    void *impl = (void *)pick();
     napi_value fn, name;
-    napi_create_function(env, "keygen", NAPI_AUTO_LENGTH, keygen, NULL, &fn);
+    napi_create_function(env, "keygen", NAPI_AUTO_LENGTH, keygen, impl, &fn);
     napi_set_named_property(env, exports, "keygen", fn);
-    napi_create_function(env, "sign", NAPI_AUTO_LENGTH, sign, NULL, &fn);
+    napi_create_function(env, "sign", NAPI_AUTO_LENGTH, sign, impl, &fn);
     napi_set_named_property(env, exports, "sign", fn);
-    napi_create_function(env, "verify", NAPI_AUTO_LENGTH, verify, NULL, &fn);
+    napi_create_function(env, "verify", NAPI_AUTO_LENGTH, verify, impl, &fn);
     napi_set_named_property(env, exports, "verify", fn);
-    napi_create_string_utf8(env, impl.name, NAPI_AUTO_LENGTH, &name);
+    napi_create_string_utf8(env, ((const variant *)impl)->name,
+                            NAPI_AUTO_LENGTH, &name);
     napi_set_named_property(env, exports, "variant", name);
     return exports;
 }

@@ -133,6 +133,12 @@ static void sponge(const uint8_t *in, uint32_t len, uint8_t pad, uint8_t *out,
 // `LANES` Keccak-f[1600] permutations, one per vector element.
 typedef uint64_t vec __attribute__((vector_size(8 * LANES)));
 
+// `wipe` for a lane state, one vector store per word.
+static void wipe_state(vec s[25]) {
+    volatile vec *p = (volatile vec *)s;
+    for (int i = 0; i < 25; i++) p[i] = (vec){0};
+}
+
 #define ROL(x, r) (((x) << (r)) | ((x) >> (64 - (r))))
 
 // Unrolled theta, rho, pi, chi and iota.
@@ -222,11 +228,12 @@ static void sponge_lanes(const uint8_t *const in[LANES], uint32_t len,
             store64_le(block + 8 * j, s[j][k]);
         copy(out[k], block, outlen);
     }
+    wipe_state(s);
     wipe(block, sizeof block);
 }
 
-// `th`: Keccak-256 of P ‖ address ‖ x, cut to N bytes. `buf` holds the input
-// with P in place.
+// `th`: Keccak-256 of P ‖ address ‖ x, cut to N bytes. `x` can be a secret
+// chain value, so `buf` is wiped.
 static void th(const uint8_t *P, const uint8_t address[22], const uint8_t *x,
                uint32_t len, uint8_t out[N]) {
     uint8_t buf[40 + V * N];
@@ -236,6 +243,8 @@ static void th(const uint8_t *P, const uint8_t address[22], const uint8_t *x,
     copy(buf + 40, x, len);
     sponge(buf, 40 + len, 0x01, digest, 32);
     copy(out, digest, N);
+    wipe(buf, 40 + len);
+    wipe(digest, sizeof digest);
 }
 
 // `secrets`: `count` secrets from SHAKE256 of P ‖ address ‖ S.
@@ -330,6 +339,9 @@ static void wots_pk_lanes(const uint8_t *P, const uint8_t *S, uint32_t layer,
         for (int j = 0; j < 4; j++) store64_le(digest[k] + 8 * j, s[j][k]);
         copy(out + k * N, digest[k], N);
     }
+    wipe_state(s);
+    wipe(block, sizeof block);
+    wipe(digest, sizeof digest);
     wipe(ends, sizeof ends);
     wipe(buf, sizeof buf);
 }
@@ -450,6 +462,23 @@ static uint32_t sk_size(uint32_t b) {
     return SK_KEPT + ((2u << b) - 1) * N + (TOP_HEIGHT - b) * N;
 }
 
+// The hypertree index from bytes 20 to 23 of a digest.
+static uint32_t hypertree_index(const uint8_t d[32]) {
+    return ((((uint32_t)d[20] << 16) | ((uint32_t)d[21] << 8) | d[22]) &
+            0x7fffff) << 5 | (d[23] & 31);
+}
+
+// The hypertree index and the K FORS indices of the digest `d`.
+static void split(const uint8_t d[32], uint32_t *index, uint32_t indices[K]) {
+    *index = hypertree_index(d);
+    for (uint32_t c = 0; c < K; c++) {
+        uint32_t bit = A * c;
+        uint32_t w = ((uint32_t)d[bit / 8] << 16) | ((uint32_t)d[bit / 8 + 1] << 8) |
+                     (bit / 8 + 2 < 20 ? d[bit / 8 + 2] : 0);
+        indices[c] = (w >> (24 - A - bit % 8)) & ((1u << A) - 1);
+    }
+}
+
 // `digest`: the hypertree index and the K FORS indices.
 static void digest(const uint8_t R[N], const uint8_t *P, const uint8_t *root,
                    const uint8_t *m, uint32_t *index, uint32_t indices[K]) {
@@ -461,23 +490,20 @@ static void digest(const uint8_t R[N], const uint8_t *P, const uint8_t *root,
     copy(buf + 3 * N, frame, sizeof frame);
     copy(buf + 3 * N + sizeof frame, m, MSG_LEN);
     sponge(buf, sizeof buf, 0x01, d, 32);
-    *index = ((((uint32_t)d[20] << 16) | ((uint32_t)d[21] << 8) | d[22]) &
-              0x7fffff) << 5 | (d[23] & 31);
-    for (uint32_t c = 0; c < K; c++) {
-        uint32_t bit = A * c;
-        uint32_t w = ((uint32_t)d[bit / 8] << 16) | ((uint32_t)d[bit / 8 + 1] << 8) |
-                     (bit / 8 + 2 < 20 ? d[bit / 8 + 2] : 0);
-        indices[c] = (w >> (24 - A - bit % 8)) & ((1u << A) - 1);
-    }
+    split(d, index, indices);
 }
 
 /**
  * `keygen`: writes the signing key of `seed` that keeps the first `2^b` leaves
- * of the top tree. The public key is P (`sk + 32`) ‖ root (`sk + 82`).
+ * of the top tree. The public key is P (`sk + 32`) ‖ root (`sk + 82`). `seed`
+ * is read once, into `sk`, so a caller that changes it mid-call still gets a
+ * consistent key.
  */
 __attribute__((export_name("leansphincs_keygen"))) int LS(keygen)(
-    const uint8_t *seed, uint32_t b, uint8_t *sk) {
+    const uint8_t *in, uint32_t b, uint8_t *sk) {
     if (b > TOP_HEIGHT) return 0;
+    copy(sk + SK_S, in, SEED_SIZE);
+    const uint8_t *seed = sk + SK_S;
     uint8_t buf[72];
     uint8_t o[N + PRF_SIZE];
     copy(buf, tag, sizeof tag);
@@ -486,7 +512,6 @@ __attribute__((export_name("leansphincs_keygen"))) int LS(keygen)(
     adrs(buf + 18, 0, 0, KEYS, 0, 0, 0);
     copy(buf + 40, seed, SEED_SIZE);
     sponge(buf, 72, 0x1f, o, N + PRF_SIZE);
-    copy(sk + SK_S, seed, SEED_SIZE);
     copy(sk + SK_P, o, N + PRF_SIZE);
     sk[SK_B] = (uint8_t)b;
     const uint8_t *P = sk + SK_P;
@@ -521,16 +546,23 @@ __attribute__((export_name("leansphincs_keygen"))) int LS(keygen)(
 }
 
 /**
- * `sign`: writes the signature of the `MSG_LEN`-byte message `m` under the
- * signing key `sk`. Returns 0 when a search of the signer runs out.
+ * `sign`: writes the signature of the `MSG_LEN`-byte message `payload` under
+ * the `sk_len`-byte signing key `sk`. Returns 0 when a search of the signer
+ * runs out, and -1 when `sk_len` is not the size of the profile in `sk`.
+ *
+ * The profile byte and the message are each read once, so a caller that
+ * changes them mid-call cannot move a read outside `sk`.
  */
 __attribute__((export_name("leansphincs_sign"))) int LS(sign)(
-    const uint8_t *sk, const uint8_t *m, uint8_t *sig) {
+    const uint8_t *sk, uint32_t sk_len, const uint8_t *payload, uint8_t *sig) {
     const uint8_t *S = sk + SK_S;
     const uint8_t *P = sk + SK_P;
     const uint8_t *root = sk + SK_ROOT;
-    uint32_t b = sk[SK_B];
-    if (b > TOP_HEIGHT) return 0;
+    if (sk_len <= SK_B) return -1;
+    uint32_t b = *(const volatile uint8_t *)(sk + SK_B);
+    if (b > TOP_HEIGHT || sk_len != sk_size(b)) return -1;
+    uint8_t m[MSG_LEN];
+    copy(m, payload, MSG_LEN);
 
     // `randomizer`, LANES candidates at a time.
     uint8_t buf[LANES][3 * N + sizeof frame + MSG_LEN];
@@ -568,17 +600,15 @@ __attribute__((export_name("leansphincs_sign"))) int LS(sign)(
             }
         }
         sponge_lanes(in, sizeof buf[0], 0x01, outs, 32);
-        for (uint32_t k = 0; k < LANES && found < 0; k++) {
-            uint32_t index = ((((uint32_t)d[k][20] << 16) |
-                               ((uint32_t)d[k][21] << 8) | d[k][22]) &
-                              0x7fffff) << 5 | (d[k][23] & 31);
-            if (i + k < (1ull << 32) && (index >> 10) < (1u << b)) found = (int)k;
-        }
+        for (uint32_t k = 0; k < LANES && found < 0; k++)
+            if (i + k < (1ull << 32) && (hypertree_index(d[k]) >> 10) < (1u << b))
+                found = (int)k;
     }
     if (found < 0) return 0;
+    // The accepted candidate's digest, so the top leaf is the one checked.
     uint32_t index, indices[K];
     copy(sig, buf[found], N);
-    digest(sig, P, root, m, &index, indices);
+    split(d[found], &index, indices);
 
     // `forsSign` under the bottom leaf `(tree, leaf)`.
     uint64_t tree = index >> 5;

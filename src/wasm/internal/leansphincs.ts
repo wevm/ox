@@ -9,6 +9,7 @@ export type Exports = {
   leansphincs_keygen(seed: number, b: number, signingKey: number): number
   leansphincs_sign(
     signingKey: number,
+    signingKeyLength: number,
     payload: number,
     signature: number,
   ): number
