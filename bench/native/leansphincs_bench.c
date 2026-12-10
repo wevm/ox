@@ -1,5 +1,6 @@
-// Times `wasm/src/leansphincs.c` built for the host as WASM builds it (two
-// Keccak lanes, no SIMD flags), for `scripts/bench:leansphincs.ts`. Prints
+// Times `wasm/src/leansphincs.c` built for the host, for
+// `scripts/bench:leansphincs.ts`: as WASM builds it (two Keccak lanes, no SIMD
+// flags) by default, or tuned with `-march=native` and `-DLANES`. Prints
 // `primitive,nanoseconds` with the best-observed time per call.
 #define _POSIX_C_SOURCE 200809L
 #include "leansphincs.c"

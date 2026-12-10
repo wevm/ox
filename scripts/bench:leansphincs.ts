@@ -1,8 +1,15 @@
 /**
  * Benchmarks `LeanSphincs` across Ox's TypeScript default, `ox/wasm` and the
- * `ox/node` binding, against two references: the same C built for the host as
- * WASM builds it (two Keccak lanes, no SIMD flags), and leansphincs-rs, on one
- * core and on every core (its default, which only key generation uses).
+ * `ox/node` binding, against two references, each built twice:
+ *
+ * - portable, as it ships by default: the C as WASM builds it (two Keccak
+ *   lanes, no SIMD flags), and leansphincs-rs for baseline x86-64;
+ * - tuned for this CPU (`-march=native` with the lane width `ox/node` picks,
+ *   and `-C target-cpu=native`). A tuned binary runs only on CPUs like this
+ *   one, so these rows are references, not something Ox could ship.
+ *
+ * Everything runs on one core, except a last row of tuned leansphincs-rs on
+ * every core, its default, which only key generation uses.
  *
  * Every row uses the standard profile. The references need `cc` and `cargo`;
  * a missing one reports `unavailable`. `OX_BENCH_WARMUP_MS`,
@@ -33,7 +40,12 @@ const env = {
 
 const primitives = ['getSigningKey', 'sign', 'verify'] as const
 type Primitive = (typeof primitives)[number]
-type Column = { name: string; rows: Partial<Record<Primitive, number>> }
+type Column = {
+  build: string
+  name: string
+  rows: Partial<Record<Primitive, number>>
+  threads: number
+}
 
 let sink: unknown
 
@@ -60,7 +72,7 @@ const payload = Uint8Array.from({ length: 36 }, (_, i) => i)
 type Slot = typeof internal
 
 /** The three primitives of one Ox engine. */
-function ox(name: string, slot: Slot): Column {
+function ox(name: string, build: string, slot: Slot): Column {
   const signingKey = slot.getSigningKey(seed, { b: 10 })
   const publicKey = new Uint8Array([
     ...signingKey.subarray(32, 50),
@@ -70,19 +82,26 @@ function ox(name: string, slot: Slot): Column {
   if (!slot.verify(signature, payload, publicKey))
     throw new Error(`${name} does not verify its own signature`)
   return {
+    build,
     name,
     rows: {
       getSigningKey: measure(() => slot.getSigningKey(seed, { b: 10 })),
       sign: measure(() => slot.sign(payload, signingKey)),
       verify: measure(() => slot.verify(signature, payload, publicKey)),
     },
+    threads: 1,
   }
 }
 
 /** Runs a reference that prints `primitive,nanoseconds` lines. */
-function reference(name: string, build: () => string): Column {
+function reference(
+  name: string,
+  build: string,
+  threads: number,
+  compile: () => string,
+): Column {
   try {
-    const stdout = childProcess.execFileSync(build(), ['bench'], {
+    const stdout = childProcess.execFileSync(compile(), ['bench'], {
       encoding: 'utf8',
       env,
     })
@@ -91,16 +110,16 @@ function reference(name: string, build: () => string): Column {
       const [primitive, ns] = line.split(',') as [Primitive, string]
       rows[primitive] = Number(ns)
     }
-    return { name, rows }
+    return { build, name, rows, threads }
   } catch (error) {
     console.log(
-      `${name} unavailable: ${(error as Error).message.split('\n')[0]}`,
+      `${name} ${build} unavailable: ${(error as Error).message.split('\n')[0]}`,
     )
-    return { name, rows: {} }
+    return { build, name, rows: {}, threads }
   }
 }
 
-function cargo(features: readonly string[], targetDir: string) {
+function cargo(features: readonly string[], targetDir: string, rustflags = '') {
   const manifest = path.join(root, 'proofs/lean-sphincs/rust/Cargo.toml')
   childProcess.execFileSync(
     'cargo',
@@ -114,9 +133,37 @@ function cargo(features: readonly string[], targetDir: string) {
       targetDir,
       ...features,
     ],
-    { stdio: ['ignore', 'ignore', 'pipe'] },
+    {
+      env: { ...process.env, RUSTFLAGS: rustflags },
+      stdio: ['ignore', 'ignore', 'pipe'],
+    },
   )
   return path.join(targetDir, 'release/leansphincs-oracle')
+}
+
+/** The C bench, portable (WASM's two lanes) or tuned for this CPU. */
+function cc(binary: string, tuned: boolean) {
+  childProcess.execFileSync(
+    process.env.CC ?? 'cc',
+    [
+      '-std=c11',
+      '-O3',
+      '-DOX_RT_HOST',
+      ...(tuned
+        ? [
+            process.arch === 'arm64' ? '-mcpu=native' : '-march=native',
+            `-DLANES=${lanes}`,
+          ]
+        : []),
+      '-Iwasm/src',
+      '-Ibench/native',
+      'bench/native/leansphincs_bench.c',
+      '-o',
+      binary,
+    ],
+    { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] },
+  )
+  return binary
 }
 
 childProcess.execFileSync(
@@ -136,38 +183,37 @@ const node = await NodeLeanSphincs.engine({ path: binding })
 const { variant } = module.createRequire(import.meta.url)(binding) as {
   variant: string
 }
+/** The Keccak lanes of the variant `ox/node` picked, for the tuned C. */
+const lanes = (() => {
+  if (variant === 'avx512') return 8
+  if (variant === 'avx2') return 4
+  return 2
+})()
+const portable = process.arch === 'arm64' ? 'neon' : 'sse2'
 const directory = fs.mkdtempSync(
   path.join(os.tmpdir(), 'ox-bench-leansphincs-'),
 )
 const rustTarget = path.join(root, 'proofs/lean-sphincs/rust/target')
+const native = '-C target-cpu=native'
 
 const columns = [
-  ox('ox', internal),
-  ox('ox/wasm', await WasmLeanSphincs.engine()),
-  ox('ox/node', node),
-  reference('C', () => {
-    const binary = path.join(directory, 'bench')
-    childProcess.execFileSync(
-      process.env.CC ?? 'cc',
-      [
-        '-std=c11',
-        '-O3',
-        '-DOX_RT_HOST',
-        '-Iwasm/src',
-        '-Ibench/native',
-        'bench/native/leansphincs_bench.c',
-        '-o',
-        binary,
-      ],
-      { cwd: root, stdio: ['ignore', 'ignore', 'pipe'] },
-    )
-    return binary
-  }),
-  reference('rs, 1 core', () =>
-    cargo(['--no-default-features'], path.join(rustTarget, 'single')),
+  ox('ox', 'TypeScript', internal),
+  ox('ox/wasm', 'wasm simd128', await WasmLeanSphincs.engine()),
+  ox('ox/node', variant, node),
+  reference('C', `portable (${portable})`, 1, () =>
+    cc(path.join(directory, 'portable'), false),
   ),
-  reference(`rs, ${os.availableParallelism()} cores`, () =>
-    cargo([], rustTarget),
+  reference('C', `tuned (native, ${lanes} lanes)`, 1, () =>
+    cc(path.join(directory, 'tuned'), true),
+  ),
+  reference('leansphincs-rs', `portable (${portable})`, 1, () =>
+    cargo(['--no-default-features'], path.join(rustTarget, 'portable')),
+  ),
+  reference('leansphincs-rs', 'tuned (native)', 1, () =>
+    cargo(['--no-default-features'], path.join(rustTarget, 'tuned'), native),
+  ),
+  reference('leansphincs-rs', 'tuned (native)', os.availableParallelism(), () =>
+    cargo([], path.join(rustTarget, 'tuned-parallel'), native),
   ),
 ]
 fs.rmSync(directory, { force: true, recursive: true })
@@ -179,21 +225,29 @@ const format = (ns: number | undefined) => {
   return `${Math.round(ns)} ns`
 }
 
-const headers = ['primitive', ...columns.map((column) => column.name)]
-const rows = primitives.map((primitive) => [
-  primitive,
-  ...columns.map((column) => format(column.rows[primitive])),
+const headers = ['implementation', 'build', 'cores', ...primitives]
+const rows = columns.map((column) => [
+  column.name,
+  column.build,
+  String(column.threads),
+  ...primitives.map((primitive) => format(column.rows[primitive])),
 ])
 const widths = headers.map((header, i) =>
   Math.max(header.length, ...rows.map((row) => row[i]!.length)),
 )
 const line = (cells: readonly string[]) =>
-  cells.map((cell, i) => cell.padStart(widths[i]! + 2)).join('')
+  cells
+    .map((cell, i) =>
+      i < 2 ? cell.padEnd(widths[i]! + 2) : cell.padStart(widths[i]! + 2),
+    )
+    .join('')
 
 console.log(
-  `LeanSphincs, standard profile, on ${os.cpus()[0]?.model ?? os.arch()} (ox/node: ${variant}).`,
+  `LeanSphincs, standard profile, on ${os.cpus()[0]?.model ?? os.arch()}.`,
 )
-console.log('Best-observed time per call. Lower is better.\n')
+console.log(
+  'Best-observed time per call. Lower is better. Tuned builds run only on CPUs like this one: references, not shippable.\n',
+)
 console.log(line(headers))
 for (const row of rows) console.log(line(row))
 void sink
