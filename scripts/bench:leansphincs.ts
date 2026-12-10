@@ -8,6 +8,11 @@
  *   and `-C target-cpu=native`). A tuned binary runs only on CPUs like this
  *   one, so these rows are references, not something Ox could ship.
  *
+ * On x86-64, LLVM keeps auto-vectorized code to 256-bit registers even on
+ * AVX-512 CPUs, while the C spells out its vector width. A third
+ * leansphincs-rs row lifts that limit (`-C target-feature=-prefer-256-bit`)
+ * to compare like with like.
+ *
  * Everything runs on one core, except a last row of tuned leansphincs-rs on
  * every core, its default, which only key generation uses.
  *
@@ -212,6 +217,17 @@ const columns = [
   reference('leansphincs-rs', 'tuned (native)', 1, () =>
     cargo(['--no-default-features'], path.join(rustTarget, 'tuned'), native),
   ),
+  ...(process.arch === 'x64'
+    ? [
+        reference('leansphincs-rs', 'tuned (native, 512-bit)', 1, () =>
+          cargo(
+            ['--no-default-features'],
+            path.join(rustTarget, 'tuned-512'),
+            `${native} -C target-feature=-prefer-256-bit`,
+          ),
+        ),
+      ]
+    : []),
   reference('leansphincs-rs', 'tuned (native)', os.availableParallelism(), () =>
     cargo([], path.join(rustTarget, 'tuned-parallel'), native),
   ),
