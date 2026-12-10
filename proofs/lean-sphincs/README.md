@@ -28,17 +28,21 @@ package of its own.
 - the Spec's verdict on a signature with one bit flipped in each region, on
   another payload and public key, and at the wrong lengths.
 
-`src/core/_test/LeanSphincs.lean.vectors.test.ts` checks the TypeScript and
-the C against every vector. `src/wasm/_test/LeanSphincs.fuzz.ts` checks the C
-against the TypeScript on random seeds, payloads, kept-tree heights and
-edited signatures.
+`src/core/_test/LeanSphincs.lean.vectors.test.ts` checks the TypeScript, the
+C in `ox/wasm` and the `ox/node` binding against every vector.
+
+`fuzz.ts` fuzzes all three against the oracle: `keygen` of random seeds with
+up to `2^3` kept leaves, and `verify` of signatures, payloads and public keys
+with random edits. `src/wasm/_test/LeanSphincs.fuzz.ts` checks the C against
+the TypeScript in CI, where the oracle is not built.
 
 ```sh
 source ~/.elan/env
 cd proofs/lean-sphincs
 lake exe cache get   # Mathlib's prebuilt files
 lake build oracle    # VCVio and lean-sphincs build from source: about an hour
-node ../../proofs/lean-sphincs/vectors.ts   # about 30 minutes
+cd ../.. && node proofs/lean-sphincs/vectors.ts   # about 30 minutes
+node native/leansphincs/build.ts && node proofs/lean-sphincs/fuzz.ts 5000
 ```
 
 The Spec takes about a minute per standard key and five minutes per
