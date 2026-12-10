@@ -6,7 +6,9 @@ publish = false
 
 # leansphincs-rs, an independent implementation of the same Spec, as a second oracle.
 [dependencies]
-leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945", default-features = false, features = ["signing"] }
+leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945", default-features = false, features = [
+  "signing",
+] }
 
 [features]
 default = ["parallel"]

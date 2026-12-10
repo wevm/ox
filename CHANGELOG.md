@@ -1,5 +1,19 @@
 # ox
 
+## 1.10.3
+
+### Patch Changes
+
+- [#797](https://github.com/wevm/ox/pull/797) [`4edcdfa`](https://github.com/wevm/ox/commit/4edcdfa7c431bcc26de9ac480de6d432e4b5cd53) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Aligned EIP-8141 frame transactions with bogota-devnet-2: `Frame.modes.assert` (`3`) adds the EIP-7906 `ASSERT` mode, which must form a trailing suffix and cannot join or follow an atomic batch, and `TxEnvelopeEip8141` always uses the EIP-8250 encoding, so omitted `nonceKeys` encode and decode as `[]` and the seven-field encoding is rejected.
+
+  ```diff
+   const envelope = TxEnvelopeEip8141.from({ chainId, frames, sender })
+  -TxEnvelopeEip8141.serialize(envelope) // [chainId, nonce, sender, …]
+  +TxEnvelopeEip8141.serialize(envelope) // [chainId, [], nonce, sender, …]
+  ```
+
+- [#759](https://github.com/wevm/ox/pull/759) [`b018c11`](https://github.com/wevm/ox/commit/b018c112db84a1f0c15a10e770adb55abda59f50) Thanks [@jxom](https://github.com/jxom)! - Added experimental `LeanSphincs`, the leanSPHINCS post-quantum signature scheme of ethereum/lean-sphincs, with a WASM SIMD engine in `ox/wasm` and a native engine in `ox/node`, checked against its Lean specification and not yet for production use.
+
 ## 1.10.2
 
 ### Patch Changes
