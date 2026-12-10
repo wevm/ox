@@ -2121,6 +2121,33 @@ describe('frame transaction RPC', () => {
     expect(transaction.transactionIndex).toBeNull()
     expect(transaction).not.toHaveProperty('r')
     expect(transaction).not.toHaveProperty('s')
-    expect(Transaction.toRpc(transaction, { pending: true })).toEqual(rpc)
+    expect(Transaction.toRpc(transaction, { pending: true })).toEqual({
+      ...rpc,
+      nonceKeys: [],
+    })
+  })
+
+  test('decodes omitted nonce keys as an empty list', () => {
+    const envelope = TxEnvelopeEip8141.from({
+      chainId: 1,
+      frames: [Frame.from({})],
+      sender: '0x1111111111111111111111111111111111111111',
+    })
+    const transaction = Transaction.fromRpc(
+      {
+        ...TxEnvelopeEip8141.toRpc(envelope),
+        blockHash: null,
+        blockNumber: null,
+        blockTimestamp: null,
+        gas: '0x0',
+        hash: '0x00',
+        input: '0x',
+        to: null,
+        transactionIndex: null,
+        value: '0x0',
+      },
+      { pending: true },
+    )!
+    expect(transaction.nonceKeys).toEqual([])
   })
 })
