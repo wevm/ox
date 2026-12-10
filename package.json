@@ -46,6 +46,7 @@
     "wasm:toolchain": "node --import tsx ./scripts/wasm/toolchain.ts"
   },
   "devDependencies": {
+    "@anomaly/tear": "catalog:",
     "@ark/attest": "catalog:",
     "@changesets/changelog-github": "catalog:",
     "@changesets/cli": "catalog:",

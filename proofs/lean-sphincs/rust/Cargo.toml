@@ -1,0 +1,12 @@
+[package]
+name = "leansphincs-oracle"
+version = "0.0.0"
+edition = "2024"
+publish = false
+
+# leansphincs-rs, an independent implementation of the same Spec, as a second oracle.
+[dependencies]
+leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945" }
+
+[profile.release]
+opt-level = 3

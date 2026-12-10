@@ -13,8 +13,8 @@ import * as internal from '../internal/leanSphincs.js'
  *
  * - keys of the standard profile and of `b = 4` and `b = 7`, with their
  *   signatures, all computed by the Spec;
- * - an automated key (`b = 18`) computed by `ox/wasm`, too slow for the Spec,
- *   whose signature the Spec verified;
+ * - an automated key (`b = 18`) computed by leansphincs-rs, too slow for the
+ *   Spec, whose signature the Spec verified;
  * - the Spec's verdict on each signature with one bit flipped per region, on
  *   another payload and public key, and at the wrong length.
  *
@@ -27,7 +27,7 @@ import * as internal from '../internal/leanSphincs.js'
 type Vectors = {
   keys: readonly {
     b: number
-    by: 'ox/wasm' | 'spec'
+    by: 'leansphincs-rs' | 'spec'
     publicKey: string
     seed: string
     signatures: readonly { message: string; signature: string }[]

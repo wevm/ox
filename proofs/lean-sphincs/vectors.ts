@@ -4,8 +4,9 @@
  * verdict on valid, tampered and malformed signatures.
  *
  * The Spec takes about a minute per standard key and cannot build an
- * automated key (`b = 18`) in reasonable time, so the automated case is built
- * by `ox/wasm` and only its signature's verdict comes from the Spec.
+ * automated key (`b = 18`) in reasonable time, so the automated case comes
+ * from leansphincs-rs (`rust/`, built with `cargo build --release`) and only
+ * its signature's verdict comes from the Spec.
  *
  * Usage: `node --import tsx proofs/lean-sphincs/vectors.ts [oracle binary]`.
  *
@@ -15,11 +16,14 @@ import * as childProcess from 'node:child_process'
 import * as fs from 'node:fs'
 import * as path from 'node:path'
 import * as readline from 'node:readline'
-import * as LeanSphincs from '../../src/wasm/LeanSphincs.js'
 
 const root = path.resolve(import.meta.dirname, '../..')
 const oracle =
   process.argv[2] ?? path.join(import.meta.dirname, '.lake/build/bin/oracle')
+const rust = path.join(
+  import.meta.dirname,
+  'rust/target/release/leansphincs-oracle',
+)
 
 const hex = (bytes: Uint8Array) => Buffer.from(bytes).toString('hex')
 const ramp = (length: number, start: number) =>
@@ -28,8 +32,8 @@ const fill = (length: number, value: number) =>
   new Uint8Array(length).fill(value)
 
 /** One oracle process: a request per line, a response per line. */
-function spawn() {
-  const child = childProcess.spawn(oracle, [], {
+function spawn(binary = oracle) {
+  const child = childProcess.spawn(binary, [], {
     stdio: ['pipe', 'pipe', 'inherit'],
   })
   const lines = readline.createInterface({ input: child.stdout })
@@ -94,25 +98,25 @@ const computed = await Promise.all(
   }),
 )
 
-// An automated key from `ox/wasm`; the Spec only verifies its signature.
-const wasm = await LeanSphincs.engine()
-const automatedSeed = ramp(32, 0x80)
-const automatedMessage = ramp(36, 0xa0)
-const signingKey = wasm.getSigningKey(automatedSeed, { profile: 'automated' })
+// An automated key from leansphincs-rs; the Spec only verifies its signature.
+const automatedSeed = hex(ramp(32, 0x80))
+const automatedMessage = hex(ramp(36, 0xa0))
+const rs = spawn(rust)
 const automated = {
   b: 18,
-  by: 'ox/wasm',
-  publicKey: hex(
-    Buffer.concat([signingKey.subarray(32, 50), signingKey.subarray(82, 100)]),
-  ),
-  seed: hex(automatedSeed),
+  by: 'leansphincs-rs',
+  publicKey: await rs.request(`keygen ${automatedSeed} 18`),
+  seed: automatedSeed,
   signatures: [
     {
-      message: hex(automatedMessage),
-      signature: hex(wasm.sign(automatedMessage, signingKey)),
+      message: automatedMessage,
+      signature: await rs.request(
+        `sign ${automatedSeed} 18 ${automatedMessage}`,
+      ),
     },
   ],
 }
+rs.close()
 log(`automated ${automated.publicKey}`)
 
 /** The offsets of a signature's parts. */

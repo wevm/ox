@@ -23,8 +23,8 @@ package of its own.
 - the keys of 4 seeds, 2 of the standard profile (one is the known answer of
   `formal/Tests/Spec.lean`) and 2 with smaller kept trees (`b = 4`, `b = 7`),
   and 6 signatures, all computed by the Spec;
-- an automated key and signature computed by `ox/wasm`, since the Spec takes
-  hours for an automated key, and the Spec's verdict on the signature;
+- an automated key and signature computed by leansphincs-rs, since the Spec
+  takes hours for an automated key, and the Spec's verdict on the signature;
 - the Spec's verdict on a signature with one bit flipped in each region, on
   another payload and public key, and at the wrong lengths.
 
@@ -33,8 +33,19 @@ C in `ox/wasm` and the `ox/node` binding against every vector.
 
 `fuzz.ts` fuzzes all three against the oracle: `keygen` of random seeds with
 up to `2^3` kept leaves, and `verify` of signatures, payloads and public keys
-with random edits. `src/wasm/_test/LeanSphincs.fuzz.ts` checks the C against
-the TypeScript in CI, where the oracle is not built.
+with random edits.
+
+## leansphincs-rs
+
+`rust/` wraps [leansphincs-rs](https://github.com/symbolicsoft/leansphincs-rs)
+at `4668945`, an independent implementation of the same Spec that matches its
+vectors, as a second oracle with the same requests for the two profiles. It
+signs in milliseconds, so it covers what the Lean oracle is too slow for:
+`src/node/_test/LeanSphincs.fuzz.ts`, a [tear](https://github.com/anomalyco/tear)
+property test in the CI fuzz job, builds it with `cargo` and checks that every
+engine signs random payloads under random seeds and verifies edited signatures
+exactly as it does. leansphincs-rs and `ox/wasm` also compute the same
+automated key and signature for the vectors' seed.
 
 ```sh
 source ~/.elan/env

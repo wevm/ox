@@ -62,7 +62,7 @@
     },
     {
       "b": 18,
-      "by": "ox/wasm",
+      "by": "leansphincs-rs",
       "publicKey": "9c99d534eebe14f9440fb164ff8dd2d28bcaab5617f808351795000810094d0382acefdd",
       "seed": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
       "signatures": [
