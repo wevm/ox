@@ -38,6 +38,7 @@ import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
 import { engine as wasmEngine } from '../src/wasm/Engine.js'
 import { engine as wasmKeystoreEngine } from '../src/wasm/Keystore.js'
+import { engine as wasmLeanSphincsEngine } from '../src/wasm/LeanSphincs.js'
 import { type Target, targets as wasmTargets } from '../wasm/targets.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -767,13 +768,15 @@ for (const [slot, primitives] of Object.entries(engineContract.primitives))
 
 // Node before 24.8 has no SLH-DSA, so its rows then report `n/a`.
 const node = await nodeEngine()
-const [wasmAggregate, wasmKeystore] = await Promise.all([
+const [wasmAggregate, wasmKeystore, wasmLeanSphincs] = await Promise.all([
   wasmEngine(),
   wasmKeystoreEngine(),
+  wasmLeanSphincsEngine(),
 ])
 const wasm = {
   ...wasmAggregate,
   Keystore: wasmKeystore,
+  LeanSphincs: wasmLeanSphincs,
 }
 const cRows = c()
 for (const benchmark of benchmarks) {
