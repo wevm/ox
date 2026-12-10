@@ -64,6 +64,12 @@ describe('toBytes', () => {
     for (const value of [{}, [], 0])
       expect(() => Base64.toBytes(value as never)).toThrow(TypeError)
   })
+
+  test('behavior: long run of padding', { timeout: 5_000 }, () => {
+    expect(
+      Base64.toBytes(`${'='.repeat(200_000)}a`).length,
+    ).toMatchInlineSnapshot(`150000`)
+  })
 })
 
 describe('toHex', () => {

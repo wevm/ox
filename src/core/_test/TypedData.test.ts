@@ -845,6 +845,15 @@ describe('encodeType', () => {
       `"Mail(Person from,Person to,string contents)Person(string name,address wallet)"`,
     )
   })
+
+  test('behavior: long run of array suffixes', { timeout: 5_000 }, () => {
+    expect(
+      TypedData.encodeType({
+        primaryType: 'Foo',
+        types: { Foo: [{ name: 'a', type: `${'[]'.repeat(50_000)}x` }] },
+      }).length,
+    ).toMatchInlineSnapshot(`100008`)
+  })
 })
 
 describe('extractEip712DomainTypes', () => {
@@ -1894,6 +1903,17 @@ describe('validate', () => {
         },
       }),
     ).toBe(false)
+  })
+
+  test('behavior: long run of array suffixes', { timeout: 5_000 }, () => {
+    expect(
+      TypedData.validate({
+        domain: {},
+        message: { a: 1 },
+        primaryType: 'Foo',
+        types: { Foo: [{ name: 'a', type: `${'[]'.repeat(50_000)}x` }] },
+      } as never),
+    ).toMatchInlineSnapshot('false')
   })
 })
 
