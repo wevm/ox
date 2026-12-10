@@ -80,8 +80,8 @@ const signed = TxEnvelopeEip8141.from({
       ...proof,
       proof: Hex.concat(
         Hex.fromNumber(yParity, { size: 1 }),
-        Hex.padLeft(r, 32),
-        Hex.padLeft(s, 32),
+        Hex.fromNumber(r, { size: 32 }),
+        Hex.fromNumber(s, { size: 32 }),
       ),
     },
   ],
@@ -176,26 +176,22 @@ gas for nonce storage; supply budgets appropriate for the network.
 `stateGas`. RPC frame modes, flags, and gas and fee quantities are hex strings.
 
 ```ts twoslash
-import { TransactionEnvelope, TxEnvelopeEip8141 } from 'ox'
+import { TxEnvelopeEip8141 } from 'ox'
 
 declare const envelope: TxEnvelopeEip8141.TxEnvelopeEip8141
 
 const request = TxEnvelopeEip8141.toRpc(envelope)
 const restored = TxEnvelopeEip8141.fromRpc(request)
-const serialized = TransactionEnvelope.serialize(restored)
+const serialized = TxEnvelopeEip8141.serialize(restored)
 ```
-
-The generic [`TransactionEnvelope`](/api/TransactionEnvelope) API also infers
-`eip8141` from `frames`. Its `toTransactionRequest` helper returns a structured
-request; use [`TransactionRequest.toRpc`](/api/TransactionRequest/toRpc) before
-sending that request through a transport.
 
 ## Inspect Frame Receipts
 
 Convert the transaction receipt with
-[`TransactionReceipt.fromRpc`](/api/TransactionReceipt/fromRpc) to read the payer
-and individual frame results. Each frame receipt exposes `gasUsed`, `stateGasUsed`,
-`logs`, and a `status` of `'success'`, `'reverted'`, or `'skipped'`.
+`TransactionReceipt.fromRpc` to read the payer
+and individual frame results. Each frame receipt exposes `executionGasUsed`,
+`stateGasUsed`, total `gasUsed`, `logs`, and a `status` of `'success'`, `'reverted'`,
+or `'skipped'`.
 
 ```ts twoslash
 import { Hex, RpcTransport, TransactionReceipt } from 'ox'

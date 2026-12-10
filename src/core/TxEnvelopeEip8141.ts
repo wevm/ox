@@ -588,8 +588,8 @@ export declare namespace toRpc {
  *       ...proof,
  *       proof: Hex.concat(
  *         Hex.fromNumber(yParity, { size: 1 }),
- *         Hex.padLeft(r, 32),
- *         Hex.padLeft(s, 32)
+ *         Hex.fromNumber(r, { size: 32 }),
+ *         Hex.fromNumber(s, { size: 32 })
  *       )
  *     }
  *   ]
