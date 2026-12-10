@@ -73,7 +73,7 @@ const engines = {
 } as const
 
 for (const [name, engine] of Object.entries(engines)) {
-  /** Runs `fn` with the engine installed; the default needs none. */
+  // Runs `fn` with the engine installed; the default needs none.
   const run = <result>(fn: () => result) => {
     if (engine === internal) return fn()
     internal.overrides.LeanSphincs = engine

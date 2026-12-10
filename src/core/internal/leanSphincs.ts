@@ -140,7 +140,11 @@ const roundConstants = /*#__PURE__*/ new Uint32Array([
   0x00008080, 0x80000000, 0x80000001, 0x00000000, 0x80008008, 0x80000000,
 ])
 
-/** Keccak-f[1600] on 25 lanes, each as its low then high 32 bits. */
+/**
+ * Keccak-f[1600] on 25 lanes, each as its low then high 32 bits.
+ *
+ * @internal
+ */
 function keccakF1600(s: Uint32Array): void {
   let l0 = s[0]!,
     h0 = s[1]!
@@ -427,6 +431,8 @@ function permute(ctx: Context): void {
 /**
  * Keccak-256 (`pad` 0x01) or SHAKE256 (`pad` 0x1f) of `input[0..len)`, read to
  * `outLen` bytes at `out[offset]`.
+ *
+ * @internal
  */
 function sponge(
   ctx: Context,
@@ -464,7 +470,11 @@ function be32(out: Uint8Array, offset: number, x: number): void {
   out[offset + 3] = x
 }
 
-/** `adrs`, written at `out[offset]`. `tree` is below `2^53`. */
+/**
+ * `adrs`, written at `out[offset]`. `tree` is below `2^53`.
+ *
+ * @internal
+ */
 function adrs(
   out: Uint8Array,
   offset: number,
@@ -484,7 +494,11 @@ function adrs(
   be32(out, offset + 18, word3)
 }
 
-/** `th` under the address in `ctx.buf`, of `x[xOffset..+len)`. */
+/**
+ * `th` under the address in `ctx.buf`, of `x[xOffset..+len)`.
+ *
+ * @internal
+ */
 function th(
   ctx: Context,
   x: Uint8Array,
@@ -498,7 +512,11 @@ function th(
   out.set(ctx.digest.subarray(0, n), offset)
 }
 
-/** `secrets` under the address in `ctx.buf`. */
+/**
+ * `secrets` under the address in `ctx.buf`.
+ *
+ * @internal
+ */
 function secrets(
   ctx: Context,
   count: number,
@@ -515,6 +533,8 @@ function secrets(
  * `levels`, each level right after the one below. The node at height `z`,
  * index `i` hashes under `adrs(layer, tree, typ, keypair, z, (c << (height -
  * z)) + i)`: `treeNode` for TREE and `forsNode` for FORS_TREE.
+ *
+ * @internal
  */
 function merkle(
   ctx: Context,
@@ -538,7 +558,11 @@ function merkle(
   }
 }
 
-/** `wotsPk` of `(layer, tree, leaf)`. */
+/**
+ * `wotsPk` of `(layer, tree, leaf)`.
+ *
+ * @internal
+ */
 function wotsPk(
   ctx: Context,
   layer: number,
@@ -561,7 +585,11 @@ function wotsPk(
   ends.fill(0, 40)
 }
 
-/** The levels of the tree of `wotsPk` leaves at `(layer, tree)`. */
+/**
+ * The levels of the tree of `wotsPk` leaves at `(layer, tree)`.
+ *
+ * @internal
+ */
 function wotsTree(
   ctx: Context,
   layer: number,
@@ -574,12 +602,20 @@ function wotsTree(
   merkle(ctx, layer, tree, types.tree, 0, 0, height, levels)
 }
 
-/** Digit `i` of `digits`: nibble `i` of the hash, most significant first. */
+/**
+ * Digit `i` of `digits`: nibble `i` of the hash, most significant first.
+ *
+ * @internal
+ */
 function digit(h: Uint8Array, i: number): number {
   return i % 2 ? h[i >> 1]! & 15 : h[i >> 1]! >> 4
 }
 
-/** `digits` of `M` and the counter `buf[58..62)` into `ctx.digest`; returns their sum. */
+/**
+ * `digits` of `M` and the counter `buf[58..62)` into `ctx.digest`; returns their sum.
+ *
+ * @internal
+ */
 function digitSum(ctx: Context, buf: Uint8Array): number {
   sponge(ctx, buf, 62, 0x01, ctx.digest, 0, 32)
   let sum = 0
@@ -587,7 +623,11 @@ function digitSum(ctx: Context, buf: Uint8Array): number {
   return sum
 }
 
-/** `P ‖ adrs(ENCODING) ‖ M`, with room for the counter. */
+/**
+ * `P ‖ adrs(ENCODING) ‖ M`, with room for the counter.
+ *
+ * @internal
+ */
 function encodingInput(
   ctx: Context,
   layer: number,
@@ -602,7 +642,11 @@ function encodingInput(
   return buf
 }
 
-/** `wotsSign` of `M` at `out[offset]`; `false` when no counter works. */
+/**
+ * `wotsSign` of `M` at `out[offset]`; `false` when no counter works.
+ *
+ * @internal
+ */
 function wotsSign(
   ctx: Context,
   layer: number,
@@ -631,7 +675,11 @@ function wotsSign(
   return true
 }
 
-/** `wotsPkFromSig`: `undefined` when the digits do not sum to `T`. */
+/**
+ * `wotsPkFromSig`: `undefined` when the digits do not sum to `T`.
+ *
+ * @internal
+ */
 function wotsPkFromSig(
   ctx: Context,
   layer: number,
@@ -659,7 +707,11 @@ function wotsPkFromSig(
   return pk
 }
 
-/** `climb` with the node addresses of `merkle`, in place on `value`. */
+/**
+ * `climb` with the node addresses of `merkle`, in place on `value`.
+ *
+ * @internal
+ */
 function climb(
   ctx: Context,
   layer: number,
@@ -697,7 +749,11 @@ function climb(
   }
 }
 
-/** Writes the authentication path of `leaf` from `levels` of `height`. */
+/**
+ * Writes the authentication path of `leaf` from `levels` of `height`.
+ *
+ * @internal
+ */
 function writePath(
   levels: Uint8Array,
   levelsOffset: number,
@@ -714,7 +770,11 @@ function writePath(
   }
 }
 
-/** `digest`: the hypertree index and the `K` FORS indices. */
+/**
+ * `digest`: the hypertree index and the `K` FORS indices.
+ *
+ * @internal
+ */
 function digest(
   ctx: Context,
   R: Uint8Array,
@@ -739,14 +799,22 @@ function digest(
   return { index: hypertreeIndex(d), indices }
 }
 
-/** The 28-bit hypertree index from bytes 20 to 23 of a digest. */
+/**
+ * The 28-bit hypertree index from bytes 20 to 23 of a digest.
+ *
+ * @internal
+ */
 function hypertreeIndex(d: Uint8Array): number {
   return (
     (((d[20]! << 16) | (d[21]! << 8) | d[22]!) & 0x7fffff) * 32 + (d[23]! & 31)
   )
 }
 
-/** The size of the signing key of profile `b`. */
+/**
+ * The size of the signing key of profile `b`.
+ *
+ * @internal
+ */
 export function signingKeySize(b: number): number {
   return sk.kept + (2 ** (b + 1) - 1) * n + (topHeight - b) * n
 }
