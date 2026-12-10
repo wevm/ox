@@ -1,5 +1,17 @@
 # ox
 
+## 0.16.5
+
+### Patch Changes
+
+- [#796](https://github.com/wevm/ox/pull/796) [`47652bc`](https://github.com/wevm/ox/commit/47652bccdd77e6dbf6663c626e027aa377f8fb68) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Aligned EIP-8141 frame transactions with bogota-devnet-2: `Frame.modes.assert` (`3`) adds the EIP-7906 `ASSERT` mode, which must form a trailing suffix and cannot join or follow an atomic batch, and `TxEnvelopeEip8141` always uses the EIP-8250 encoding, so omitted `nonceKeys` encode and decode as `[]` and the seven-field encoding is rejected.
+
+  ```diff
+   const envelope = TxEnvelopeEip8141.from({ chainId, frames, sender })
+  -TxEnvelopeEip8141.serialize(envelope) // [chainId, nonce, sender, …]
+  +TxEnvelopeEip8141.serialize(envelope) // [chainId, [], nonce, sender, …]
+  ```
+
 ## 0.16.4
 
 ### Patch Changes
