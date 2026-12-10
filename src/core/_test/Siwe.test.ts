@@ -1403,6 +1403,50 @@ Issued At: 2023-02-01T00:00:00.000Z`)
     ).toBeFalsy()
   })
 
+  test.each([
+    ['uri', { uri: 'not a uri' }],
+    ['resource', { resources: ['https://example.com/foo', 'not a uri'] }],
+    ['issuedAt', { issuedAt: new Date('never') }],
+  ])('behavior: invalid %s', (_, fields) => {
+    expect(
+      Siwe.validateMessage({ message: { ...message, ...fields } }),
+    ).toBeFalsy()
+  })
+
+  test('behavior: parsed message with a malformed field', () => {
+    const created = Siwe.createMessage({
+      address: '0xA0Cf798816D4b9b9866b5330EEa46a18382f251e',
+      chainId: 1,
+      domain: 'example.com',
+      issuedAt: new Date(Date.UTC(2024, 0, 1)),
+      nonce: 'foobarbaz',
+      uri: 'https://example.com/path',
+      version: '1',
+    })
+    const time = new Date(Date.UTC(2025, 1, 1))
+    expect(
+      [
+        created,
+        created.replace('URI: https://example.com/path', 'URI: not a uri'),
+        created.replace(/Issued At: .*/, 'Issued At: 2024-01-01'),
+        `${created}\nExpiration Time: soon`,
+        `${created}\nNot Before: later`,
+        `${created}\nResources:\n- not a uri`,
+      ].map((value) =>
+        Siwe.validateMessage({ message: Siwe.parseMessage(value), time }),
+      ),
+    ).toMatchInlineSnapshot(`
+        [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+        ]
+      `)
+  })
+
   test('behavior: time is before notBefore', () => {
     vi.useFakeTimers()
     vi.setSystemTime(new Date(Date.UTC(2023, 1, 1)))
