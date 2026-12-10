@@ -1,5 +1,11 @@
 # ox
 
+## 1.10.2
+
+### Patch Changes
+
+- [#775](https://github.com/wevm/ox/pull/775) [`f1f2d6d`](https://github.com/wevm/ox/commit/f1f2d6db8b0519df1ab78240f2e25f440d7af941) Thanks [@jxom](https://github.com/jxom)! - Added TIP-1190 SLH-DSA-SHAKE-128s (`0x06`) support across `ox/tempo` and `ox/zod/tempo` (signature envelopes that sign each role's 32-byte digest with pure-mode FIPS 205, `configV0` owners, `KeyAuthorization` `slhDsa128` keys sent as `slhDsa128s` over RPC, and `slhDsa128` account simulations).
+
 ## 1.10.1
 
 ### Patch Changes
