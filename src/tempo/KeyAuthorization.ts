@@ -160,8 +160,8 @@ export type Rpc = {
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
       account?: Address.Address | null | undefined
-      /** Primitive key type. */
-      keyType: SignatureEnvelope.Type
+      /** Primitive key type. The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`. */
+      keyType: Exclude<SignatureEnvelope.Type, 'slhDsa128'> | 'slhDsa128s'
     }
   | {
       /** Optional account address binding. When present, must equal the transaction sender. */
@@ -591,7 +591,12 @@ export function fromRpc(authorization: Rpc): Signed {
   const witness = authorization.witness ?? undefined
   const isAdmin = authorization.isAdmin ?? undefined
   const account = authorization.account ?? undefined
-  const type = keyType === 'configurableAccount' ? 'configurable' : keyType
+  const type =
+    keyType === 'configurableAccount'
+      ? 'configurable'
+      : keyType === 'slhDsa128s'
+        ? 'slhDsa128'
+        : keyType
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
   assertSignature(signature)
   if (witness !== undefined) assertWitness(witness)
@@ -698,6 +703,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'webAuthn'
       case '0x03':
         return 'configurable'
+      case '0x04':
+        return 'slhDsa128'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -1041,7 +1048,9 @@ export function toRpc(authorization: Signed): Rpc {
     keyId: TempoAddress.resolve(address),
     ...(type === 'configurable'
       ? { account, keyType: 'configurableAccount' as const }
-      : { keyType: type }),
+      : {
+          keyType: type === 'slhDsa128' ? ('slhDsa128s' as const) : type,
+        }),
     limits: limits?.map(({ token, limit, period }) => ({
       token,
       limit: Hex.fromNumber(limit),
@@ -1125,6 +1134,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x02'
       case 'configurable':
         return '0x03'
+      case 'slhDsa128':
+        return '0x04'
       default:
         throw new Error(`Invalid key type: ${keyType}`)
     }

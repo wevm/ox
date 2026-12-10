@@ -5,8 +5,17 @@ import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
 import type { Compute } from '../core/internal/types.js'
 
-/** Maximum encoded byte length for one primitive owner approval. */
+/** Maximum encoded byte length for one classical primitive owner approval. */
 export const maxOwnerSignatureBytes = 2049
+
+/** Encoded byte length of an SLH-DSA-SHAKE-128s (`0x06`) signature envelope (TIP-1190). */
+export const slhDsa128SignatureBytes = 7889
+
+/** Maximum `0x76` wire byte length for transactions carrying SLH-DSA signatures (TIP-1190). */
+export const maxSlhDsaTxWireBytes = 262_144
+
+/** Maximum `signature` byte length accepted by `ISignatureVerifier.verifyConfigurableAccount` (TIP-1190). */
+export const maxVerifierConfigSignatureBytes = 131_072
 
 /** Maximum number of owners allowed in an account config. */
 export const maxOwners = 48

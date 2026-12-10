@@ -10,7 +10,13 @@ import type * as SignatureEnvelope from './SignatureEnvelope.js'
 export type Approval = PrimitiveApproval
 
 /** JSON-RPC configurable account owner approval used for RPC simulation. */
-export type ApprovalRpc = PrimitiveApproval
+export type ApprovalRpc = Omit<PrimitiveApproval, 'keyType'> & {
+  /** Signature type to model. The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`. */
+  keyType?:
+    | Exclude<SignatureEnvelope.Type, 'slhDsa128'>
+    | 'slhDsa128s'
+    | undefined
+}
 
 /** Primitive owner approval used for RPC simulation. */
 export type PrimitiveApproval = {
@@ -61,7 +67,13 @@ export function fromRpc(spec: Rpc): Spec {
   assertApprovals(approvals)
   if (signer !== undefined) Address.assert(signer)
   return {
-    approvals,
+    approvals: approvals.map(({ keyData, keyType, owner }) => ({
+      ...(keyData !== undefined ? { keyData } : {}),
+      ...(keyType !== undefined
+        ? { keyType: keyType === 'slhDsa128s' ? 'slhDsa128' : keyType }
+        : {}),
+      owner,
+    })),
     config: deserializeConfig(config),
     ...(signer !== undefined ? { signer } : {}),
   }
@@ -100,7 +112,9 @@ export function toRpc(spec: Spec): Rpc {
   return {
     approvals: approvals.map(({ keyData, keyType, owner }) => ({
       ...(keyData !== undefined ? { keyData: shimKeyData(keyData) } : {}),
-      ...(keyType !== undefined ? { keyType } : {}),
+      ...(keyType !== undefined
+        ? { keyType: keyType === 'slhDsa128' ? 'slhDsa128s' : keyType }
+        : {}),
       owner,
     })),
     config: serializeConfig(config),

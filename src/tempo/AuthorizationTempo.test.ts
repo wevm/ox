@@ -1222,12 +1222,10 @@ describe('signature type interoperability', () => {
     expect(restored.signature.type).toEqual(signed.signature.type)
     expect(restored.signature.prehash).toEqual(signed.signature.prehash)
     expect(restored.signature.publicKey).toEqual(signed.signature.publicKey)
-    expect(restored.signature.signature?.r).toEqual(
-      signed.signature.signature?.r,
-    )
-    expect(restored.signature.signature?.s).toEqual(
-      signed.signature.signature?.s,
-    )
+    if (restored.signature.type !== 'p256' || signed.signature.type !== 'p256')
+      throw new Error('expected p256')
+    expect(restored.signature.signature.r).toEqual(signed.signature.signature.r)
+    expect(restored.signature.signature.s).toEqual(signed.signature.signature.s)
   })
 
   test('webAuthn signature round trip', () => {
@@ -1265,12 +1263,13 @@ describe('signature type interoperability', () => {
     expect(restored.signature.type).toEqual(signed.signature.type)
     expect(restored.signature.metadata).toEqual(signed.signature.metadata)
     expect(restored.signature.publicKey).toEqual(signed.signature.publicKey)
-    expect(restored.signature.signature?.r).toEqual(
-      signed.signature.signature?.r,
+    if (
+      restored.signature.type !== 'webAuthn' ||
+      signed.signature.type !== 'webAuthn'
     )
-    expect(restored.signature.signature?.s).toEqual(
-      signed.signature.signature?.s,
-    )
+      throw new Error('expected webAuthn')
+    expect(restored.signature.signature.r).toEqual(signed.signature.signature.r)
+    expect(restored.signature.signature.s).toEqual(signed.signature.signature.s)
   })
 
   test('tuple serialization preserves signature type', () => {

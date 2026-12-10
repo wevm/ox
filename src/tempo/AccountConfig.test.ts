@@ -605,6 +605,9 @@ test('exports', () => {
   expect(Object.keys(AccountConfig)).toMatchInlineSnapshot(`
     [
       "maxOwnerSignatureBytes",
+      "slhDsa128SignatureBytes",
+      "maxSlhDsaTxWireBytes",
+      "maxVerifierConfigSignatureBytes",
       "maxOwners",
       "maxSignatures",
       "maxThreshold",
