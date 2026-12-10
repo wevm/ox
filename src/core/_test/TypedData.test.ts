@@ -483,6 +483,70 @@ describe('assert', () => {
     )
   })
 
+  test.each([
+    { value: 5, kind: 'number' },
+    { value: 5n, kind: 'bigint' },
+    { value: true, kind: 'boolean' },
+    { value: {}, kind: 'object' },
+    { value: ['a'], kind: 'array' },
+  ])('non-string value ($kind) in string field', ({ value, kind }) => {
+    expect(() =>
+      TypedData.assert({
+        types: {
+          Mail: [{ name: 'contents', type: 'string' }],
+        },
+        primaryType: 'Mail',
+        message: { contents: value } as any,
+      }),
+    ).toThrowError(
+      `Value for field \`contents\` of type \`string\` is not a string. Got \`${kind}\`.`,
+    )
+  })
+
+  test('missing string field is left to the encoder', () => {
+    expect(() =>
+      TypedData.assert({
+        types: {
+          Mail: [{ name: 'contents', type: 'string' }],
+        },
+        primaryType: 'Mail',
+        message: {} as any,
+      }),
+    ).not.toThrow()
+  })
+
+  test('null string field', () => {
+    expect(() =>
+      TypedData.assert({
+        types: {
+          Mail: [{ name: 'contents', type: 'string' }],
+        },
+        primaryType: 'Mail',
+        message: {
+          contents: null,
+        } as any,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[TypedData.InvalidStringError: Value for field `contents` of type `string` is not a string. Got `null`.]',
+    )
+  })
+
+  test('non-string value in string array', () => {
+    expect(() =>
+      TypedData.assert({
+        types: {
+          Mail: [{ name: 'tags', type: 'string[]' }],
+        },
+        primaryType: 'Mail',
+        message: {
+          tags: ['a', 5],
+        } as any,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[TypedData.InvalidStringError: Value for field `tags` of type `string` is not a string. Got `number`.]',
+    )
+  })
+
   test('invalid array element', () => {
     expect(() =>
       TypedData.assert({
@@ -1054,6 +1118,28 @@ describe('extractEip712DomainTypes', () => {
 })
 
 describe('getSignPayload', () => {
+  test('behavior: non-string value in string field', () => {
+    // Previously hashed as the text "5", the same as `contents: '5'`.
+    expect(() =>
+      TypedData.getSignPayload({
+        domain: { chainId: 1, name: 'Ether Mail', version: '1' },
+        types: {
+          Mail: [
+            { name: 'from', type: 'address' },
+            { name: 'contents', type: 'string' },
+          ],
+        },
+        primaryType: 'Mail',
+        message: {
+          contents: 5,
+          from: '0xCD2a3d9F938E13CD947Ec05AbC7FE734Df8DD826',
+        } as any,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[TypedData.InvalidStringError: Value for field `contents` of type `string` is not a string. Got `number`.]',
+    )
+  })
+
   test('default', () => {
     expect(
       TypedData.getSignPayload({
@@ -1450,6 +1536,21 @@ describe('hashDomain', () => {
 })
 
 describe('hashStruct', () => {
+  test('behavior: non-string value in string field', () => {
+    // Previously hashed as the text "[object Object]".
+    expect(() =>
+      TypedData.hashStruct({
+        data: { contents: {} },
+        primaryType: 'Mail',
+        types: {
+          Mail: [{ name: 'contents', type: 'string' }],
+        },
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[TypedData.InvalidStringError: Value for field `contents` of type `string` is not a string. Got `object`.]',
+    )
+  })
+
   test('default', () => {
     expect(
       TypedData.hashStruct({
@@ -1637,6 +1738,18 @@ describe('serialize', () => {
 })
 
 describe('validate', () => {
+  test('behavior: non-string value in string field', () => {
+    expect(
+      TypedData.validate({
+        types: {
+          Mail: [{ name: 'contents', type: 'string' }],
+        },
+        primaryType: 'Mail',
+        message: { contents: 5 } as any,
+      }),
+    ).toBe(false)
+  })
+
   test('default', () => {
     expect(
       TypedData.validate({
@@ -2013,6 +2126,7 @@ test('exports', () => {
       "InvalidStructTypeError",
       "InvalidTypeError",
       "InvalidArrayError",
+      "InvalidStringError",
       "InvalidArrayLengthError",
       "encodeData",
       "hashType",
