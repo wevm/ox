@@ -541,8 +541,13 @@ export function validateMessage(value: validateMessage.Value): boolean {
   if (message.nonce !== undefined && !nonceRegex.test(message.nonce))
     return false
   if (message.version !== undefined && message.version !== '1') return false
+  // EIP-4361 requires `uri` and every resource to be RFC 3986 URIs.
+  if (message.uri !== undefined && !isUri(message.uri)) return false
+  if (message.resources?.some((resource) => !isUri(resource))) return false
 
   if (Number.isNaN(time.getTime())) return false
+
+  if (message.issuedAt && Number.isNaN(message.issuedAt.getTime())) return false
 
   if (message.expirationTime) {
     if (Number.isNaN(message.expirationTime.getTime())) return false
