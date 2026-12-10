@@ -97,6 +97,16 @@ describe('getSigningKey', () => {
   })
 
   test(
+    'behavior: leaves a Buffer private key intact',
+    () => {
+      const key = Buffer.from(Bytes.fromHex(privateKey))
+      expect(LeanSphincs.getSigningKey({ privateKey: key })).toBe(signingKey)
+      expect(Hex.fromBytes(key)).toBe(privateKey)
+    },
+    timeout,
+  )
+
+  test(
     'behavior: private key that another thread writes',
     async () => {
       const shared = new Uint8Array(new SharedArrayBuffer(32))
