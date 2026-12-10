@@ -6,7 +6,13 @@ publish = false
 
 # leansphincs-rs, an independent implementation of the same Spec, as a second oracle.
 [dependencies]
-leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945" }
+leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945", default-features = false, features = ["signing"] }
+
+[features]
+default = ["parallel"]
+# Key generation on every core, leansphincs-rs's default. `bench:leansphincs`
+# builds without it as well, to compare one core with one core.
+parallel = ["leansphincs/std"]
 
 [profile.release]
 opt-level = 3
