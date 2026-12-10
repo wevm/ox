@@ -79,7 +79,7 @@ describe.runIf(fastslhdsa)('engine: input handling', () => {
     expect(engine.verify(signature, payload, publicKey, {})).toBe(true)
 
     const signer = engine.signer({ privateKey })
-    signer.sign(payload, { extraEntropy: new Uint8Array(16).fill(9) })
+    signer.sign(payload, { extraEntropy: true })
     expect(Uint8Array.from(privateKey)).toEqual(secretKey)
     expect(
       engine.verify(
