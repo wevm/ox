@@ -30,9 +30,10 @@ import { overrides, type Primitives } from '../core/internal/leanSphincs.js'
  * @returns The native implementation of the `LeanSphincs` primitives.
  */
 export function engine(options: engine.Options): Promise<engine.ReturnType> {
-  const binding = module.createRequire(import.meta.url)(
-    path.resolve(options.path),
-  ) as {
+  // An absolute path: `createRequire` needs no `import.meta`, which the
+  // CommonJS build lacks.
+  const file = path.resolve(options.path)
+  const binding = module.createRequire(file)(file) as {
     keygen(seed: Uint8Array, b: number): Uint8Array
     sign(payload: Uint8Array, signingKey: Uint8Array): Uint8Array | null
     verify(
