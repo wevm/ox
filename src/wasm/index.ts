@@ -1,4 +1,28 @@
 /**
+ * WASM implementation of [`LeanSphincs`](/api/LeanSphincs), leanSPHINCS
+ * signatures, checked against vectors of its Lean specification. It hashes
+ * two Keccak lanes at once with WASM SIMD.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { LeanSphincs } from 'ox'
+ * import { LeanSphincs as Wasm } from 'ox/wasm'
+ *
+ * await Wasm.install()
+ *
+ * LeanSphincs.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './LeanSphincs.js'
+
+/**
  * WASM implementations of Ox's SLH-DSA-SHA2-128s primitives, backed by
  * [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
  *
