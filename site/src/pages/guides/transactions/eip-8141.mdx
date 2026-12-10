@@ -92,6 +92,7 @@ const hash = await rpc.request({
 | `default` | `0`   | Execute a call as the protocol entry point. |
 | `verify`  | `1`   | Validate the transaction.                   |
 | `sender`  | `2`   | Execute a call as the transaction sender.   |
+| `assert`  | `3`   | Check the outcome after the other frames.   |
 
 Use `executionGas` for execution and `stateGas` for state creation. Both default to
 zero; provide budgets appropriate for each call. A transfer to an existing account
@@ -101,7 +102,9 @@ avoids new-account state costs. Contract calls that create storage or accounts c
 Additional sender frames can carry contract calldata in `data`. Calls do not become
 an atomic batch merely by sharing a transaction. Use `flags: 'atomicBatch'` on each
 frame that joins the following frame to the batch, leaving the final frame unflagged.
-Verification frames cannot be part of an atomic batch.
+Verification and assertion frames cannot be part of an atomic batch.
+Assertion frames ([EIP-7906](https://eips.ethereum.org/EIPS/eip-7906)) run read-only
+after the other frames, so they must be the last frames of the transaction.
 
 ### Sign the Complete Envelope
 
@@ -144,10 +147,9 @@ legacy account nonce. Sequences must be nonnegative 64-bit integers. A sequence 
 these constraints locally; the execution client checks each domain's current sequence
 and account authorization.
 
-Omitting `nonceKeys` preserves the original seven-field EIP-8141 encoding. Explicit
-keys, including `[]`, select the eight-field EIP-8250 encoding. Use `[]` for the
-legacy nonce domain after activation. Ox does not infer network activation or add
-keys automatically. Both keys and sequence affect transaction and signing hashes.
+Envelopes always use the eight-field EIP-8250 encoding. Omitting `nonceKeys` is the
+same as `[]`, the legacy nonce domain. Both keys and sequence affect transaction and
+signing hashes.
 
 RPC uses `nonceKeys` and `nonce`. RLP encodes the keys followed by the sequence at
 the old nonce position. An incomplete request can omit `nonce` for client filling;
