@@ -166,7 +166,7 @@ export declare namespace containsHash {
  * @returns Whether the value is a valid bloom filter.
  */
 export function validate(value: string): value is Hex.Hex {
-  return Hex.validate(value) && Hex.size(value) === 256
+  return value.length === 514 && Hex.validate(value, { strict: true })
 }
 
 export declare namespace validate {
