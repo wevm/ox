@@ -114,8 +114,8 @@ export * as Kzg from './Kzg.js'
  * `LeanSphincs` is experimental. Do not use it in production yet.
  * :::
  *
- * This provider is installed by [`Engine.install`](/api/Engine/install), or
- * can be installed individually.
+ * Install this provider individually. [`Engine.install`](/api/Engine/install)
+ * leaves it out, since it needs WASM SIMD and the other providers do not.
  *
  * @example
  * ```ts twoslash

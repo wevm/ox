@@ -62,28 +62,29 @@ export async function engine(): Promise<engine.ReturnType> {
     },
     sign(payload, signingKey) {
       assertLength(payload, payloadSize, 'payload')
+      const { length } = signingKey
       const b = signingKey[100] ?? 0xff
-      if (
-        b > 18 ||
-        signingKey.length !== module.exports.leansphincs_signing_key_size(b)
-      )
+      if (b > 18 || length !== module.exports.leansphincs_signing_key_size(b))
         throw new RangeError('leanSPHINCS signing key is malformed')
-      const size = signingKey.length + payloadSize + signatureSize
+      const size = length + payloadSize + signatureSize
       module.reserve(size)
       const signingKeyPtr = module.heapBase
-      const payloadPtr = signingKeyPtr + signingKey.length
+      const payloadPtr = signingKeyPtr + length
       const signaturePtr = payloadPtr + payloadSize
       try {
         const memory = module.view()
         memory.set(signingKey, signingKeyPtr)
         memory.set(payload, payloadPtr)
-        if (
-          module.exports.leansphincs_sign(
-            signingKeyPtr,
-            payloadPtr,
-            signaturePtr,
-          ) !== 1
+        // The C checks the key again on the copy it reads.
+        const status = module.exports.leansphincs_sign(
+          signingKeyPtr,
+          length,
+          payloadPtr,
+          signaturePtr,
         )
+        if (status < 0)
+          throw new RangeError('leanSPHINCS signing key is malformed')
+        if (status !== 1)
           throw new Errors.BaseError(
             'No randomizer or WOTS+C counter in 2^32 attempts.',
           )

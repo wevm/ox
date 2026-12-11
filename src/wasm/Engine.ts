@@ -3,7 +3,6 @@ import type * as Errors from '../core/Errors.js'
 import * as Ed25519 from './Ed25519.js'
 import * as Hash from './Hash.js'
 import * as keystore from './internal/keystore.js'
-import * as LeanSphincs from './LeanSphincs.js'
 import * as MlDsa44 from './MlDsa44.js'
 import * as MlDsa65 from './MlDsa65.js'
 import * as MlDsa87 from './MlDsa87.js'
@@ -43,7 +42,9 @@ export type {
 } from '../core/Engine.js'
 
 /**
- * Compiles and installs every WASM implementation this entrypoint provides.
+ * Compiles and installs every WASM implementation this entrypoint provides,
+ * except `LeanSphincs`: its module needs WASM SIMD, which every other module
+ * runs without, so install it with `LeanSphincs.engine()`.
  *
  * Slot compilation starts concurrently. Nothing is installed until every slot
  * resolves successfully.
@@ -69,7 +70,6 @@ export async function install(): Promise<install.ReturnType> {
     Ed25519: Ed25519.engine(),
     Hash: Hash.engine(),
     Keystore: keystore.engine(),
-    LeanSphincs: LeanSphincs.engine(),
     MlDsa44: MlDsa44.engine(),
     MlDsa65: MlDsa65.engine(),
     MlDsa87: MlDsa87.engine(),
@@ -93,8 +93,8 @@ export declare namespace install {
 }
 
 /**
- * Compiles every WASM implementation this entrypoint provides, without
- * installing it.
+ * Compiles every WASM implementation this entrypoint provides, except
+ * `LeanSphincs`, without installing it.
  *
  * Reach for this where an engine has to exist as a value, such as a benchmark
  * or an [`Engine.with`](/api/Engine/with) scope. Use the individual module's
@@ -118,7 +118,6 @@ export async function engine(): Promise<engine.ReturnType> {
     ed25519,
     hash,
     keystoreEngine,
-    leanSphincs,
     mlDsa44,
     mlDsa65,
     mlDsa87,
@@ -133,7 +132,6 @@ export async function engine(): Promise<engine.ReturnType> {
     Ed25519.engine(),
     Hash.engine(),
     keystore.engine(),
-    LeanSphincs.engine(),
     MlDsa44.engine(),
     MlDsa65.engine(),
     MlDsa87.engine(),
@@ -149,7 +147,6 @@ export async function engine(): Promise<engine.ReturnType> {
     Ed25519: ed25519,
     Hash: hash,
     Keystore: keystoreEngine,
-    LeanSphincs: leanSphincs,
     MlDsa44: mlDsa44,
     MlDsa65: mlDsa65,
     MlDsa87: mlDsa87,
@@ -171,7 +168,6 @@ export declare namespace engine {
     Keystore: {
       pbkdf2Sha256: NonNullable<CoreEngine.Keystore['pbkdf2Sha256']>
     }
-    LeanSphincs: LeanSphincs.engine.ReturnType
     MlDsa44: MlDsa44.engine.ReturnType
     MlDsa65: MlDsa65.engine.ReturnType
     MlDsa87: MlDsa87.engine.ReturnType

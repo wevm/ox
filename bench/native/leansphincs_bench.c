@@ -24,7 +24,9 @@ static uint8_t public_key[36], signature[5646], output[5646];
 static volatile int sink;
 
 static void run_keygen(void) { sink = ox_leansphincs_keygen(seed, 10, key_output); }
-static void run_sign(void) { sink = ox_leansphincs_sign(signing_key, message, output); }
+static void run_sign(void) {
+    sink = ox_leansphincs_sign(signing_key, sizeof signing_key, message, output);
+}
 static void run_verify(void) { sink = ox_leansphincs_verify(public_key, message, signature); }
 
 static double measure(void (*run)(void)) {
@@ -55,7 +57,8 @@ int main(void) {
         public_key[i] = signing_key[32 + i];
         public_key[18 + i] = signing_key[82 + i];
     }
-    if (!ox_leansphincs_sign(signing_key, message, signature) ||
+    if (ox_leansphincs_sign(signing_key, sizeof signing_key, message,
+                            signature) != 1 ||
         !ox_leansphincs_verify(public_key, message, signature))
         return 1;
     printf("getSigningKey,%.0f\n", measure(run_keygen));

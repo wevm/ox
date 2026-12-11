@@ -1,6 +1,7 @@
 import { Engine } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import * as internal from '../../core/internal/leanSphincs.js'
+import * as leansphincs from '../internal/leansphincs.js'
 import * as LeanSphincs from '../LeanSphincs.js'
 
 /** The TypeScript default takes seconds per key; a loaded CI runner needs more. */
@@ -65,6 +66,28 @@ describe('engine', () => {
     expect(engine.verify(signature, payload, publicKey.slice(1))).toBe(false)
   })
 
+  test('behavior: leaves no chain input on the stack after signing', async () => {
+    const engine = await LeanSphincs.engine()
+    const module = await leansphincs.load()
+    const signingKey = engine.getSigningKey(seed, { b: 10 })
+    engine.sign(payload, signingKey)
+
+    // Every chain step hashes P ‖ adrs(layer, tree, CHAIN, ...) ‖ x, and x is
+    // secret below the step a signature discloses. Stack frames live below
+    // `heapBase`, which `zero` does not clear.
+    const P = signingKey.subarray(32, 50)
+    const stack = module.view().subarray(0, module.heapBase)
+    const chainInputs: number[] = []
+    for (let i = stack.indexOf(P[0]!); i >= 0; i = stack.indexOf(P[0]!, i + 1))
+      if (
+        P.every((byte, j) => stack[i + j] === byte) &&
+        stack[i + 18]! <= 2 &&
+        stack[i + 27] === 0
+      )
+        chainInputs.push(i)
+    expect(chainInputs).toMatchInlineSnapshot(`[]`)
+  })
+
   test(
     'behavior: installs into the Engine registry',
     async () => {
@@ -111,6 +134,26 @@ describe('engine', () => {
       engine.sign(new Uint8Array(0), signingKey),
     ).toThrowErrorMatchingInlineSnapshot(
       `[RangeError: leanSPHINCS payload must be 36 bytes, got 0]`,
+    )
+  })
+
+  test('error: rejects a signing key whose profile changes during the call', async () => {
+    const engine = await LeanSphincs.engine()
+    const signingKey = engine.getSigningKey(seed, { b: 10 })
+    const { length } = signingKey
+    // Reading the length raises the profile byte to 18, whose kept tree is
+    // about 9.4 MB, past the end of this 37,091-byte key.
+    Object.defineProperty(signingKey, 'length', {
+      get() {
+        signingKey[100] = 18
+        return length
+      },
+    })
+
+    expect(() =>
+      engine.sign(payload, signingKey),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[RangeError: leanSPHINCS signing key is malformed]`,
     )
   })
 })
