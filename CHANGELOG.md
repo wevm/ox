@@ -1,5 +1,17 @@
 # ox
 
+## 1.10.4
+
+### Patch Changes
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Hardened the experimental `LeanSphincs` engines, which now wipe secret WOTS chain values from the stack, read each seed, payload and signing-key profile once even when another thread writes them, reject non-integer heights in the `ox/node` binding, and keep no shared dispatch state across worker threads.
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Removed the experimental `LeanSphincs` slot from `Engine.install` and `Engine.engine` in `ox/wasm`, since it alone needs WASM SIMD, so install it with `LeanSphincs.engine()` instead.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.validateMessage` to return `false` when the message `uri` or a resource is not an RFC 3986 URI, or when `issuedAt` is not a valid date.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `TypedData.assert`, `TypedData.validate`, and the `TypedData` hashing functions to strip array suffixes from a type in time linear in the length of the type.
+
 ## 1.10.3
 
 ### Patch Changes
