@@ -819,8 +819,14 @@ export function signingKeySize(b: number): number {
   return sk.kept + (2 ** (b + 1) - 1) * n + (topHeight - b) * n
 }
 
-const getSigningKeyDefault: Primitives['getSigningKey'] = (seed, options) => {
+const getSigningKeyDefault: Primitives['getSigningKey'] = (
+  privateKey,
+  options,
+) => {
   const { b } = options
+  // One read of the caller's bytes, which another thread can change when they
+  // live in shared memory. A copy, unlike `Buffer#slice`, which is a view.
+  const seed = new Uint8Array(privateKey)
   const key = new Uint8Array(signingKeySize(b))
   // `keygen`: P and prf from SHAKE256 of TAG ‖ 6 zero bytes ‖ b ‖ adrs(KEYS) ‖ S.
   const input = new Uint8Array(72)
@@ -850,6 +856,7 @@ const getSigningKeyDefault: Primitives['getSigningKey'] = (seed, options) => {
     th(ctx, pair, 0, 2 * n, root, 0)
   }
   key.set(root, sk.root)
+  seed.fill(0)
   return key
 }
 
