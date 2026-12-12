@@ -340,12 +340,8 @@ export declare namespace fromRpc {
  */
 export function toRpc(receipt: toRpc.Input): Rpc {
   return {
-    blobGasPrice: receipt.blobGasPrice
-      ? Quantity.fromNumberish(receipt.blobGasPrice)
-      : undefined,
-    blobGasUsed: receipt.blobGasUsed
-      ? Quantity.fromNumberish(receipt.blobGasUsed)
-      : undefined,
+    blobGasPrice: Quantity.fromNumberishOptional(receipt.blobGasPrice),
+    blobGasUsed: Quantity.fromNumberishOptional(receipt.blobGasUsed),
     blockHash: receipt.blockHash,
     blockNumber: Quantity.fromNumberish(receipt.blockNumber),
     contractAddress: receipt.contractAddress,
