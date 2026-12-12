@@ -1,6 +1,6 @@
 import {
   Frame,
-  FrameSignature,
+  FrameProof,
   Rlp,
   TransactionEnvelope,
   TxEnvelopeEip1559,
@@ -72,7 +72,7 @@ const eip8141 = TxEnvelopeEip8141.from({
   sender: '0x1111111111111111111111111111111111111111',
 })
 const serialized8141 =
-  '0x06e701c080941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
+  '0x06e601c080941111111111111111111111111111111111111111c9c8808080c280808080c28080c0'
 
 test('exports', () => {
   expect(Object.keys(TransactionEnvelope)).toMatchInlineSnapshot(`
@@ -342,24 +342,26 @@ describe('from', () => {
 })
 
 describe('getSignPayload', () => {
-  test('eip8141 signature elision', () => {
-    const envelope = TxEnvelopeEip8141.from({
-      ...eip8141,
-      signatures: [
-        FrameSignature.from('0xaabb'),
-        FrameSignature.from({
-          payload: `0x${'ab'.repeat(32)}`,
-          signature: '0xccdd',
-        }),
-      ],
-    })
+  test('eip8141 proof elision', () => {
+    const withProof = (proof?: `0x${string}`) =>
+      TxEnvelopeEip8141.from({
+        ...eip8141,
+        proofs: [
+          FrameProof.from({
+            key: '0x1111111111111111111111111111111111111111',
+            proof,
+            verifier: 'secp256k1',
+          }),
+        ],
+        frames: [...eip8141.frames],
+      })
+    const envelope = withProof(`0x${'aa'.repeat(65)}`)
     expect(TransactionEnvelope.getSignPayload(envelope)).toBe(
-      '0x47c15f093b1b40e00fbcb5a5371b31e7f60573c47945fc324974db36ccc8b44b',
+      TransactionEnvelope.getSignPayload(withProof()),
     )
     expect(TransactionEnvelope.hash(envelope, { presign: true })).toBe(
       TransactionEnvelope.getSignPayload(envelope),
     )
-    expect(envelope.signatures[0].signature).toBe('0xaabb')
   })
 
   test('behavior: routes to the matching concrete payload helper', () => {
@@ -372,7 +374,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0xc40fc88afc4c1a6f9e625a46bccc3d6224a1ce9a0e87eca8fd8c374f6aff9a91',
+      '0x9691a29973e2b3d67f5716439d84bc0c78147d8df3263c4a3d16860b2762f6a6',
     )
   })
 

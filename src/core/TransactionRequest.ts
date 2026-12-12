@@ -3,10 +3,11 @@ import type * as Address from './Address.js'
 import * as Authorization from './Authorization.js'
 import * as Blobs from './Blobs.js'
 import * as Errors from './Errors.js'
+import * as FrameProof from './FrameProof.js'
 import * as FrameRequest from './FrameRequest.js'
-import * as FrameSignature from './FrameSignature.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
+import * as FrameProofs from './internal/frameProofs.js'
 import * as Quantity from './internal/quantity.js'
 import type { Compute } from './internal/types.js'
 import type * as Kzg from './Kzg.js'
@@ -23,72 +24,68 @@ export type TransactionRequest<
   frame = [bigintType] extends [Hex.Hex]
     ? FrameRequest.Rpc
     : FrameRequest.FrameRequest<bigintType>,
-  signature = [bigintType] extends [Hex.Hex]
-    ? FrameSignature.Rpc
-    : FrameSignature.FrameSignature,
-> = Compute<{
-  /** EIP-2930 Access List. */
-  accessList?: AccessList.AccessList | undefined
-  /** EIP-7702 Authorization List. */
-  authorizationList?:
-    | Authorization.ListSigned<bigintType, numberType>
-    | undefined
-  /** Versioned hashes of blobs to be included in the transaction. */
-  blobVersionedHashes?: readonly Hex.Hex[] | undefined
-  /** Raw blob data. */
-  blobs?: readonly Hex.Hex[] | undefined
-  /** EIP-155 Chain ID. */
-  chainId?: numberType | undefined
-  /** Contract code or a hashed method call with encoded args */
-  data?: Hex.Hex | undefined
-  /** Frames in execution order for EIP-8141 transactions. */
-  frames?: readonly frame[] | undefined
-  /** Sender of the transaction. */
-  from?: Address.Address | undefined
-  /** Gas provided for transaction execution */
-  gas?: bigintType | undefined
-  /** Base fee per gas. */
-  gasPrice?: bigintType | undefined
-  /** @alias `data` – added for TransactionEnvelope - Transaction compatibility. */
-  input?: Hex.Hex | undefined
-  /** Maximum total fee, in wei, across execution, state, and blob gas for EIP-8141 transactions. */
-  maxFee?: bigintType | undefined
-  /** Maximum total fee per gas sender is willing to pay for blob gas (in wei). */
-  maxFeePerBlobGas?: bigintType | undefined
-  /** Total fee per gas in wei (gasPrice/baseFeePerGas + maxPriorityFeePerGas). */
-  maxFeePerGas?: bigintType | undefined
-  /** Max priority fee per gas (in wei). */
-  maxPriorityFeePerGas?: bigintType | undefined
-  /** Unique number identifying this transaction */
-  nonce?: bigintType | undefined
-  /** EIP-8250 nonce domains. `nonce` is their shared sequence; `[]` selects the legacy account nonce, and omitted keys preserve EIP-8141 encoding. */
-  nonceKeys?: readonly bigintType[] | undefined
-  /** Frame signature entries for EIP-8141 transactions. */
-  signatures?: readonly signature[] | undefined
-  /** Transaction recipient */
-  to?: Address.Address | null | undefined
-  /** Transaction type */
-  type?: type | undefined
-  /** Value in wei sent with this transaction */
-  value?: bigintType | undefined
-  /** ECDSA signature r. */
-  r?: Hex.Hex | undefined
-  /** ECDSA signature s. */
-  s?: Hex.Hex | undefined
-  /** ECDSA signature yParity. */
-  yParity?: numberType | undefined
-  /** @deprecated ECDSA signature v (for backwards compatibility). */
-  v?: numberType | undefined
-}>
+> = Compute<
+  {
+    /** EIP-2930 Access List. */
+    accessList?: AccessList.AccessList | undefined
+    /** EIP-7702 Authorization List. */
+    authorizationList?:
+      | Authorization.ListSigned<bigintType, numberType>
+      | undefined
+    /** Versioned hashes of blobs to be included in the transaction. */
+    blobVersionedHashes?: readonly Hex.Hex[] | undefined
+    /** Raw blob data. */
+    blobs?: readonly Hex.Hex[] | undefined
+    /** EIP-155 Chain ID. */
+    chainId?: numberType | undefined
+    /** Contract code or a hashed method call with encoded args */
+    data?: Hex.Hex | undefined
+    /** Frames in execution order for EIP-8141 transactions. */
+    frames?: readonly frame[] | undefined
+    /** Sender of the transaction. */
+    from?: Address.Address | undefined
+    /** Gas provided for transaction execution */
+    gas?: bigintType | undefined
+    /** Base fee per gas. */
+    gasPrice?: bigintType | undefined
+    /** @alias `data` – added for TransactionEnvelope - Transaction compatibility. */
+    input?: Hex.Hex | undefined
+    /** Maximum total fee, in wei, across execution, state, and blob gas for EIP-8141 transactions. */
+    maxFee?: bigintType | undefined
+    /** Maximum total fee per gas sender is willing to pay for blob gas (in wei). */
+    maxFeePerBlobGas?: bigintType | undefined
+    /** Total fee per gas in wei (gasPrice/baseFeePerGas + maxPriorityFeePerGas). */
+    maxFeePerGas?: bigintType | undefined
+    /** Max priority fee per gas (in wei). */
+    maxPriorityFeePerGas?: bigintType | undefined
+    /** Unique number identifying this transaction */
+    nonce?: bigintType | undefined
+    /** EIP-8250 nonce domains. `nonce` is their shared sequence; `[]` selects the legacy account nonce, and omitted keys preserve EIP-8141 encoding. */
+    nonceKeys?: readonly bigintType[] | undefined
+    /** Transaction recipient */
+    to?: Address.Address | null | undefined
+    /** Transaction type */
+    type?: type | undefined
+    /** Value in wei sent with this transaction */
+    value?: bigintType | undefined
+    /** ECDSA signature r. */
+    r?: Hex.Hex | undefined
+    /** ECDSA signature s. */
+    s?: Hex.Hex | undefined
+    /** ECDSA signature yParity. */
+    yParity?: numberType | undefined
+    /** @deprecated ECDSA signature v (for backwards compatibility). */
+    v?: numberType | undefined
+  } & ([bigintType] extends [Hex.Hex]
+    ? {}
+    : {
+        /** Proofs for EIP-8141 transactions, carried by RPC requests as leading proof frames. A proof's omitted execution gas is estimated by the node. */
+        proofs?: readonly FrameProof.FrameProof<bigintType>[] | undefined
+      })
+>
 
 /** RPC representation of a {@link ox#TransactionRequest.TransactionRequest}. */
-export type Rpc = TransactionRequest<
-  Hex.Hex,
-  Hex.Hex,
-  string,
-  FrameRequest.Rpc,
-  FrameSignature.Rpc
->
+export type Rpc = TransactionRequest<Hex.Hex, Hex.Hex, string, FrameRequest.Rpc>
 
 /**
  * Converts a {@link ox#TransactionRequest.Rpc} to a {@link ox#TransactionRequest.TransactionRequest}.
@@ -115,10 +112,14 @@ export function fromRpc(request: Rpc): TransactionRequest {
     )
   if (typeof request.chainId !== 'undefined')
     request_.chainId = Hex.toNumber(request.chainId)
-  if (request.frames !== undefined)
-    request_.frames = request.frames.map(FrameRequest.fromRpc)
-  if (request.signatures !== undefined)
-    request_.signatures = request.signatures.map(FrameSignature.fromRpc)
+  if (request.frames !== undefined) {
+    const [proofs, frames] = FrameProofs.split(
+      request.frames,
+      (frame) => frame.mode,
+    )
+    request_.frames = frames.map(FrameRequest.fromRpc)
+    if (proofs.length) request_.proofs = proofs.map(FrameProof.fromRpc)
+  }
   if (typeof request.gas !== 'undefined')
     request_.gas = Hex.toBigInt(request.gas)
   if (typeof request.gasPrice !== 'undefined')
@@ -153,8 +154,8 @@ export declare namespace fromRpc {
   export type ErrorType =
     | Authorization.fromRpcList.ErrorType
     | FrameNonce.InvalidError
+    | FrameProof.fromRpc.ErrorType
     | FrameRequest.fromRpc.ErrorType
-    | FrameSignature.fromRpc.ErrorType
     | Hex.toNumber.ErrorType
     | Hex.toBigInt.ErrorType
     | Errors.GlobalErrorType
@@ -221,10 +222,14 @@ export function toRpc(request: toRpc.Input): Rpc {
     request_rpc.data = request.input
     request_rpc.input = request.input
   }
-  if (request.frames !== undefined)
-    request_rpc.frames = request.frames.map(FrameRequest.toRpc)
-  if (request.signatures !== undefined)
-    request_rpc.signatures = request.signatures.map(FrameSignature.toRpc)
+  if (request.frames !== undefined || request.proofs !== undefined)
+    request_rpc.frames = [
+      ...(request.proofs ?? []).map((proof) => {
+        const { executionGas, ...rpc } = FrameProof.toRpc(proof)
+        return proof.executionGas === undefined ? rpc : { ...rpc, executionGas }
+      }),
+      ...(request.frames ?? []).map(FrameRequest.toRpc),
+    ]
   if (typeof request.from !== 'undefined') request_rpc.from = request.from
   if (typeof request.gas !== 'undefined')
     request_rpc.gas = Quantity.fromNumberish(request.gas)
@@ -275,8 +280,8 @@ export declare namespace toRpc {
   export type ErrorType =
     | Authorization.toRpcList.ErrorType
     | FrameNonce.InvalidError
+    | FrameProof.toRpc.ErrorType
     | FrameRequest.toRpc.ErrorType
-    | FrameSignature.toRpc.ErrorType
     | Hex.fromNumber.ErrorType
     | Errors.GlobalErrorType
 }
@@ -419,9 +424,9 @@ export function toEnvelope(
         ...(request.nonceKeys !== undefined
           ? { nonceKeys: request.nonceKeys }
           : {}),
+        ...(request.proofs !== undefined ? { proofs: request.proofs } : {}),
         sender: request.from,
         sidecars,
-        signatures: request.signatures,
       })
     }
 
