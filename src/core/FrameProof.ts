@@ -145,26 +145,38 @@ export declare namespace assert {
  * followed by the signature of the 32-byte message and four zero bytes.
  *
  * ```ts twoslash
- * import { FrameProof, Hash, Hex, LeanSphincs, TxEnvelopeEip8141 } from 'ox'
+ * import {
+ *   FrameProof,
+ *   Hash,
+ *   Hex,
+ *   LeanSphincs,
+ *   TxEnvelopeEip8141
+ * } from 'ox'
  *
- * declare const envelope: TxEnvelopeEip8141.TxEnvelopeEip8141
- *
- * const { privateKey, publicKey } = LeanSphincs.createKeyPair()
+ * const { privateKey, publicKey } =
+ *   LeanSphincs.createKeyPair()
  * const key = Hash.keccak256(publicKey)
  *
  * // Sign over the placeholder proof of `FrameProof.from`.
  * const unsigned = TxEnvelopeEip8141.from({
- *   ...envelope,
- *   proofs: [FrameProof.from({ key, verifier: 'leanSphincs' })],
+ *   chainId: 1,
+ *   frames: [{ executionGas: 50_000n }],
+ *   proofs: [
+ *     FrameProof.from({ key, verifier: 'leanSphincs' })
+ *   ],
+ *   sender: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8'
  * })
  * const signature = LeanSphincs.sign({
- *   payload: Hex.concat(TxEnvelopeEip8141.getSignPayload(unsigned), '0x00000000'),
- *   privateKey,
+ *   payload: Hex.concat(
+ *     TxEnvelopeEip8141.getSignPayload(unsigned),
+ *     '0x00000000'
+ *   ),
+ *   privateKey
  * })
  * const proof = FrameProof.from({
  *   key,
  *   proof: Hex.concat(publicKey, signature),
- *   verifier: 'leanSphincs',
+ *   verifier: 'leanSphincs'
  * })
  * ```
  *
