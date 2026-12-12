@@ -31,6 +31,7 @@
     "bench": "vp test bench",
     "bench:comparison": "vp test bench --project core --no-file-parallelism src/benchmarks/*.bench.ts",
     "bench:engines": "node --import tsx ./scripts/bench:engines.ts",
+    "bench:leansphincs": "node --import tsx ./scripts/bench:leansphincs.ts",
     "test": "vp test",
     "test:cov": "vp test --coverage",
     "test:fuzz": "FUZZ=true vp test run --project fuzz",
@@ -169,6 +170,12 @@
       "limit": "64 kB"
     },
     {
+      "name": "import { engine } from 'ox/wasm/LeanSphincs'",
+      "path": "./dist/wasm/LeanSphincs.js",
+      "import": "{ engine }",
+      "limit": "16 kB"
+    },
+    {
       "name": "import { engine } from 'ox/wasm/MlDsa44'",
       "path": "./dist/wasm/MlDsa44.js",
       "import": "{ engine }",
@@ -197,7 +204,7 @@
   "name": "ox",
   "description": "Ethereum Standard Library",
   "type": "module",
-  "version": "1.10.2",
+  "version": "1.10.4",
   "main": "./dist/index.js",
   "sideEffects": false,
   "license": "MIT",
@@ -498,6 +505,11 @@
       "src": "./src/core/Kzg.ts",
       "types": "./dist/core/Kzg.d.ts",
       "default": "./dist/core/Kzg.js"
+    },
+    "./LeanSphincs": {
+      "src": "./src/core/LeanSphincs.ts",
+      "types": "./dist/core/LeanSphincs.d.ts",
+      "default": "./dist/core/LeanSphincs.js"
     },
     "./Log": {
       "src": "./src/core/Log.ts",
@@ -814,6 +826,11 @@
       "types": "./dist/node/Keystore.d.ts",
       "default": "./dist/node/Keystore.js"
     },
+    "./node/LeanSphincs": {
+      "src": "./src/node/LeanSphincs.ts",
+      "types": "./dist/node/LeanSphincs.d.ts",
+      "default": "./dist/node/LeanSphincs.js"
+    },
     "./node/Mnemonic": {
       "src": "./src/node/Mnemonic.ts",
       "types": "./dist/node/Mnemonic.d.ts",
@@ -1018,6 +1035,11 @@
       "src": "./src/wasm/Kzg.ts",
       "types": "./dist/wasm/Kzg.d.ts",
       "default": "./dist/wasm/Kzg.js"
+    },
+    "./wasm/LeanSphincs": {
+      "src": "./src/wasm/LeanSphincs.ts",
+      "types": "./dist/wasm/LeanSphincs.d.ts",
+      "default": "./dist/wasm/LeanSphincs.js"
     },
     "./wasm/MlDsa44": {
       "src": "./src/wasm/MlDsa44.ts",

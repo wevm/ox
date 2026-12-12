@@ -34,6 +34,7 @@ export type {
   Hash,
   HashState,
   Keystore,
+  LeanSphincs,
   MlDsa,
   Mnemonic,
   SlhDsa,
@@ -41,7 +42,9 @@ export type {
 } from '../core/Engine.js'
 
 /**
- * Compiles and installs every WASM implementation this entrypoint provides.
+ * Compiles and installs every WASM implementation this entrypoint provides,
+ * except `LeanSphincs`: its module needs WASM SIMD, which every other module
+ * runs without, so install it with `LeanSphincs.engine()`.
  *
  * Slot compilation starts concurrently. Nothing is installed until every slot
  * resolves successfully.
@@ -90,8 +93,8 @@ export declare namespace install {
 }
 
 /**
- * Compiles every WASM implementation this entrypoint provides, without
- * installing it.
+ * Compiles every WASM implementation this entrypoint provides, except
+ * `LeanSphincs`, without installing it.
  *
  * Reach for this where an engine has to exist as a value, such as a benchmark
  * or an [`Engine.with`](/api/Engine/with) scope. Use the individual module's

@@ -228,6 +228,10 @@ The theorem names below are relative to `OxProofs.`.
 - It matches the repo's `DeploylessVerifySig` byte for byte (solc 0.8.26, 200 runs, `paris`, no metadata).
 - It is not the ERC's reference `ValidateSigOffchain`. The shipped contract decodes the whole signature, adds a zero-address `ecrecover` check, and drops the try-prepare path.
 
+### leanSPHINCS: `../lean-sphincs/`
+
+leanSPHINCS is specified in Lean by ethereum/lean-sphincs, whose specification and proofs need Mathlib and VCVio. Its oracle and vectors live in their own package, `proofs/lean-sphincs`; see its README.
+
 ## Evidence that does not rely on the models
 
 | Check | Command or suite | Result |

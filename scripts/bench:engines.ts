@@ -23,6 +23,7 @@ import * as ed25519 from '../src/core/internal/ed25519.js'
 import * as engineContract from '../src/core/internal/engine.js'
 import * as hash from '../src/core/internal/hash.js'
 import * as keystore from '../src/core/internal/keystore.js'
+import * as leanSphincs from '../src/core/internal/leanSphincs.js'
 import * as mlDsa44 from '../src/core/internal/mlDsa44.js'
 import * as mlDsa65 from '../src/core/internal/mlDsa65.js'
 import * as mlDsa87 from '../src/core/internal/mlDsa87.js'
@@ -37,6 +38,7 @@ import * as x25519 from '../src/core/internal/x25519.js'
 import { engine as nodeEngine } from '../src/node/Engine.js'
 import { engine as wasmEngine } from '../src/wasm/Engine.js'
 import { engine as wasmKeystoreEngine } from '../src/wasm/Keystore.js'
+import { engine as wasmLeanSphincsEngine } from '../src/wasm/LeanSphincs.js'
 import { type Target, targets as wasmTargets } from '../wasm/targets.js'
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -162,6 +164,7 @@ const cTargetNames = new Set([
   'blake3',
   'crypto25519',
   'hashes',
+  'leansphincs',
   'mldsa44',
   'mldsa65',
   'mldsa87',
@@ -173,6 +176,7 @@ const cSourceOverrides = {
   'wasm/src/blake3.c': 'bench/native/blake3.c',
   'wasm/src/crypto25519.c': 'bench/native/crypto25519.c',
   'wasm/src/hashes.c': 'bench/native/hashes.c',
+  'wasm/src/leansphincs.c': 'bench/native/leansphincs.c',
   'wasm/src/mldsa44.c': 'bench/native/mldsa44.c',
   'wasm/src/mldsa65.c': 'bench/native/mldsa65.c',
   'wasm/src/mldsa87.c': 'bench/native/mldsa87.c',
@@ -520,6 +524,47 @@ async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
   keystore.scryptAsync(password, salt, scryptOptions),
 )
 
+const leanSphincsPrivateKey = bytes(32, 97)
+const leanSphincsPayload = bytes(36)
+const leanSphincsSigningKey = leanSphincs.getSigningKey(leanSphincsPrivateKey, {
+  b: 10,
+})
+const leanSphincsPublicKey = new Uint8Array([
+  ...leanSphincsSigningKey.subarray(32, 50),
+  ...leanSphincsSigningKey.subarray(82, 100),
+])
+const leanSphincsSignature = leanSphincs.sign(
+  leanSphincsPayload,
+  leanSphincsSigningKey,
+)
+
+sync(
+  'LeanSphincs',
+  'getSigningKey',
+  '32 B seed, standard',
+  () => leanSphincs.getSigningKey(leanSphincsPrivateKey, { b: 10 }),
+  { batch: 1, cKey: 'leansphincs.getSigningKey:32' },
+)
+sync(
+  'LeanSphincs',
+  'sign',
+  '36 B payload',
+  () => leanSphincs.sign(leanSphincsPayload, leanSphincsSigningKey),
+  { batch: 1, cKey: 'leansphincs.sign:36' },
+)
+sync(
+  'LeanSphincs',
+  'verify',
+  '36 B payload',
+  () =>
+    leanSphincs.verify(
+      leanSphincsSignature,
+      leanSphincsPayload,
+      leanSphincsPublicKey,
+    ),
+  { cKey: 'leansphincs.verify:36' },
+)
+
 for (const [slot, mlDsa, key] of [
   ['MlDsa44', mlDsa44, 'mldsa44'],
   ['MlDsa65', mlDsa65, 'mldsa65'],
@@ -723,13 +768,15 @@ for (const [slot, primitives] of Object.entries(engineContract.primitives))
 
 // Node before 24.8 has no SLH-DSA, so its rows then report `n/a`.
 const node = await nodeEngine()
-const [wasmAggregate, wasmKeystore] = await Promise.all([
+const [wasmAggregate, wasmKeystore, wasmLeanSphincs] = await Promise.all([
   wasmEngine(),
   wasmKeystoreEngine(),
+  wasmLeanSphincsEngine(),
 ])
 const wasm = {
   ...wasmAggregate,
   Keystore: wasmKeystore,
+  LeanSphincs: wasmLeanSphincs,
 }
 const cRows = c()
 for (const benchmark of benchmarks) {
