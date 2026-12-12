@@ -97,6 +97,7 @@ These refine the [Uphill rules](.agents/uphill/rules.md), which hold the rest, s
 - **Modelled modules carry their proofs** -- `proofs/lean/README.md` lists every Ox module with a Lean model. Changing the behaviour of a modelled module means updating its model in the same change, then running `pnpm proofs:lean` (builds every proof, runs the axiom audit, regenerates `test/vectors/lean/`), and committing the regenerated vectors. A refactor that keeps behaviour must still pass the model's vector suite (`*.lean.vectors.test.ts`) unchanged.
 - **Models transcribe the standard, not Ox** -- write the spec side from the EIP, Yellow Paper, execution-specs, Solidity ABI spec, or FIPS text and cite it; model Ox's own algorithm separately and prove the two agree. A theorem that only restates Ox's code checks nothing.
 - **No trust holes** -- no `sorry`, no `native_decide`, no new axioms; `Audit.lean` fails otherwise. `bv_decide` is allowed only for fixed-width equivalences, and the audit lists those theorems. Do not add Mathlib.
+- **`proofs/lean-sphincs` is the Mathlib exception** -- it compiles ethereum/lean-sphincs's `Scheme/Spec.lean` into the oracle behind `test/vectors/lean-sphincs`, and that Spec needs Mathlib and VCVio. Keep it a separate Lake package outside `proofs/lean`, which stays Mathlib-free, and out of CI, which runs only the committed vectors. Do not import it from `proofs/lean`.
 - **Toolchains live under `$HOME`** -- Lean through elan (`proofs/lean/lean-toolchain` pins it); `proofs/lean/README.md` gives the install steps.
 
 ## Workflow Conventions

@@ -159,6 +159,48 @@ export type Eddsa = {
 }
 
 /**
+ * leanSPHINCS hash-based signatures. Used by the `LeanSphincs` slot.
+ *
+ * Private keys cross this boundary as the 32-byte seed `S`, and signers take a
+ * signing key: the seed with the kept part of the top tree, as
+ * `getSigningKey` serializes it. Payloads are 36 bytes, and the caller checks
+ * every length before calling.
+ *
+ * @internal
+ */
+export type LeanSphincs = {
+  /**
+   * Builds the signing key of a 32-byte seed that keeps the first `2^b`
+   * leaves of the top tree. Its bytes 32 to 50 and 82 to 100 are the public
+   * key `P ‖ root`.
+   */
+  getSigningKey?:
+    | ((
+        privateKey: Uint8Array,
+        options: {
+          /**
+           * The height of the kept top tree, from 0 to 18: 10 for the
+           * `standard` profile and 18 for `automated`.
+           */
+          b: number
+        },
+      ) => Uint8Array)
+    | undefined
+  /** Signs a 36-byte payload with a signing key, deterministically. */
+  sign?:
+    | ((payload: Uint8Array, signingKey: Uint8Array) => Uint8Array)
+    | undefined
+  /** Verifies a signature of a 36-byte payload. */
+  verify?:
+    | ((
+        signature: Uint8Array,
+        payload: Uint8Array,
+        publicKey: Uint8Array,
+      ) => boolean)
+    | undefined
+}
+
+/**
  * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`,
  * `MlDsa65`, and `MlDsa87` slots.
  *
@@ -430,6 +472,8 @@ export type Engine = {
   Hash?: Hash | undefined
   /** Implementation for [`Keystore`](/api/Keystore). */
   Keystore?: Keystore | undefined
+  /** Implementation for [`LeanSphincs`](/api/LeanSphincs). */
+  LeanSphincs?: LeanSphincs | undefined
   /** Implementation for [`MlDsa44`](/api/MlDsa44). */
   MlDsa44?: MlDsa | undefined
   /** Implementation for [`MlDsa65`](/api/MlDsa65). */
@@ -477,6 +521,7 @@ export const slots = [
   'Ed25519',
   'Hash',
   'Keystore',
+  'LeanSphincs',
   'MlDsa44',
   'MlDsa65',
   'MlDsa87',
@@ -531,6 +576,7 @@ export const primitives = {
     'scrypt',
     'scryptAsync',
   ],
+  LeanSphincs: ['getSigningKey', 'sign', 'verify'],
   MlDsa44: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   MlDsa65: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   MlDsa87: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],

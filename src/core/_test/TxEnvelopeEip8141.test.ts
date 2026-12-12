@@ -7,6 +7,7 @@ import {
   FrameProof,
   Hash,
   Hex,
+  LeanSphincs,
   P256,
   Rlp,
   RpcTransport,
@@ -355,17 +356,17 @@ describe('assert', () => {
     }
     // 12000 + 2 * 475 intrinsic; the claim's 20 non-zero bytes cost 16 gas and
     // its 44 zero bytes 4; every proof byte costs 16.
-    const intrinsic = 12_950n + 20n * 16n + 44n * 4n + 7740n * 16n
+    const intrinsic = 12_950n + 20n * 16n + 44n * 4n + 5682n * 16n
     expect(
       TxEnvelopeEip8141.validate({
         ...envelope,
-        frames: frames(16_777_216n - intrinsic - 13_300n),
+        frames: frames(16_777_216n - intrinsic - 21_300n),
       }),
     ).toBe(true)
     expect(
       TxEnvelopeEip8141.validate({
         ...envelope,
-        frames: frames(16_777_216n - intrinsic - 13_300n + 1n),
+        frames: frames(16_777_216n - intrinsic - 21_300n + 1n),
       }),
     ).toBe(false)
   })
@@ -1354,6 +1355,140 @@ describe('serialize', () => {
           }),
         ),
       ).toBe(before + 1n)
+    })
+
+    describe('leanSPHINCS', () => {
+      // The genesis account approves when
+      // HASCLAIM(LEANSPHINCS_VERIFIER, keccak256(publicKey), sigHash) holds.
+      const sender = '0x1ea5000000000000000000000000000000000001'
+      const privateKey = accounts[0].privateKey
+      const publicKey = LeanSphincs.getPublicKey({ privateKey })
+      const key = Hash.keccak256(publicKey)
+
+      async function prepare() {
+        const envelope = TxEnvelopeEip8141.from({
+          chainId: 8141,
+          proofs: [FrameProof.from({ key, verifier: 'leanSphincs' })],
+          frames: [
+            Frame.from({
+              executionGas: 50_000n,
+              flags: 'approveExecutionAndPayment',
+              mode: 'verify',
+            }),
+            Frame.from({
+              executionGas: 50_000n,
+              mode: 'sender',
+              to: accounts[1].address,
+              value: 1n,
+            }),
+          ],
+          maxFee: 10_000_000_000_000_000n,
+          maxPriorityFeePerGas: 1_000_000_000n,
+          nonceKeys: [],
+          nonce: BigInt(
+            await rpc.request({
+              method: 'eth_getTransactionCount',
+              params: [sender, 'latest'],
+            }),
+          ),
+          sender,
+        })
+        // The verifier signs the 32-byte message followed by four zero bytes.
+        const signature = LeanSphincs.sign({
+          payload: Hex.concat(
+            TxEnvelopeEip8141.getSignPayload(envelope),
+            '0x00000000',
+          ),
+          privateKey,
+        })
+        return { envelope, signature }
+      }
+
+      test('authorizes through a protocol verifier claim', async () => {
+        const { envelope, signature } = await prepare()
+        const before = BigInt(
+          await rpc.request({
+            method: 'eth_getBalance',
+            params: [accounts[1].address, 'latest'],
+          }),
+        )
+        const signed = TxEnvelopeEip8141.from({
+          ...envelope,
+          proofs: [
+            FrameProof.from({
+              key,
+              proof: Hex.concat(publicKey, signature),
+              verifier: 'leanSphincs',
+            }),
+          ],
+        })
+
+        const hash = await rpc.request({
+          method: 'eth_sendRawTransaction',
+          params: [TxEnvelopeEip8141.serialize(signed)],
+        })
+
+        expect(hash).toBe(TxEnvelopeEip8141.hash(signed))
+        await expect
+          .poll(
+            () =>
+              rpc.request({
+                method: 'eth_getTransactionReceipt',
+                params: [hash],
+              }),
+            { timeout: 30_000 },
+          )
+          .not.toBeNull()
+        const receipt = TransactionReceipt.fromRpc(
+          await rpc.request({
+            method: 'eth_getTransactionReceipt',
+            params: [hash],
+          }),
+        )!
+        expect(receipt.frameReceipts!.map((frame) => frame.status)).toEqual([
+          'success',
+          'success',
+          'success',
+        ])
+        expect(
+          BigInt(
+            await rpc.request({
+              method: 'eth_getBalance',
+              params: [accounts[1].address, 'latest'],
+            }),
+          ),
+        ).toBe(before + 1n)
+      })
+
+      test('rejects the message padded at the front', async () => {
+        const { envelope } = await prepare()
+        const signature = LeanSphincs.sign({
+          payload: Hex.concat(
+            '0x00000000',
+            TxEnvelopeEip8141.getSignPayload(envelope),
+          ),
+          privateKey,
+        })
+        const signed = TxEnvelopeEip8141.from({
+          ...envelope,
+          proofs: [
+            FrameProof.from({
+              key,
+              proof: Hex.concat(publicKey, signature),
+              verifier: 'leanSphincs',
+            }),
+          ],
+        })
+
+        await expect(
+          rpc.request({
+            method: 'eth_sendRawTransaction',
+            params: [TxEnvelopeEip8141.serialize(signed)],
+          }),
+        ).rejects.toThrowErrorMatchingInlineSnapshot(
+          `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        )
+      })
     })
   })
 

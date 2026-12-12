@@ -1,5 +1,31 @@
 # ox
 
+## 1.10.4
+
+### Patch Changes
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Hardened the experimental `LeanSphincs` engines, which now wipe secret WOTS chain values from the stack, read each seed, payload and signing-key profile once even when another thread writes them, reject non-integer heights in the `ox/node` binding, and keep no shared dispatch state across worker threads.
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Removed the experimental `LeanSphincs` slot from `Engine.install` and `Engine.engine` in `ox/wasm`, since it alone needs WASM SIMD, so install it with `LeanSphincs.engine()` instead.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.validateMessage` to return `false` when the message `uri` or a resource is not an RFC 3986 URI, or when `issuedAt` is not a valid date.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `TypedData.assert`, `TypedData.validate`, and the `TypedData` hashing functions to strip array suffixes from a type in time linear in the length of the type.
+
+## 1.10.3
+
+### Patch Changes
+
+- [#797](https://github.com/wevm/ox/pull/797) [`4edcdfa`](https://github.com/wevm/ox/commit/4edcdfa7c431bcc26de9ac480de6d432e4b5cd53) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Aligned EIP-8141 frame transactions with bogota-devnet-2: `Frame.modes.assert` (`3`) adds the EIP-7906 `ASSERT` mode, which must form a trailing suffix and cannot join or follow an atomic batch, and `TxEnvelopeEip8141` always uses the EIP-8250 encoding, so omitted `nonceKeys` encode and decode as `[]` and the seven-field encoding is rejected.
+
+  ```diff
+   const envelope = TxEnvelopeEip8141.from({ chainId, frames, sender })
+  -TxEnvelopeEip8141.serialize(envelope) // [chainId, nonce, sender, …]
+  +TxEnvelopeEip8141.serialize(envelope) // [chainId, [], nonce, sender, …]
+  ```
+
+- [#759](https://github.com/wevm/ox/pull/759) [`b018c11`](https://github.com/wevm/ox/commit/b018c112db84a1f0c15a10e770adb55abda59f50) Thanks [@jxom](https://github.com/jxom)! - Added experimental `LeanSphincs`, the leanSPHINCS post-quantum signature scheme of ethereum/lean-sphincs, with a WASM SIMD engine in `ox/wasm` and a native engine in `ox/node`, checked against its Lean specification and not yet for production use.
+
 ## 1.10.2
 
 ### Patch Changes
