@@ -275,6 +275,11 @@ describe('toRpc', () => {
           to: '0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad',
           value: 700000000000000000n,
         },
+        {
+          data: '0x',
+          to: '0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad',
+          value: 0n,
+        },
       ],
       chainId: 1,
       data: undefined,
@@ -308,6 +313,11 @@ describe('toRpc', () => {
             "data": "0xdeadbeef",
             "to": "0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad",
             "value": "0x9b6e64a8ec60000",
+          },
+          {
+            "data": "0x",
+            "to": "0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad",
+            "value": "0x0",
           },
         ],
         "chainId": "0x1",
