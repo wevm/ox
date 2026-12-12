@@ -48,6 +48,7 @@ test('exports', () => {
       "Json",
       "Keystore",
       "Kzg",
+      "LeanSphincs",
       "Log",
       "Mnemonic",
       "P256",

@@ -917,7 +917,7 @@ export declare namespace encodeField {
     | Errors.GlobalErrorType
 }
 
-const arraySuffixRegex = /(\[[0-9]*\])+$/
+const digitsRegex = /^[0-9]*$/
 const structNameRegex = /^[A-Za-z0-9_$:]+$/
 const solidityTypeNameRegex = /^(u?int|bytes)[0-9]*$/
 
@@ -930,7 +930,7 @@ export function findTypeDependencies(
   results: Set<string> = new Set(),
 ): Set<string> {
   const { primaryType: primaryType_, types } = value
-  const primaryType = primaryType_.replace(arraySuffixRegex, '')
+  const primaryType = stripArraySuffix(primaryType_)
   if (
     results.has(primaryType) ||
     !Object.hasOwn(types, primaryType) ||
@@ -950,9 +950,26 @@ export declare namespace findTypeDependencies {
   type ErrorType = Errors.GlobalErrorType
 }
 
+/**
+ * Removes every trailing array suffix (`[]` or `[N]`) from a type, so
+ * `Foo[2][]` becomes `Foo`. Scans backward from the end, which stays linear in
+ * the length of the type.
+ *
+ * @internal
+ */
+function stripArraySuffix(type: string) {
+  let end = type.length
+  while (type[end - 1] === ']') {
+    const start = type.lastIndexOf('[', end - 2)
+    if (start === -1 || !digitsRegex.test(type.slice(start + 1, end - 1))) break
+    end = start
+  }
+  return type.slice(0, end)
+}
+
 /** @internal */
 function validateField(type: string, types: TypedData) {
-  const baseType = type.replace(arraySuffixRegex, '')
+  const baseType = stripArraySuffix(type)
   if (baseType === 'int' || baseType === 'uint')
     throw new InvalidTypeError({ type })
   // A field type must be a struct defined in `types` or an EIP-712 atomic or

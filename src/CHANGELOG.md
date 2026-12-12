@@ -1,5 +1,27 @@
 # ox
 
+## 0.16.6
+
+### Patch Changes
+
+- [#765](https://github.com/wevm/ox/pull/765) [`c8e2545`](https://github.com/wevm/ox/commit/c8e254572625279f94357da2c3d22efac3750bf8) Thanks [@jxom](https://github.com/jxom)! - Added experimental `LeanSphincs`, the leanSPHINCS post-quantum signature scheme, with WASM (`ox/wasm`) and native Node (`ox/node`) implementations, not yet for production use.
+
+- [#801](https://github.com/wevm/ox/pull/801) [`ca6458d`](https://github.com/wevm/ox/commit/ca6458d70cd32df478118585624aa46ad95b2802) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.parseMessage` to parse only RFC 3339 date-times, and `Siwe.validateMessage` to return `false` when the message `uri` or a resource is not an RFC 3986 URI, or when `issuedAt`, `expirationTime`, `notBefore`, or `time` is not a valid date.
+
+- [#801](https://github.com/wevm/ox/pull/801) [`ca6458d`](https://github.com/wevm/ox/commit/ca6458d70cd32df478118585624aa46ad95b2802) Thanks [@jxom](https://github.com/jxom)! - Fixed `TypedData.assert`, `TypedData.validate`, and the `TypedData` hashing functions to strip array suffixes from a type in time linear in the length of the type.
+
+## 0.16.5
+
+### Patch Changes
+
+- [#796](https://github.com/wevm/ox/pull/796) [`47652bc`](https://github.com/wevm/ox/commit/47652bccdd77e6dbf6663c626e027aa377f8fb68) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Aligned EIP-8141 frame transactions with bogota-devnet-2: `Frame.modes.assert` (`3`) adds the EIP-7906 `ASSERT` mode, which must form a trailing suffix and cannot join or follow an atomic batch, and `TxEnvelopeEip8141` always uses the EIP-8250 encoding, so omitted `nonceKeys` encode and decode as `[]` and the seven-field encoding is rejected.
+
+  ```diff
+   const envelope = TxEnvelopeEip8141.from({ chainId, frames, sender })
+  -TxEnvelopeEip8141.serialize(envelope) // [chainId, nonce, sender, …]
+  +TxEnvelopeEip8141.serialize(envelope) // [chainId, [], nonce, sender, …]
+  ```
+
 ## 0.16.4
 
 ### Patch Changes
