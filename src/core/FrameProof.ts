@@ -19,7 +19,7 @@ export type FrameProof<bigintType = bigint> = {
    * @default 0n
    */
   executionGas?: bigintType | undefined
-  /** The 32-byte key that authorizes `message`: a public key, or a left-padded address. */
+  /** The 32-byte key that authorizes `message`: a left-padded address, or a public key hash. */
   key: Hex.Hex
   /** The 32-byte message. Omit to claim the transaction's signature hash. */
   message?: Hex.Hex | undefined
@@ -47,14 +47,17 @@ export type Verifier = keyof typeof verifiers
  * access charge for the verifier plus its verification cost.
  */
 export const verifierGas = {
-  leanSphincs: 13_300n,
+  leanSphincs: 21_300n,
   p256: 7_000n,
   secp256k1: 3_100n,
 } as const satisfies Record<Verifier, bigint>
 
-/** Proof byte length of each protocol verifier. */
+/**
+ * Proof byte length of each protocol verifier. A leanSPHINCS proof is the
+ * 36-byte public key followed by the 5646-byte signature.
+ */
 export const verifierProofSize = {
-  leanSphincs: 7740,
+  leanSphincs: 5682,
   p256: 128,
   secp256k1: 65,
 } as const satisfies Record<Verifier, number>
@@ -137,15 +140,31 @@ export declare namespace assert {
  * @example
  * ### leanSPHINCS
  *
- * Prove a leanSPHINCS signature over the signature hash.
+ * Prove a leanSPHINCS signature over the signature hash. The key is the
+ * Keccak-256 hash of the 36-byte public key, and the proof is the public key
+ * followed by the signature of the 32-byte message and four zero bytes.
  *
  * ```ts twoslash
- * import { FrameProof, Hex } from 'ox'
+ * import { FrameProof, Hash, Hex, LeanSphincs, TxEnvelopeEip8141 } from 'ox'
  *
- * const publicKey = Hex.random(32) // a 32-byte leanSPHINCS public key
+ * declare const envelope: TxEnvelopeEip8141.TxEnvelopeEip8141
+ *
+ * const { privateKey, publicKey } = LeanSphincs.createKeyPair()
+ * const key = Hash.keccak256(publicKey)
+ *
+ * // Sign over the placeholder proof of `FrameProof.from`.
+ * const unsigned = TxEnvelopeEip8141.from({
+ *   ...envelope,
+ *   proofs: [FrameProof.from({ key, verifier: 'leanSphincs' })],
+ * })
+ * const signature = LeanSphincs.sign({
+ *   payload: Hex.concat(TxEnvelopeEip8141.getSignPayload(unsigned), '0x00000000'),
+ *   privateKey,
+ * })
  * const proof = FrameProof.from({
- *   key: publicKey,
- *   verifier: 'leanSphincs'
+ *   key,
+ *   proof: Hex.concat(publicKey, signature),
+ *   verifier: 'leanSphincs',
  * })
  * ```
  *
@@ -178,7 +197,7 @@ export declare namespace from {
   type Options = {
     /** Execution gas budget. Defaults to {@link ox#FrameProof.verifierGas} for protocol verifiers. */
     executionGas?: bigint | undefined
-    /** The key that authorizes `message`: a public key or an address, left-padded to 32 bytes. */
+    /** The key that authorizes `message`: an address or a public key hash, left-padded to 32 bytes. */
     key: Hex.Hex
     /** The message, left-padded to 32 bytes. Omit to claim the transaction's signature hash. */
     message?: Hex.Hex | undefined
