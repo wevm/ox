@@ -24,7 +24,7 @@ describe('from', () => {
   test.each([
     ['secp256k1', 3_100n, 65],
     ['p256', 7_000n, 128],
-    ['leanSphincs', 13_300n, 7740],
+    ['leanSphincs', 21_300n, 5682],
   ] as const)('sizes the %s placeholder and gas', (verifier, gas, size) => {
     const proof = FrameProof.from({ key, verifier })
     expect(proof.executionGas).toBe(gas)
@@ -51,7 +51,7 @@ describe('from', () => {
         verifier: '0x00000000000000000000000000000000000081A3',
       }),
     ).toMatchObject({
-      executionGas: 13_300n,
+      executionGas: 21_300n,
       verifier: FrameProof.verifiers.leanSphincs,
     })
   })
