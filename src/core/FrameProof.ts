@@ -35,7 +35,6 @@ export const mode = 3
 /** Claim-only protocol verifier addresses. Provisional devnet assignments. */
 export const verifiers = {
   leanSphincs: '0x00000000000000000000000000000000000081a3',
-  p256: '0x00000000000000000000000000000000000081a2',
   secp256k1: '0x00000000000000000000000000000000000081a1',
 } as const
 
@@ -48,7 +47,6 @@ export type Verifier = keyof typeof verifiers
  */
 export const verifierGas = {
   leanSphincs: 21_300n,
-  p256: 7_000n,
   secp256k1: 3_100n,
 } as const satisfies Record<Verifier, bigint>
 
@@ -58,7 +56,6 @@ export const verifierGas = {
  */
 export const verifierProofSize = {
   leanSphincs: 5682,
-  p256: 128,
   secp256k1: 65,
 } as const satisfies Record<Verifier, number>
 

@@ -23,7 +23,6 @@ describe('from', () => {
 
   test.each([
     ['secp256k1', 3_100n, 65],
-    ['p256', 7_000n, 128],
     ['leanSphincs', 21_300n, 5682],
   ] as const)('sizes the %s placeholder and gas', (verifier, gas, size) => {
     const proof = FrameProof.from({ key, verifier })
@@ -61,7 +60,7 @@ describe('assert', () => {
   const proof = {
     key: paddedKey,
     proof: '0x',
-    verifier: FrameProof.verifiers.p256,
+    verifier: '0x00000000000000000000000000000000000000aa',
   } as const
 
   test.each([
@@ -89,14 +88,15 @@ describe('tuple', () => {
     const proof = FrameProof.from({
       key,
       message: '0xab',
+      executionGas: 7_000n,
       proof: '0xc0ffee',
-      verifier: 'p256',
+      verifier: '0x00000000000000000000000000000000000000aa',
     })
     const tuple = FrameProof.toTuple(proof)
     expect(tuple).toEqual([
       '0x03',
       '0x',
-      FrameProof.verifiers.p256,
+      '0x00000000000000000000000000000000000000aa',
       ['0x1b58', '0x'],
       '0x',
       `${paddedKey}${'00'.repeat(31)}abc0ffee`,

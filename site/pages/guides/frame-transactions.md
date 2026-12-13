@@ -122,8 +122,7 @@ those of frame receipts, count the proof frames first. An account without code a
 when the transaction proves a `secp256k1` claim for its address over the signature hash.
 
 `FrameProof.from` targets a protocol verifier by name: `'secp256k1'` (key: signer
-address, proof: `v || r || s`), `'p256'` (key: public key address, proof:
-`r || s || x || y`), or `'leanSphincs'` (key: `keccak256` of the 36-byte public key,
+address, proof: `v || r || s`) or `'leanSphincs'` (key: `keccak256` of the 36-byte public key,
 proof: public key `||` 5646-byte signature of the message followed by four zero bytes).
 It defaults `executionGas` to the verifier's cost and `proof` to a zero placeholder of
 the right length. Pass an address to use a contract verifier instead.
