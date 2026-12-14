@@ -459,8 +459,8 @@ struct leansphincs_context {
     uint8_t public_key[40];
     uint8_t payload[40];
     // The signing key of the standard profile.
-    uint8_t signing_key[37091];
-    uint8_t keygen_output[37091];
+    uint8_t signing_key[41245];
+    uint8_t keygen_output[41245];
     uint8_t signature[6772];
     uint8_t output[6772];
     int valid;

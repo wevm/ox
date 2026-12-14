@@ -530,7 +530,7 @@ const leanSphincsSigningKey = leanSphincs.getSigningKey(leanSphincsPrivateKey, {
   b: 10,
 })
 const leanSphincsPublicKey = new Uint8Array([
-  ...leanSphincsSigningKey.subarray(32, 50),
+  ...leanSphincsSigningKey.subarray(32, 52),
   ...leanSphincsSigningKey.subarray(84, 104),
 ])
 const leanSphincsSignature = leanSphincs.sign(

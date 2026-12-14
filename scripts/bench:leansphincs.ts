@@ -80,7 +80,7 @@ type Slot = typeof internal
 function ox(name: string, build: string, slot: Slot): Column {
   const signingKey = slot.getSigningKey(seed, { b: 10 })
   const publicKey = new Uint8Array([
-    ...signingKey.subarray(32, 50),
+    ...signingKey.subarray(32, 52),
     ...signingKey.subarray(84, 104),
   ])
   const signature = slot.sign(payload, signingKey)
