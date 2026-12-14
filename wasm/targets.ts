@@ -194,8 +194,8 @@ export const targets = [
     cflags: ['-msimd128'],
     initialMemory: 262_144,
     maxBytes: 32_768,
-    // An automated signing key is 9,437,267 bytes.
-    maxMemory: 16_777_216,
+    // An automated signing key is 41,943,125 bytes.
+    maxMemory: 67_108_864,
     name: 'leansphincs',
     out: 'src/wasm/internal/leansphincs.wasm.ts',
     sources: ['wasm/src/leansphincs.c', 'wasm/src/ox_rt.c'],
