@@ -3501,3 +3501,62 @@ describe('configurable vectors', () => {
     expect(SignatureEnvelope.deserialize(serialized).type).toBe('secp256k1')
   })
 })
+
+test('normalizes owner approvals inside a keychain without changing the signer', () => {
+  const high = SignatureEnvelope.from({
+    r: 1n,
+    s: 0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140n,
+    yParity: 0,
+  })
+  const account = '0x1111111111111111111111111111111111111111'
+  const input: SignatureEnvelope.Keychain = {
+    inner: {
+      account,
+      config: {
+        owners: [{ owner: account, weight: 1 }],
+        salt: Hex.padLeft('0x00', 32),
+        threshold: 1,
+        version: 0n,
+      },
+      signatures: [high],
+      type: 'configurable',
+    },
+    type: 'keychain',
+    userAddress: account,
+  }
+  const output = SignatureEnvelope.toLowS(input)
+  expect(SignatureEnvelope.isLowS(input)).toBe(false)
+  expect(SignatureEnvelope.isLowS(output)).toBe(true)
+  if (output.inner.type !== 'configurable')
+    throw new Error('Expected configurable')
+  expect(output.inner.signatures[0]?.signature).toEqual({
+    r: 1n,
+    s: 1n,
+    yParity: 1,
+  })
+  expect(SignatureEnvelope.toLowS(output)).toBe(output)
+})
+
+test('normalizes P256 and WebAuthn with the P256 order', () => {
+  const signature = {
+    r: 1n,
+    s: 0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550n,
+  } as const
+  for (const envelope of [
+    { prehash: true, publicKey, signature, type: 'p256' },
+    {
+      metadata: { authenticatorData: '0x', clientDataJSON: '{}' },
+      publicKey,
+      signature,
+      type: 'webAuthn',
+    },
+  ] as const) {
+    expect(SignatureEnvelope.toLowS(envelope)).toEqual({
+      ...envelope,
+      signature: {
+        r: 1n,
+        s: 1n,
+      },
+    })
+  }
+})
