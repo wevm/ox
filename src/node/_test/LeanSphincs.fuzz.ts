@@ -82,7 +82,7 @@ const vector = (
 describe('LeanSphincs', () => {
   test.prop(
     {
-      payload: fc.uint8Array({ maxLength: 36, minLength: 36 }),
+      payload: fc.uint8Array({ maxLength: 40, minLength: 40 }),
       seed: fc.uint8Array({ maxLength: 32, minLength: 32 }),
     },
     // The TypeScript default takes about a second per key, so it signs with
@@ -94,7 +94,7 @@ describe('LeanSphincs', () => {
     const signingKey = engines.wasm.getSigningKey(seed, { b: 10 })
     expect(engines.node.getSigningKey(seed, { b: 10 })).toEqual(signingKey)
     expect(
-      hex(signingKey.subarray(32, 50)) + hex(signingKey.subarray(82, 100)),
+      hex(signingKey.subarray(32, 52)) + hex(signingKey.subarray(84, 104)),
     ).toBe(publicKey)
     for (const engine of Object.values(engines))
       expect(hex(engine.sign(payload, signingKey))).toBe(signature)

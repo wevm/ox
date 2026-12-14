@@ -13,7 +13,7 @@ import * as internal from '../internal/leanSphincs.js'
  *
  * - keys of the standard profile and of `b = 4` and `b = 7`, with their
  *   signatures, all computed by the Spec;
- * - an automated key (`b = 18`) computed by leansphincs-rs, too slow for the
+ * - an automated key (`b = 20`) computed by leansphincs-rs, too slow for the
  *   Spec, whose signature the Spec verified;
  * - the Spec's verdict on each signature with one bit flipped per region, on
  *   another payload and public key, and at the wrong length.
@@ -95,8 +95,8 @@ for (const [name, engine] of Object.entries(engines)) {
           expect(
             Hex.fromBytes(
               Bytes.concat(
-                signingKey.subarray(32, 50),
-                signingKey.subarray(82, 100),
+                signingKey.subarray(32, 52),
+                signingKey.subarray(84, 104),
               ),
             ),
           ).toBe(`0x${key.publicKey}`)
@@ -149,11 +149,11 @@ test('the vectors include the known answer of `formal/Tests/Spec.lean`', () => {
   const key = vectors.keys[0]!
   expect({
     publicKey: key.publicKey,
-    signature: key.signatures[0]!.signature.slice(0, 36),
+    signature: key.signatures[0]!.signature.slice(0, 40),
   }).toMatchInlineSnapshot(`
     {
-      "publicKey": "44912ee3d24337b15f6a4a72f5a7660a52498f47d487be44cb276ae40de787f98b48a2d3",
-      "signature": "7ae0291285c9a798a61f90bf65f48c9ad08f",
+      "publicKey": "4b63438300850703518aa350eae47e8f786ec3f6759fa3bee2fadfab29a18c6a067d5ec9a48c4e48",
+      "signature": "c469a3c866d8b9174ff3d1bebc9a4e63aaff46c9",
     }
   `)
 })
