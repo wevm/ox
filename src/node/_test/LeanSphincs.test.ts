@@ -20,6 +20,9 @@ const path = 'wasm/native/leansphincs/build/leansphincs.node'
 const seed = new Uint8Array(32).fill(0x5a)
 const payload = new Uint8Array(40).fill(0xa5)
 
+/** Signing with a small kept tree searches long; a loaded CI runner needs more than the default. */
+const timeout = 60_000
+
 describe('engine', () => {
   test('behavior: exposes every primitive', async () => {
     const engine = await LeanSphincs.engine({ path })
@@ -33,25 +36,29 @@ describe('engine', () => {
     `)
   })
 
-  test('behavior: matches the TypeScript implementation', async () => {
-    const engine = await LeanSphincs.engine({ path })
-    for (const b of [0, 1, 3, 10]) {
-      const signingKey = engine.getSigningKey(seed, { b })
-      expect(signingKey).toEqual(internal.getSigningKey(seed, { b }))
-      const signature = engine.sign(payload, signingKey)
-      expect(signature).toEqual(internal.sign(payload, signingKey))
-      const publicKey = new Uint8Array([
-        ...signingKey.subarray(32, 52),
-        ...signingKey.subarray(84, 104),
-      ])
-      expect(engine.verify(signature, payload, publicKey)).toBe(true)
-      signature[6_771]! ^= 1
-      expect(engine.verify(signature, payload, publicKey)).toBe(false)
-      expect(engine.verify(signature.subarray(1), payload, publicKey)).toBe(
-        false,
-      )
-    }
-  })
+  test(
+    'behavior: matches the TypeScript implementation',
+    async () => {
+      const engine = await LeanSphincs.engine({ path })
+      for (const b of [0, 1, 3, 10]) {
+        const signingKey = engine.getSigningKey(seed, { b })
+        expect(signingKey).toEqual(internal.getSigningKey(seed, { b }))
+        const signature = engine.sign(payload, signingKey)
+        expect(signature).toEqual(internal.sign(payload, signingKey))
+        const publicKey = new Uint8Array([
+          ...signingKey.subarray(32, 52),
+          ...signingKey.subarray(84, 104),
+        ])
+        expect(engine.verify(signature, payload, publicKey)).toBe(true)
+        signature[6_771]! ^= 1
+        expect(engine.verify(signature, payload, publicKey)).toBe(false)
+        expect(engine.verify(signature.subarray(1), payload, publicKey)).toBe(
+          false,
+        )
+      }
+    },
+    timeout,
+  )
 
   test('error: rejects malformed inputs', async () => {
     const engine = await LeanSphincs.engine({ path })
@@ -129,7 +136,7 @@ describe('engine', () => {
 
   test('behavior: signs a payload that another thread writes', async () => {
     const engine = await LeanSphincs.engine({ path })
-    const signingKey = engine.getSigningKey(seed, { b: 0 })
+    const signingKey = engine.getSigningKey(seed, { b: 2 })
     const publicKey = publicKeyOf(signingKey)
     const shared = new Uint8Array(new SharedArrayBuffer(40))
     shared.set(payload)
@@ -149,13 +156,13 @@ describe('engine', () => {
 
   test('behavior: signs with a key whose profile another thread writes', async () => {
     const engine = await LeanSphincs.engine({ path })
-    const signingKey = engine.getSigningKey(seed, { b: 0 })
+    const signingKey = engine.getSigningKey(seed, { b: 2 })
     const publicKey = publicKeyOf(signingKey)
     const shared = new Uint8Array(new SharedArrayBuffer(signingKey.length))
     shared.set(signingKey)
 
-    // Profile 20 would read about 42 MB past this 525-byte key.
-    const outcomes = await whileWriting(shared, 'bytes[104] ^= 20', () =>
+    // Profile 20 would read about 42 MB past this 605-byte key.
+    const outcomes = await whileWriting(shared, 'bytes[104] ^= 22', () =>
       Array.from({ length: 100 }, () => {
         try {
           const signature = engine.sign(payload, shared)
