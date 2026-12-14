@@ -767,6 +767,21 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: uppercase selector', () => {
+    const abi = Abi.from(['error Unauthorized(address account)'])
+    expect([
+      AbiError.fromAbi(abi, '0x8E4A23D6').name,
+      AbiError.fromAbi([], '0x08C379A0').name,
+      AbiError.fromAbi([], '0x4E487B71').name,
+    ]).toMatchInlineSnapshot(`
+      [
+        "Unauthorized",
+        "Error",
+        "Panic",
+      ]
+    `)
+  })
+
   test('default', () => {
     expect(AbiError.fromAbi(seaportContractConfig.abi, 'BadSignatureV'))
       .toMatchInlineSnapshot(`

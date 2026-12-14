@@ -598,9 +598,11 @@ export function decode(
   // holds the selector of the overload that was emitted. Anonymous overloads
   // omit the selector topic, so they are never matched by it.
   const { overloads } = abiEvent_ as AbiEvent
+  // Hex is case-insensitive. Selectors are lowercase.
+  const selector = topics[0]?.toLowerCase()
   const matches = overloads
     ? [abiEvent_, ...overloads].filter(
-        (item) => item.anonymous !== true && getSelector(item) === topics[0],
+        (item) => item.anonymous !== true && getSelector(item) === selector,
       )
     : []
   // Indexed inputs are not part of a selector, so overloads can share one and
@@ -624,7 +626,8 @@ export function decode(
   if (!isAnonymous) {
     const selector_ = topics[0]
     const selector = getSelector(abiEvent)
-    if (selector_ !== selector)
+    // Hex is case-insensitive. Selectors are lowercase.
+    if (selector_?.toLowerCase() !== selector)
       throw new SelectorTopicMismatchError({
         abiEvent,
         actual: selector_,
@@ -796,7 +799,8 @@ export function decodeLog<const abi extends Abi.Abi | readonly unknown[]>(
   log: decodeLog.Log,
   options?: decodeLog.Options,
 ): decodeLog.ReturnType<decodeLog.ExtractEvent<abi>> {
-  const selector = log.topics[0]
+  // Hex is case-insensitive. Selectors are lowercase.
+  const selector = log.topics[0]?.toLowerCase() as Hex.Hex | undefined
   const abiEvents = (abi as Abi.Abi).filter(
     (item): item is AbiEvent => item.type === 'event',
   )
@@ -958,7 +962,8 @@ export function extractLogs<
   const out: extractLogs.ReturnType[] = []
   for (const log of logs) {
     const log_ = formatExtractLog(log)
-    const selector = log_.topics[0]
+    // Hex is case-insensitive. Selectors are lowercase.
+    const selector = log_.topics[0]?.toLowerCase()
 
     const items = (() => {
       // A signature match wins, so an anonymous event never claims a log
@@ -1154,7 +1159,8 @@ function decodeForExtract(
   const isAnonymous = abiEvent.anonymous === true
   if (!isAnonymous) {
     const selector = topics[0]
-    if (selector !== getSelector(abiEvent))
+    // Hex is case-insensitive. Selectors are lowercase.
+    if (selector?.toLowerCase() !== getSelector(abiEvent))
       throw new SelectorTopicMismatchError({
         abiEvent,
         actual: selector,
