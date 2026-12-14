@@ -525,13 +525,13 @@ async_('Keystore', 'scryptAsync', 'N=16,384, r=8, p=1', () =>
 )
 
 const leanSphincsPrivateKey = bytes(32, 97)
-const leanSphincsPayload = bytes(36)
+const leanSphincsPayload = bytes(40)
 const leanSphincsSigningKey = leanSphincs.getSigningKey(leanSphincsPrivateKey, {
   b: 10,
 })
 const leanSphincsPublicKey = new Uint8Array([
   ...leanSphincsSigningKey.subarray(32, 50),
-  ...leanSphincsSigningKey.subarray(82, 100),
+  ...leanSphincsSigningKey.subarray(84, 104),
 ])
 const leanSphincsSignature = leanSphincs.sign(
   leanSphincsPayload,
@@ -548,21 +548,21 @@ sync(
 sync(
   'LeanSphincs',
   'sign',
-  '36 B payload',
+  '40 B payload',
   () => leanSphincs.sign(leanSphincsPayload, leanSphincsSigningKey),
-  { batch: 1, cKey: 'leansphincs.sign:36' },
+  { batch: 1, cKey: 'leansphincs.sign:40' },
 )
 sync(
   'LeanSphincs',
   'verify',
-  '36 B payload',
+  '40 B payload',
   () =>
     leanSphincs.verify(
       leanSphincsSignature,
       leanSphincsPayload,
       leanSphincsPublicKey,
     ),
-  { cKey: 'leansphincs.verify:36' },
+  { cKey: 'leansphincs.verify:40' },
 )
 
 for (const [slot, mlDsa, key] of [

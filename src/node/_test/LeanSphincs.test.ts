@@ -17,7 +17,7 @@ childProcess.execFileSync(
 const path = 'wasm/native/leansphincs/build/leansphincs.node'
 
 const seed = new Uint8Array(32).fill(0x5a)
-const payload = new Uint8Array(36).fill(0xa5)
+const payload = new Uint8Array(40).fill(0xa5)
 
 describe('engine', () => {
   test('behavior: exposes every primitive', async () => {
@@ -40,11 +40,11 @@ describe('engine', () => {
       const signature = engine.sign(payload, signingKey)
       expect(signature).toEqual(internal.sign(payload, signingKey))
       const publicKey = new Uint8Array([
-        ...signingKey.subarray(32, 50),
-        ...signingKey.subarray(82, 100),
+        ...signingKey.subarray(32, 52),
+        ...signingKey.subarray(84, 104),
       ])
       expect(engine.verify(signature, payload, publicKey)).toBe(true)
-      signature[5_645]! ^= 1
+      signature[6_771]! ^= 1
       expect(engine.verify(signature, payload, publicKey)).toBe(false)
       expect(engine.verify(signature.subarray(1), payload, publicKey)).toBe(
         false,
@@ -62,9 +62,9 @@ describe('engine', () => {
       `[RangeError: leanSPHINCS private key must be 32 bytes]`,
     )
     expect(() =>
-      engine.getSigningKey(seed, { b: 19 }),
+      engine.getSigningKey(seed, { b: 21 }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[RangeError: leanSPHINCS b must be from 0 to 18]`,
+      `[RangeError: leanSPHINCS b must be from 0 to 20]`,
     )
     // `ToUint32` would read 10.5 and 2^32 + 10 as 10, and NaN and 2^32 as 0.
     expect(
@@ -84,12 +84,12 @@ describe('engine', () => {
       }),
     ).toMatchInlineSnapshot(`
       [
-        "leanSPHINCS b must be from 0 to 18",
-        "leanSPHINCS b must be from 0 to 18",
-        "leanSPHINCS b must be from 0 to 18",
-        "leanSPHINCS b must be from 0 to 18",
-        "leanSPHINCS b must be from 0 to 18",
-        "leanSPHINCS b must be from 0 to 18",
+        "leanSPHINCS b must be from 0 to 20",
+        "leanSPHINCS b must be from 0 to 20",
+        "leanSPHINCS b must be from 0 to 20",
+        "leanSPHINCS b must be from 0 to 20",
+        "leanSPHINCS b must be from 0 to 20",
+        "leanSPHINCS b must be from 0 to 20",
       ]
     `)
     expect(() =>
@@ -100,7 +100,7 @@ describe('engine', () => {
     expect(() =>
       engine.sign(new Uint8Array(0), signingKey),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[RangeError: leanSPHINCS payload must be 36 bytes]`,
+      `[RangeError: leanSPHINCS payload must be 40 bytes]`,
     )
   })
 
@@ -130,7 +130,7 @@ describe('engine', () => {
     const engine = await LeanSphincs.engine({ path })
     const signingKey = engine.getSigningKey(seed, { b: 0 })
     const publicKey = publicKeyOf(signingKey)
-    const shared = new Uint8Array(new SharedArrayBuffer(36))
+    const shared = new Uint8Array(new SharedArrayBuffer(40))
     shared.set(payload)
     const flipped = payload.slice()
     flipped[0]! ^= 1
@@ -153,8 +153,8 @@ describe('engine', () => {
     const shared = new Uint8Array(new SharedArrayBuffer(signingKey.length))
     shared.set(signingKey)
 
-    // Profile 18 would read about 9.4 MB past this 443-byte key.
-    const outcomes = await whileWriting(shared, 'bytes[100] ^= 18', () =>
+    // Profile 20 would read about 42 MB past this 525-byte key.
+    const outcomes = await whileWriting(shared, 'bytes[104] ^= 20', () =>
       Array.from({ length: 100 }, () => {
         try {
           const signature = engine.sign(payload, shared)
@@ -178,8 +178,8 @@ describe('engine', () => {
 
 function publicKeyOf(signingKey: Uint8Array): Uint8Array {
   return new Uint8Array([
-    ...signingKey.subarray(32, 50),
-    ...signingKey.subarray(82, 100),
+    ...signingKey.subarray(32, 52),
+    ...signingKey.subarray(84, 104),
   ])
 }
 

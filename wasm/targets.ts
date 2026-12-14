@@ -199,7 +199,7 @@ export const targets = [
     name: 'leansphincs',
     out: 'src/wasm/internal/leansphincs.wasm.ts',
     sources: ['wasm/src/leansphincs.c', 'wasm/src/ox_rt.c'],
-    // Signing holds a FORS tree of 2^11 - 1 nodes on the stack (36,846
+    // Signing holds a FORS tree of 2^11 - 1 nodes on the stack (40,940
     // bytes), plus a one-time key's chains for each lane.
     stackSize: 131_072,
     wasmOpt: ['-O4', '--enable-simd'],
