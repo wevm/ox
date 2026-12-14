@@ -46,7 +46,7 @@ const authorization = KeyAuthorization.from({
   limits: [
     {
       limit: 1_000_000n, // [!code hl]
-      token: '0x20c0000000000000000000000000000000000001',
+      token: '0x20c0000000000000000000000000000000000000',
     },
   ],
   type: 'secp256k1',
@@ -55,7 +55,7 @@ const authorization = KeyAuthorization.from({
 // @log:   address: '0x...',
 // @log:   chainId: 4217n,
 // @log:   expiry: 17...,
-// @log:   limits: [{ limit: 1000000n, token: '0x20c0000000000000000000000000000000000001' }],
+// @log:   limits: [{ limit: 1000000n, token: '0x20c0000000000000000000000000000000000000' }],
 // @log:   type: 'secp256k1',
 // @log: }
 // [!code focus:end]
@@ -83,7 +83,7 @@ const authorization = KeyAuthorization.from({
     {
       limit: 100_000_000n,
       period: Period.months(1), // [!code focus]
-      token: '0x20c0000000000000000000000000000000000001',
+      token: '0x20c0000000000000000000000000000000000000',
     },
   ],
   type: 'secp256k1',
@@ -92,7 +92,7 @@ const authorization = KeyAuthorization.from({
 // @log: {
 // @log:   address: '0x...',
 // @log:   chainId: 4217n,
-// @log:   limits: [{ limit: 100000000n, period: 2592000, token: '0x20c0000000000000000000000000000000000001' }],
+// @log:   limits: [{ limit: 100000000n, period: 2592000, token: '0x20c0000000000000000000000000000000000000' }],
 // @log:   type: 'secp256k1',
 // @log: }
 // [!code focus:end]
@@ -120,7 +120,7 @@ const authorization = KeyAuthorization.from({
   // [!code focus:start]
   scopes: [
     {
-      address: '0x20c0000000000000000000000000000000000001',
+      address: '0x20c0000000000000000000000000000000000000',
       recipients: ['0xcafebabecafebabecafebabecafebabecafebabe'], // [!code hl]
       selector: 'transfer(address,uint256)', // [!code hl]
     },
@@ -130,7 +130,7 @@ const authorization = KeyAuthorization.from({
 // @log: {
 // @log:   address: '0x...',
 // @log:   chainId: 4217n,
-// @log:   scopes: [{ address: '0x20c0000000000000000000000000000000000001', recipients: ['0xcafebabecafebabecafebabecafebabecafebabe'], selector: '0xa9059cbb' }],
+// @log:   scopes: [{ address: '0x20c0000000000000000000000000000000000000', recipients: ['0xcafebabecafebabecafebabecafebabecafebabe'], selector: '0xa9059cbb' }],
 // @log:   type: 'secp256k1',
 // @log: }
 // [!code focus:end]
