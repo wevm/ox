@@ -2031,7 +2031,11 @@ const p256Order =
  * ```ts twoslash
  * import { SignatureEnvelope } from 'ox/tempo'
  *
- * const envelope = SignatureEnvelope.from({ r: '0x01', s: '0x02', yParity: 0 })
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
  * SignatureEnvelope.isLowS(envelope)
  * ```
  */
@@ -2056,7 +2060,11 @@ export function isLowS(envelope: SignatureEnvelope): boolean {
  * ```ts twoslash
  * import { SignatureEnvelope } from 'ox/tempo'
  *
- * const envelope = SignatureEnvelope.from({ r: '0x01', s: '0x02', yParity: 0 })
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
  * SignatureEnvelope.toLowS(envelope)
  * ```
  */
