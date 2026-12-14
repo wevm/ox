@@ -131,6 +131,18 @@ describe('engine', () => {
     )
   })
 
+  test('behavior: signs with an automated-size signing key', async () => {
+    const engine = await LeanSphincs.engine()
+    // Every randomizer lands in a kept tree of 2^20 leaves, so signing is fast
+    // even though building a real automated key takes minutes.
+    const signingKey = new Uint8Array(internal.signingKeySize(20))
+    signingKey[104] = 20
+
+    expect(engine.sign(payload, signingKey).length).toMatchInlineSnapshot(
+      `6772`,
+    )
+  })
+
   test('error: rejects a signing key whose profile changes during the call', async () => {
     const engine = await LeanSphincs.engine()
     const signingKey = engine.getSigningKey(seed, { b: 10 })
