@@ -142,6 +142,21 @@ describe('decodeData', () => {
     `)
   })
 
+  test('behavior: uppercase data with abi', () => {
+    const abi = Abi.from(['function approve(address spender, uint256 amount)'])
+    expect(
+      AbiFunction.decodeData(
+        abi,
+        '0x095EA7B3000000000000000000000000D8DA6BF26964AF9D7EED9E03E53415D37AA960450000000000000000000000000000000000000000000000000000000000000001',
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        "0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045",
+        1n,
+      ]
+    `)
+  })
+
   test('error: selector mismatch', () => {
     const abi = Abi.from([
       'function approve(address spender, uint256 amount)',
