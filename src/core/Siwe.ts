@@ -549,12 +549,15 @@ export function validateMessage(value: validateMessage.Value): boolean {
     time = new Date(),
   } = value
 
-  // `0` is a valid chain ID, so compare against `undefined`.
+  // `0` is a valid chain ID and `''` never matches a real field, so compare
+  // against `undefined`: an empty expected value fails rather than skips the
+  // check.
   if (chainId !== undefined && message.chainId !== chainId) return false
-  if (domain && message.domain !== domain) return false
-  if (nonce && message.nonce !== nonce) return false
+  if (domain !== undefined && message.domain !== domain) return false
+  if (nonce !== undefined && message.nonce !== nonce) return false
   // EIP-4361: if `scheme` is not specified, HTTPS is assumed by default.
-  if (scheme && (message.scheme ?? 'https') !== scheme) return false
+  if (scheme !== undefined && (message.scheme ?? 'https') !== scheme)
+    return false
 
   // EIP-4361 requires `nonce = 8*( ALPHA / DIGIT )` and `version = "1"`.
   if (message.nonce !== undefined && !nonceRegex.test(message.nonce))
@@ -579,7 +582,8 @@ export function validateMessage(value: validateMessage.Value): boolean {
 
   try {
     if (!message.address) return false
-    if (address && !Address.isEqual(message.address, address)) return false
+    if (address !== undefined && !Address.isEqual(message.address, address))
+      return false
   } catch {
     return false
   }
