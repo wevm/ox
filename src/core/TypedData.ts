@@ -149,6 +149,10 @@ export function assert<
           cause: new Address.InvalidInputError(),
         })
 
+      // A missing member is left to `encodeField`, which hashes it as "".
+      if (type === 'string' && value !== undefined && typeof value !== 'string')
+        throw new InvalidStringError({ name, type, value })
+
       const bytesMatch = type.match(Solidity.bytesRegex)
       if (bytesMatch) {
         const [, size] = bytesMatch
@@ -196,6 +200,7 @@ export declare namespace assert {
     | Address.InvalidAddressError
     | BytesSizeMismatchError
     | InvalidPrimaryTypeError
+    | InvalidStringError
     | InvalidStructTypeError
     | InvalidTypeError
     | Hex.InvalidLengthError
@@ -764,6 +769,27 @@ export class InvalidPrimaryTypeError extends Errors.BaseError {
   }
 }
 
+/** Thrown when a value for a `string` field is not a string. */
+export class InvalidStringError extends Errors.BaseError {
+  override readonly name = 'TypedData.InvalidStringError'
+
+  constructor({
+    name,
+    type,
+    value,
+  }: {
+    name: string
+    type: string
+    value: unknown
+  }) {
+    const kind =
+      value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+    super(
+      `Value for field \`${name}\` of type \`${type}\` is not a string. Got \`${kind}\`.`,
+    )
+  }
+}
+
 /** Thrown when the struct type is not a valid type. */
 export class InvalidStructTypeError extends Errors.BaseError {
   override readonly name = 'TypedData.InvalidStructTypeError'
@@ -877,11 +903,14 @@ export function encodeField(properties: {
     return [{ type: 'bytes32' }, Hash.keccak256(value, { as: 'Hex' })]
   }
 
-  if (type === 'string')
+  if (type === 'string') {
+    if (value !== undefined && typeof value !== 'string')
+      throw new InvalidStringError({ name, type, value })
     return [
       { type: 'bytes32' },
       Hash.keccak256(Bytes.fromString(value), { as: 'Hex' }),
     ]
+  }
 
   if (type.lastIndexOf(']') === type.length - 1) {
     const parsedType = type.slice(0, type.lastIndexOf('['))
@@ -914,6 +943,7 @@ export declare namespace encodeField {
     | AbiParameters.encode.ErrorType
     | Hash.keccak256.ErrorType
     | Bytes.fromString.ErrorType
+    | InvalidStringError
     | Errors.GlobalErrorType
 }
 

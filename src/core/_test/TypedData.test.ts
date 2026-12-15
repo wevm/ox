@@ -4,6 +4,41 @@ import * as typedData from '../../../test/constants/typedData.js'
 import { caches } from '../internal/caches.js'
 
 describe('assert', () => {
+  test('behavior: non-string value in string field', () => {
+    // Each was hashed as the text it converts to, so `5` signed as `"5"`.
+    expect(
+      [5, 5n, true, {}, ['a'], null].map((contents) => {
+        try {
+          TypedData.assert({
+            message: { contents } as never,
+            primaryType: 'Mail',
+            types: { Mail: [{ name: 'contents', type: 'string' }] },
+          })
+          return 'valid'
+        } catch (error) {
+          return (error as Error).message
+        }
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`number\`.",
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`bigint\`.",
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`boolean\`.",
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`object\`.",
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`array\`.",
+        "Value for field \`contents\` of type \`string\` is not a string. Got \`null\`.",
+      ]
+    `)
+    // A missing member is left to the encoder, which hashes it as "".
+    expect(() =>
+      TypedData.assert({
+        message: {} as never,
+        primaryType: 'Mail',
+        types: { Mail: [{ name: 'contents', type: 'string' }] },
+      }),
+    ).not.toThrow()
+  })
+
   test('default', () => {
     TypedData.assert({
       domain: {
@@ -1417,6 +1452,18 @@ describe('hashType', () => {
 })
 
 describe('hashStruct', () => {
+  test('behavior: non-string value in string array', () => {
+    expect(() =>
+      TypedData.hashStruct({
+        data: { tags: ['a', 5] },
+        primaryType: 'Mail',
+        types: { Mail: [{ name: 'tags', type: 'string[]' }] },
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[TypedData.InvalidStringError: Value for field \`tags\` of type \`string\` is not a string. Got \`number\`.]`,
+    )
+  })
+
   test('default', () => {
     expect(
       TypedData.hashStruct({
@@ -1573,6 +1620,16 @@ describe('serialize', () => {
 })
 
 describe('validate', () => {
+  test('behavior: non-string value in string field', () => {
+    expect(
+      TypedData.validate({
+        message: { contents: 5 } as never,
+        primaryType: 'Mail',
+        types: { Mail: [{ name: 'contents', type: 'string' }] },
+      }),
+    ).toMatchInlineSnapshot(`false`)
+  })
+
   test('default', () => {
     expect(
       TypedData.validate({
@@ -1957,6 +2014,7 @@ test('exports', () => {
       "BytesSizeMismatchError",
       "InvalidDomainError",
       "InvalidPrimaryTypeError",
+      "InvalidStringError",
       "InvalidStructTypeError",
       "InvalidTypeError",
       "encodeData",
