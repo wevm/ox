@@ -159,41 +159,43 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
   let previousBatch = false
   let expiry = false
   let tokens = 0n
-  let size = 0n
+  // The calldata floor prices every encoded frame byte at 64 gas.
+  let floor = 12_000n
   let intrinsic = 12_000n + BigInt(frames.length + proofs.length) * 475n
   const count = (data: Hex.Hex) => {
     for (const byte of Hex.toBytes(data)) tokens += byte === 0 ? 1n : 4n
-    size += BigInt(Hex.size(data))
   }
   // EIP-8141 reserves an empty `nonce_keys` without pricing it. EIP-8250 keys
   // price the key list and shared sequence as data.
   if (nonceKeys.length > 0) {
-    count(
-      Rlp.fromHex(
-        nonceKeys.map((key) =>
-          key === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(key)),
-        ),
+    const keys = Rlp.fromHex(
+      nonceKeys.map((key) =>
+        key === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(key)),
       ),
     )
     // A single-use key set (`nonce` of 2^64 - 1) does not price its sequence.
-    if (nonce !== 2n ** 64n - 1n)
-      count(
-        Rlp.fromHex(
-          nonce === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(nonce)),
-        ),
-      )
+    const data =
+      nonce === 2n ** 64n - 1n
+        ? keys
+        : Hex.concat(
+            keys,
+            Rlp.fromHex(
+              nonce === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(nonce)),
+            ),
+          )
+    count(data)
+    floor += BigInt(Hex.size(data)) * 64n + BigInt(nonceKeys.length) * 12_100n
     intrinsic += BigInt(nonceKeys.length) * 12_100n
   }
   for (const proof of proofs as readonly FrameProof.FrameProof[]) {
-    FrameProof.assert(proof)
+    floor += BigInt(Hex.size(Rlp.fromHex(FrameProof.toTuple(proof)))) * 64n
     executionGas += proof.executionGas ?? 0n
     // A proof is elided from the signature hash, so it is priced as if all non-zero.
     count(Hex.concat(proof.key, proof.message ?? Hex.padLeft('0x', 32)))
     tokens += BigInt(Hex.size(proof.proof)) * 4n
-    size += BigInt(Hex.size(proof.proof))
   }
   for (const [index, frame] of (frames as readonly Frame.Frame[]).entries()) {
-    Frame.assert(frame)
+    floor += BigInt(Hex.size(Rlp.fromHex(Frame.toTuple(frame)))) * 64n
     const mode =
       typeof frame.mode === 'string'
         ? Frame.modes[frame.mode]
@@ -247,7 +249,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     throw new InvalidError('Combined frame gas must be less than 2^64.')
   if (
     intrinsic + tokens * 4n + executionGas > 16_777_216n ||
-    intrinsic + size * 64n > 16_777_216n
+    floor > 16_777_216n
   )
     throw new InvalidError('Transaction execution gas exceeds 16777216.')
 }
