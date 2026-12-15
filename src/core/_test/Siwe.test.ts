@@ -510,7 +510,7 @@ describe('createMessage', () => {
       .toThrowErrorMatchingInlineSnapshot(`
       [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
 
-      - Request ID must not include '\\n' or '\\r'.
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
 
       Provided value: foo
       bar]
@@ -519,10 +519,28 @@ describe('createMessage', () => {
       .toThrowErrorMatchingInlineSnapshot(`
       [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
 
-      - Request ID must not include '\\n' or '\\r'.
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
 
       Provided value: foo
       bar]
+    `)
+    // `parseMessage` reads `Request ID` with `.`, which stops at U+2028 and
+    // U+2029, so a message with them would parse back as `{}`.
+    expect(() => Siwe.createMessage({ ...message, requestId: 'foo\u2028bar' }))
+      .toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
+
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
+
+      Provided value: foo bar]
+    `)
+    expect(() => Siwe.createMessage({ ...message, requestId: 'foo\u2029bar' }))
+      .toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
+
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
+
+      Provided value: foo bar]
     `)
   })
 

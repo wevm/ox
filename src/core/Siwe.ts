@@ -30,8 +30,9 @@ const anchoredSuffixRegex =
 const siweDateTimeRegex =
   /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[Tt]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
-// `parseMessage` reads the statement with `.`, which stops at these.
-const statementLineBreakRegex = /[\n\r\u2028\u2029]/
+// `parseMessage` reads the statement and request ID with `.`, which stops at
+// these.
+const lineBreakRegex = /[\n\r\u2028\u2029]/
 
 // An IP literal (IPv6 or IPvFuture) `domain` with an optional port. The
 // literal itself is checked by `isAuthority`. `@` and `[` are excluded so a
@@ -251,7 +252,7 @@ export function createMessage(value: Message): string {
         ],
       })
     const statement = value.statement
-    if (statement && statementLineBreakRegex.test(statement))
+    if (statement && lineBreakRegex.test(statement))
       throw new InvalidMessageFieldError({
         field: 'statement',
         metaMessages: [
@@ -260,11 +261,11 @@ export function createMessage(value: Message): string {
           `Provided value: ${statement}`,
         ],
       })
-    if (requestId && /[\n\r]/.test(requestId))
+    if (requestId && lineBreakRegex.test(requestId))
       throw new InvalidMessageFieldError({
         field: 'requestId',
         metaMessages: [
-          "- Request ID must not include '\\n' or '\\r'.",
+          "- Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').",
           '',
           `Provided value: ${requestId}`,
         ],
