@@ -262,6 +262,24 @@ describe('assert', () => {
     )
   })
 
+  test('calldata floor prices each encoded frame byte', () => {
+    // A frame with 261,941 data bytes encodes to 261,956 bytes, a floor of
+    // 12,000 + 64 * 261,956 = 16,777,184 gas. One more byte exceeds the cap.
+    const envelope = (size: number) => ({
+      chainId: 1,
+      frames: [{ data: Hex.padLeft('0x', size) }],
+      sender: accounts[0].address,
+    })
+    expect(TxEnvelopeEip8141.validate(envelope(261_941))).toMatchInlineSnapshot(
+      `true`,
+    )
+    expect(() =>
+      TxEnvelopeEip8141.assert(envelope(261_942)),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[TxEnvelopeEip8141.InvalidError: Transaction execution gas exceeds 16777216.]`,
+    )
+  })
+
   test('execution approval targets another account', () => {
     expect(() =>
       TxEnvelopeEip8141.assert({
