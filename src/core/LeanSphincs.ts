@@ -7,28 +7,31 @@ import * as engine from './internal/leanSphincs.js'
 export const privateKeySize = 32
 
 /** Size of a leanSPHINCS public key (`P ‖ root`) in bytes. */
-export const publicKeySize = 36
+export const publicKeySize = 40
 
 /** Size of a signed payload in bytes. */
-export const payloadSize = 36
+export const payloadSize = 40
 
 /** Size of a leanSPHINCS signature in bytes. */
 export const signatureSize = engine.signatureSize
 
-/** The most signatures one key may make, by pruning profile. */
+/**
+ * The most signing requests one key may serve, by pruning profile, counting
+ * repeated payloads.
+ */
 export const signatureLimits = {
-  automated: 32_610_000,
-  standard: 340_000,
+  automated: 33_981_680,
+  standard: 130_687,
 } as const
 
 /**
  * A pruning profile: how much of the top tree the signer keeps. It changes the
  * public key of a seed, the signing key's size and the signature limit.
  *
- * - `standard` keeps `2^10` leaves: a 37 kB signing key and up to 340,000
+ * - `standard` keeps `2^10` leaves: a 41 kB signing key and up to 130,687
  *   signatures.
- * - `automated` keeps all `2^18` leaves: a 9.4 MB signing key, up to
- *   32,610,000 signatures, and key generation 256 times slower.
+ * - `automated` keeps all `2^20` leaves: a 42 MB signing key, up to
+ *   33,981,680 signatures, and key generation 1,024 times slower.
  */
 export type Profile = 'automated' | 'standard'
 
@@ -89,7 +92,7 @@ export declare namespace createKeyPair {
  * profile.
  *
  * Key generation builds the kept part of the top tree: `2^10` one-time keys
- * for `standard`, `2^18` for `automated`.
+ * for `standard`, `2^20` for `automated`.
  *
  * :::warning
  * `LeanSphincs` is experimental. Do not use it in production yet.
@@ -105,7 +108,7 @@ export declare namespace createKeyPair {
  * ```
  *
  * @param options - The options to compute the public key.
- * @returns The 36-byte public key.
+ * @returns The 40-byte public key.
  */
 export function getPublicKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
   options: getPublicKey.Options<as>,
@@ -113,8 +116,8 @@ export function getPublicKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
   const { as = 'Hex' } = options
   const signingKey = getSigningKey({ ...options, as: 'Bytes' })
   const publicKey = Bytes.concat(
-    signingKey.subarray(32, 50),
-    signingKey.subarray(82, 100),
+    signingKey.subarray(32, 52),
+    signingKey.subarray(84, 104),
   )
   if (as === 'Hex') return Hex.fromBytes(publicKey) as never
   return publicKey as never
@@ -163,7 +166,7 @@ export function getSigningKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
   if (seed.length !== privateKeySize)
     throw new InvalidPrivateKeySizeError({ size: seed.length })
   const signingKey = engine.getSigningKey(seed, {
-    b: profile === 'automated' ? 18 : 10,
+    b: profile === 'automated' ? 20 : 10,
   })
   if (as === 'Hex') return Hex.fromBytes(signingKey) as never
   return signingKey as never
@@ -241,7 +244,7 @@ export declare namespace randomPrivateKey {
 }
 
 /**
- * Signs a 36-byte payload with a private key or a signing key.
+ * Signs a 40-byte payload with a private key or a signing key.
  *
  * Signing is deterministic: the randomizer comes from the key and the payload,
  * so signing the same payload twice returns the same signature. Signing does
@@ -257,7 +260,7 @@ export declare namespace randomPrivateKey {
  *
  * const signature = LeanSphincs.sign({
  *   payload:
- *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *     '0x00000000000000000000000000000000000000000000000000000000000000000000000000000001',
  *   privateKey: '0x...'
  * })
  * ```
@@ -280,8 +283,8 @@ export function sign<as extends 'Hex' | 'Bytes' = 'Hex'>(
         profile: options.profile,
       })
     const key = Bytes.from(options.signingKey)
-    const b = key[100]
-    if ((b !== 10 && b !== 18) || key.length !== engine.signingKeySize(b))
+    const b = key[104]
+    if ((b !== 10 && b !== 20) || key.length !== engine.signingKeySize(b))
       throw new InvalidSigningKeyError({ size: key.length })
     return key
   })()
@@ -297,7 +300,7 @@ export declare namespace sign {
      * @default 'Hex'
      */
     as?: as | 'Hex' | 'Bytes' | undefined
-    /** The 36-byte payload to sign. */
+    /** The 40-byte payload to sign. */
     payload: Hex.Hex | Bytes.Bytes
   } & (
     | {
@@ -336,7 +339,7 @@ export declare namespace sign {
 }
 
 /**
- * Verifies a leanSPHINCS signature of a 36-byte payload. Verification does
+ * Verifies a leanSPHINCS signature of a 40-byte payload. Verification does
  * not depend on the pruning profile.
  *
  * Returns `false` for a payload, public key or signature of the wrong size.
@@ -351,7 +354,7 @@ export declare namespace sign {
  *
  * const valid = LeanSphincs.verify({
  *   payload:
- *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *     '0x00000000000000000000000000000000000000000000000000000000000000000000000000000001',
  *   publicKey: '0x...',
  *   signature: '0x...'
  * })
@@ -375,9 +378,9 @@ export function verify(options: verify.Options): boolean {
 
 export declare namespace verify {
   type Options = {
-    /** The 36-byte payload that was signed. */
+    /** The 40-byte payload that was signed. */
     payload: Hex.Hex | Bytes.Bytes
-    /** The 36-byte public key. */
+    /** The 40-byte public key. */
     publicKey: Hex.Hex | Bytes.Bytes
     /** The signature. */
     signature: Hex.Hex | Bytes.Bytes
@@ -386,12 +389,12 @@ export declare namespace verify {
   type ErrorType = Bytes.from.ErrorType | Errors.GlobalErrorType
 }
 
-/** Thrown when a payload is not 36 bytes. */
+/** Thrown when a payload is not 40 bytes. */
 export class InvalidPayloadSizeError extends Errors.BaseError {
   override readonly name = 'LeanSphincs.InvalidPayloadSizeError'
 
   constructor(options: InvalidPayloadSizeError.Options) {
-    super(`Payload must be exactly 36 bytes. Received ${options.size} bytes.`)
+    super(`Payload must be exactly 40 bytes. Received ${options.size} bytes.`)
   }
 }
 

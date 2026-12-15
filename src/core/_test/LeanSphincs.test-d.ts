@@ -3,7 +3,7 @@ import { expectTypeOf, test } from 'vitest'
 
 const privateKey = LeanSphincs.randomPrivateKey()
 const payload =
-  '0x000000000000000000000000000000000000000000000000000000000000000000000001'
+  '0x00000000000000000000000000000000000000000000000000000000000000000000000000000001'
 
 test('createKeyPair', () => {
   expectTypeOf(LeanSphincs.createKeyPair()).toEqualTypeOf<{
