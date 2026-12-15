@@ -51,9 +51,9 @@ export * as AccountSimulation from './AccountSimulation.js'
 /**
  * Utilities for Tempo-flavoured EIP-7702 authorizations.
  *
- * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, and WebAuthn),
- * enabling passkey-based account delegation. Authorizations delegate an account to a specified
- * implementation contract.
+ * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, WebAuthn, and
+ * SLH-DSA-SHAKE-128s), enabling passkey-based and post-quantum account delegation. Authorizations
+ * delegate an account to a specified implementation contract.
  *
  * [Tempo Authorization Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#tempo-authorization-list)
  *

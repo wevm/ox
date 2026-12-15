@@ -9,8 +9,8 @@ import * as TempoAddress from './TempoAddress.js'
 /**
  * Root type for a Tempo Authorization.
  *
- * Tempo extends EIP-7702 to support secp256k1, P256, and WebAuthn signature types,
- * enabling passkey-based account delegation.
+ * Tempo extends EIP-7702 to support secp256k1, P256, WebAuthn, and SLH-DSA-SHAKE-128s
+ * (TIP-1190) signature types, enabling passkey-based and post-quantum account delegation.
  *
  * [Tempo Authorization Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#tempo-authorization-list)
  */
@@ -261,33 +261,9 @@ export function from<
     ),
   }
   if (options.signature) {
-    assertAuthorizationSignature(options.signature)
     return { ...resolved, signature: options.signature } as never
   }
-  if ('signature' in resolved && resolved.signature)
-    assertAuthorizationSignature(resolved.signature)
   return resolved as never
-}
-
-/** @internal */
-function assertAuthorizationSignature(
-  signature:
-    | Hex.Hex
-    | SignatureEnvelope.from.Value
-    | SignatureEnvelope.SignatureEnvelope
-    | SignatureEnvelope.SignatureEnvelopeRpc
-    | undefined,
-): void {
-  if (!signature) return
-  const type =
-    typeof signature === 'string'
-      ? SignatureEnvelope.deserialize(signature).type
-      : SignatureEnvelope.getType(signature)
-  if (type === 'slhDsa128')
-    throw new SignatureEnvelope.InvalidApprovalError({
-      reason:
-        'SLH-DSA signatures are not supported in EIP-7702 authorizations.',
-    })
 }
 
 export declare namespace from {
@@ -345,7 +321,6 @@ export declare namespace from {
 export function fromRpc(authorization: Rpc): Signed {
   const { address, chainId, nonce } = authorization
   const signature = SignatureEnvelope.fromRpc(authorization.signature)
-  assertAuthorizationSignature(signature)
   return {
     address,
     chainId: Number(chainId),
@@ -761,7 +736,6 @@ export declare namespace hash {
  */
 export function toRpc(authorization: Signed): Rpc {
   const { address, chainId, nonce, signature } = authorization
-  assertAuthorizationSignature(signature)
 
   return {
     address,
@@ -836,8 +810,6 @@ export function toTuple<const authorization extends AuthorizationTempo>(
   authorization: authorization,
 ): toTuple.ReturnType<authorization> {
   const { address, chainId, nonce } = authorization
-  if (authorization.signature)
-    assertAuthorizationSignature(authorization.signature)
   const signature = authorization.signature
     ? SignatureEnvelope.serialize(authorization.signature)
     : undefined
