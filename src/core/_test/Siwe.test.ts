@@ -311,6 +311,63 @@ describe('createMessage', () => {
   `)
   })
 
+  test('behavior: chainId the message cannot hold', () => {
+    // `Chain ID` is a run of digits, so these would be written as `-1`,
+    // `1e+21` or `Infinity`, or rounded, and parse back as another chain.
+    expect(
+      [-1, 1e21, 2 ** 53, Number.POSITIVE_INFINITY].map((chainId) => {
+        try {
+          return Siwe.createMessage({ ...message, chainId })
+        } catch (error) {
+          return (error as Error).name
+        }
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+      ]
+    `)
+  })
+
+  test('behavior: empty statement and requestId', () => {
+    // EIP-4361 allows both to be empty (`statement = *( reserved / unreserved / " " )`,
+    // `request-id = *pchar`), which is a different message from omitting them.
+    const created = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      requestId: '',
+      statement: '',
+    })
+    const parsed = Siwe.parseMessage(created)
+    expect({
+      created,
+      parsed: { requestId: parsed.requestId, statement: parsed.statement },
+      roundTrip: Siwe.createMessage(parsed as Siwe.Message) === created,
+    }).toMatchInlineSnapshot(`
+      {
+        "created": "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z
+      Request ID: ",
+        "parsed": {
+          "requestId": "",
+          "statement": "",
+        },
+        "roundTrip": true,
+      }
+    `)
+  })
+
   test('behavior: invalid chainId', () => {
     expect(() =>
       Siwe.createMessage({ ...message, chainId: 1.1 }),
@@ -759,6 +816,21 @@ Issued At: 2023-02-01T00:00:00.000Z`
       "version": "1",
     }
   `)
+  })
+
+  test('behavior: chainId above Number.MAX_SAFE_INTEGER', () => {
+    // 2^64 would round to 18446744073709552000, a chain the message does not name.
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 18446744073709551616
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    expect(Siwe.parseMessage(message).chainId).toMatchInlineSnapshot(
+      `undefined`,
+    )
   })
 
   test('behavior: with scheme', () => {
@@ -1287,6 +1359,22 @@ describe('validateMessage', () => {
         message,
       }),
     ).toBeFalsy()
+  })
+
+  test('behavior: chainId mismatch', () => {
+    expect(
+      [1, 2, 0].map((chainId) => Siwe.validateMessage({ chainId, message })),
+    ).toMatchInlineSnapshot(`
+      [
+        true,
+        false,
+        false,
+      ]
+    `)
+    // `0` is a chain ID, not a missing one.
+    expect(
+      Siwe.validateMessage({ chainId: 0, message: { ...message, chainId: 0 } }),
+    ).toMatchInlineSnapshot(`true`)
   })
 
   test('behavior: domain mismatch', () => {

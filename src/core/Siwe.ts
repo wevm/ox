@@ -177,7 +177,9 @@ export function createMessage(value: Message): string {
   // Validate fields
   {
     // Required fields
-    if (chainId !== Math.floor(chainId))
+    // `Chain ID` is a run of digits (EIP-4361), so a negative, infinite or
+    // unsafe integer would give a message that parses back as another chain.
+    if (!Number.isSafeInteger(chainId) || chainId < 0)
       throw new InvalidMessageFieldError({
         field: 'chainId',
         metaMessages: [
@@ -274,7 +276,8 @@ export function createMessage(value: Message): string {
     return domain
   })()
   const statement = (() => {
-    if (!value.statement) return ''
+    // An empty statement is a statement line (EIP-4361 `statement` is `*(...)`).
+    if (value.statement === undefined) return ''
     return `${value.statement}\n`
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
@@ -284,7 +287,7 @@ export function createMessage(value: Message): string {
   if (expirationTime)
     suffix += `\nExpiration Time: ${expirationTime.toISOString()}`
   if (notBefore) suffix += `\nNot Before: ${notBefore.toISOString()}`
-  if (requestId) suffix += `\nRequest ID: ${requestId}`
+  if (requestId !== undefined) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'
     for (const resource of resources) {
@@ -485,19 +488,28 @@ export function parseMessage(message: string): ExactPartial<Message> {
     version: '1'
   }
   const resources = resources_?.split('\n- ').slice(1)
+  // A `Chain ID` above `Number.MAX_SAFE_INTEGER` would round to another
+  // number, so it is omitted rather than returned as a chain the message does
+  // not name.
+  const chainIdNumber = Number(chainId)
   return {
     ...prefix,
     ...suffix,
-    ...(chainId ? { chainId: Number(chainId) } : {}),
+    ...(chainId && Number.isSafeInteger(chainIdNumber)
+      ? { chainId: chainIdNumber }
+      : {}),
     ...(expirationTime
       ? { expirationTime: parseSiweDateTime(expirationTime) }
       : {}),
     ...(issuedAt ? { issuedAt: parseSiweDateTime(issuedAt) } : {}),
     ...(notBefore ? { notBefore: parseSiweDateTime(notBefore) } : {}),
-    ...(requestId ? { requestId } : {}),
+    // EIP-4361 allows an empty `statement` and an empty `request-id`, which are
+    // different messages from omitting them. A group that did not match is
+    // `undefined`; a group that matched empty is `''`.
+    ...(requestId !== undefined ? { requestId } : {}),
     ...(resources ? { resources } : {}),
     ...(scheme ? { scheme } : {}),
-    ...(statement ? { statement } : {}),
+    ...(statement !== undefined ? { statement } : {}),
   }
 }
 
@@ -528,8 +540,18 @@ export function parseMessage(message: string): ExactPartial<Message> {
  * @returns Whether the message is valid.
  */
 export function validateMessage(value: validateMessage.Value): boolean {
-  const { address, domain, message, nonce, scheme, time = new Date() } = value
+  const {
+    address,
+    chainId,
+    domain,
+    message,
+    nonce,
+    scheme,
+    time = new Date(),
+  } = value
 
+  // `0` is a valid chain ID, so compare against `undefined`.
+  if (chainId !== undefined && message.chainId !== chainId) return false
   if (domain && message.domain !== domain) return false
   if (nonce && message.nonce !== nonce) return false
   // EIP-4361: if `scheme` is not specified, HTTPS is assumed by default.
@@ -572,6 +594,10 @@ export declare namespace validateMessage {
      * Ethereum address to check against.
      */
     address?: Address.Address | undefined
+    /**
+     * [EIP-155](https://eips.ethereum.org/EIPS/eip-155) Chain ID to check against.
+     */
+    chainId?: number | undefined
     /**
      * [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) authority to check against.
      */
