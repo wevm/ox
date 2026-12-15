@@ -1,3 +1,4 @@
+import type { Address } from 'ox'
 import { Siwe } from 'ox'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -1377,6 +1378,31 @@ describe('validateMessage', () => {
         message,
       }),
     ).toBeFalsy()
+  })
+
+  test('behavior: empty address, domain, nonce or scheme', () => {
+    // An empty expected value fails the check; only `undefined` skips it.
+    expect([
+      Siwe.validateMessage({ address: '' as Address.Address, message }),
+      Siwe.validateMessage({ domain: '', message }),
+      Siwe.validateMessage({ message, nonce: '' }),
+      Siwe.validateMessage({ message, scheme: '' }),
+      Siwe.validateMessage({
+        address: undefined,
+        domain: undefined,
+        message,
+        nonce: undefined,
+        scheme: undefined,
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        false,
+        false,
+        false,
+        false,
+        true,
+      ]
+    `)
   })
 
   test('behavior: chainId mismatch', () => {
