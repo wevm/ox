@@ -229,6 +229,18 @@ describe('serialize', () => {
       ).toBe(vector.encoded)
   })
 
+  test('refuses to write a signed vector the spec cannot decode', () => {
+    const undecodable = byKind('signed').filter((v) => v.decodes === false)
+    expect(undecodable.length).toBeGreaterThan(0)
+    for (const vector of undecodable) {
+      expect(vector.ox, vector.name).toBe('reject')
+      expect(
+        () => TransactionEnvelope.serialize(build(vector, true) as never),
+        vector.name,
+      ).toThrow()
+    }
+  })
+
   test('writes an unsigned envelope as its signing preimage', () => {
     for (const vector of byKind('unsigned'))
       expect(

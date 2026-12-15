@@ -101,10 +101,10 @@ def _root_.OxProofs.Tx.Tx.signingPreimage? : Tx → Option Bytes
   | .eip4844 t _ => some t.signingPreimage
   | .eip7702 t _ => some t.signingPreimage
 
-/-- The Ox model on inputs the spec decodes: the extra restrictions Ox applies
-in `deserialize`/`assert`, each of which a test in the repository asserts.
-`none` means Ox accepts. -/
-def oxRejectReason : Tx → Option String
+/-- The extra restrictions Ox applies in `deserialize`/`assert` on inputs the
+spec decodes, each of which a test in the repository asserts. `none` means Ox
+accepts. -/
+def oxFieldRejectReason : Tx → Option String
   | .legacy t s =>
     if (legacyChainId s.v).isNone then some "v is not 27, 28 or >= 35"
     else if s.v = 35 ∨ s.v = 36 then some "v encodes chain ID 0"
@@ -128,6 +128,18 @@ where
     else if tip > cap then some "maxPriorityFeePerGas above maxFeePerGas"
     else if auths.any (·.chainId > maxSafe) then some "authorization chainId is not a safe integer"
     else none
+
+/-- The Ox model: `oxFieldRejectReason`, plus a `value` above 2^256 - 1. The
+spec decoder rejects that too (`value` is an execution-specs `U256`), and Ox's
+`assert` checks it so that `serialize` never writes it. -/
+def oxRejectReason (tx : Tx) : Option String :=
+  let value := match tx with
+    | .legacy t _ => t.value
+    | .eip2930 t _ => t.value
+    | .eip1559 t _ => t.value
+    | .eip4844 t _ => t.value
+    | .eip7702 t _ => t.value
+  if value > maxU256 then some "value above 2^256 - 1" else oxFieldRejectReason tx
 
 def signedVector (name : String) (tx : Tx) : Json :=
   let encoded := tx.encode
@@ -228,6 +240,11 @@ def signedTxs : List (String × Tx) := [
   ("eip1559 yParity 27", .eip1559 eip1559Base (sig 27)),
   ("eip1559 fee cap 2^256 (Uint field)",
     .eip1559 { eip1559Base with maxFeePerGas := 2 ^ 256 } (sig 0)),
+  ("legacy value 2^256 (U256 field)", .legacy { legacyBase with value := 2 ^ 256 } ⟨v155 1 0, r0, s0⟩),
+  ("eip2930 value 2^256 (U256 field)", .eip2930 { eip2930Base with value := 2 ^ 256 } (sig 1)),
+  ("eip1559 value 2^256 (U256 field)", .eip1559 { eip1559Base with value := 2 ^ 256 } (sig 0)),
+  ("eip4844 value 2^256 (U256 field)", .eip4844 { eip4844Base with value := 2 ^ 256 } (sig 0)),
+  ("eip7702 value 2^256 (U256 field)", .eip7702 { eip7702Base with value := 2 ^ 256 } (sig 0)),
   ("eip4844 one blob", .eip4844 eip4844Base (sig 0)),
   ("eip4844 three blobs, nested access list, max blob fee",
     .eip4844 { eip4844Base with blobVersionedHashes := [vhash 1, vhash 2, vhash 3], accessList := accessListNested, maxFeePerBlobGas := maxU256 } (sig 1)),
