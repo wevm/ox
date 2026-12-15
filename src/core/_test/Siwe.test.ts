@@ -539,6 +539,13 @@ describe('createMessage', () => {
     '[::1]:3000',
     '[2001:db8::1]:443',
     '[v1.fe]',
+    // Userinfo is part of an RFC 3986 authority, including userinfo plus an
+    // IP literal (`user@[::1]`).
+    'user@[::1]',
+    'test@127.0.0.1',
+    'test@127.0.0.1:8080',
+    'alice@example.com',
+    'user:p%40ss@example.com',
   ])('valid domain `%s`', (domain) => {
     expect(
       Siwe.createMessage({
@@ -546,6 +553,30 @@ describe('createMessage', () => {
         domain,
       }),
     ).toBeTypeOf('string')
+  })
+
+  test('behavior: userinfo domain round trip', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date(Date.UTC(2023, 1, 1)))
+
+    const created = Siwe.createMessage({
+      ...message,
+      domain: 'test@127.0.0.1',
+    })
+    expect(Siwe.parseMessage(created)).toMatchObject({
+      address: message.address,
+      chainId: message.chainId,
+      domain: 'test@127.0.0.1',
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      nonce: message.nonce,
+      uri: message.uri,
+      version: '1',
+    })
+    expect(Siwe.createMessage(Siwe.parseMessage(created) as Siwe.Message)).toBe(
+      created,
+    )
+
+    vi.useRealTimers()
   })
 
   test.each([
@@ -568,8 +599,9 @@ describe('createMessage', () => {
     '[zzz]',
     '[::300.0.0.0]',
     '[::1]:123456',
-    'user@[::1]',
     '[::\t1]',
+    // A bracketed literal must not contain `@` or `[`. Userinfo plus an IP
+    // literal is valid; these disguised forms are not.
     '[evil.com@[::1]',
     '[a@[::1]',
   ])('invalid domain `%s`', (domain) => {
@@ -805,6 +837,83 @@ Issued At: 2021-09-30T16:25:24.000Z`
     expect(parsed.domain).toMatchInlineSnapshot(`"[::cafe]"`)
     expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
+
+  test('behavior: userinfo authority (spruceid)', () => {
+    // https://github.com/spruceid/siwe/blob/main/test/parsing_positive.json
+    const message = `test@127.0.0.1 wants you to sign in with your Ethereum account:
+0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
+
+I accept the ServiceOrg Terms of Service: https://service.org/tos
+
+URI: https://service.org/login
+Version: 1
+Chain ID: 1
+Nonce: 32891757
+Issued At: 2021-09-30T16:25:24.000Z`
+    const fields = {
+      address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+      chainId: 1,
+      domain: 'test@127.0.0.1',
+      issuedAt: new Date('2021-09-30T16:25:24.000Z'),
+      nonce: '32891757',
+      statement:
+        'I accept the ServiceOrg Terms of Service: https://service.org/tos',
+      uri: 'https://service.org/login',
+      version: '1',
+    } satisfies Siwe.Message
+
+    expect(Siwe.parseMessage(message)).toEqual(fields)
+    expect(Siwe.createMessage(fields)).toBe(message)
+
+    const withPort = message.replace('test@127.0.0.1', 'test@127.0.0.1:8080')
+    expect(Siwe.parseMessage(withPort)).toEqual({
+      ...fields,
+      domain: 'test@127.0.0.1:8080',
+    })
+    expect(
+      Siwe.createMessage({ ...fields, domain: 'test@127.0.0.1:8080' }),
+    ).toBe(withPort)
+  })
+
+  test.each([
+    ['alice@example.com', 'alice@example.com', undefined],
+    ['user@[::1]', 'user@[::1]', undefined],
+    ['https://test@127.0.0.1', 'test@127.0.0.1', 'https'],
+    ['my_host.example.com', 'my_host.example.com', undefined],
+  ] as const)(
+    'behavior: rfc 3986 authority domain `%s`',
+    (origin, domain, scheme) => {
+      const parsed =
+        Siwe.parseMessage(`${origin} wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`)
+      expect({ domain: parsed.domain, scheme: parsed.scheme }).toEqual({
+        domain,
+        scheme,
+      })
+    },
+  )
+
+  test.each(['[evil.com@[::1]', '[a@[::1]'])(
+    'behavior: disguised ip literal `%s` does not parse',
+    (domain) => {
+      expect(
+        Siwe.parseMessage(`${domain} wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`),
+      ).toEqual({})
+    },
+  )
 
   test('behavior: with statement', () => {
     const message = `example.com wants you to sign in with your Ethereum account:
