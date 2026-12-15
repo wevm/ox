@@ -2,8 +2,8 @@
 #include "ox_rt.h"
 
 // leanSPHINCS as `formal/Scheme/Spec.lean` of ethereum/lean-sphincs defines
-// it: SLH-DSA (FIPS 205) on Keccak-256 and SHAKE256 with N = 20, WOTS+C, FORS
-// of 17 trees of height 10, a hypertree of heights 5, 5 and 20, and hypertree
+// it: SLH-DSA (FIPS 205) on Keccak-256 and SHAKE256 with N = 18, WOTS+C, FORS
+// of 16 trees of height 10, a hypertree of heights 5, 5 and 18, and hypertree
 // pruning of the top tree. Each function names the Spec definition it
 // computes; `test/vectors/lean-sphincs` holds vectors from the compiled Spec.
 //
@@ -27,32 +27,30 @@
 #define LS(name) leansphincs_##name
 #endif
 
-#define N 20
-#define V 40
-#define T 375
-#define K 17
+#define N 18
+#define V 36
+#define T 340
+#define K 16
 #define A 10
-#define MSG_LEN 40
+#define MSG_LEN 36
 #define SEED_SIZE 32
 #define PRF_SIZE 32
-#define TOP_HEIGHT 20
+#define TOP_HEIGHT 18
 #define RATE 136
-// The bytes of P ‖ address, where `th` and `secrets` read their input.
-#define HEAD (N + 22)
 #define WOTS_SIZE (4 + V * N)
 #define FORS_SIZE (K * (A + 1) * N)
 #define SIG_SIZE (N + FORS_SIZE + 2 * (WOTS_SIZE + 5 * N) + WOTS_SIZE + TOP_HEIGHT * N)
 
-_Static_assert(SIG_SIZE == 6772, "leanSPHINCS signature size");
+_Static_assert(SIG_SIZE == 5646, "leanSPHINCS signature size");
 
 // Spec `SecretKey`, serialized: S, P, prf, root, b, the kept levels of the top
 // tree (leaves first) and the surrogates.
 #define SK_S 0
 #define SK_P 32
-#define SK_PRF 52
-#define SK_ROOT 84
-#define SK_B 104
-#define SK_KEPT 105
+#define SK_PRF 50
+#define SK_ROOT 82
+#define SK_B 100
+#define SK_KEPT 101
 
 // Address types.
 enum {
@@ -69,9 +67,10 @@ enum {
 };
 
 // `FRAME`: 0x00, len(CONTEXT), CONTEXT.
-static const uint8_t frame[20] = {0x00, 0x12, 'l', 'e', 'a', 'n', 'S',
-                                   'P',  'H',  'I', 'N', 'C', 'S', ':',
-                                   '1',  '6',  '0', '-', 'v', '1'};
+static const uint8_t frame[42] = {
+    0x00, 0x28, 'l', 'e', 'a', 'n', 'S', 'P', 'H', 'I', 'N', 'C', 'S', ':',
+    'n',  '1',  '8', ':', 'h', '5', '.', '5', '.', '1', '8', ':', 'k', '1',
+    '6',  'a',  '1', '0', 'w', '1', '6', 'v', '3', '6', 'T', '3', '4', '0'};
 
 static const uint8_t tag[11] = {'l', 'e', 'a', 'n', 'S', 'P',
                                 'H', 'I', 'N', 'C', 'S'};
@@ -237,25 +236,25 @@ static void sponge_lanes(const uint8_t *const in[LANES], uint32_t len,
 // chain value, so `buf` is wiped.
 static void th(const uint8_t *P, const uint8_t address[22], const uint8_t *x,
                uint32_t len, uint8_t out[N]) {
-    uint8_t buf[HEAD + V * N];
+    uint8_t buf[40 + V * N];
     uint8_t digest[32];
     copy(buf, P, N);
     copy(buf + N, address, 22);
-    copy(buf + HEAD, x, len);
-    sponge(buf, HEAD + len, 0x01, digest, 32);
+    copy(buf + 40, x, len);
+    sponge(buf, 40 + len, 0x01, digest, 32);
     copy(out, digest, N);
-    wipe(buf, HEAD + len);
+    wipe(buf, 40 + len);
     wipe(digest, sizeof digest);
 }
 
 // `secrets`: `count` secrets from SHAKE256 of P ‖ address ‖ S.
 static void secrets(const uint8_t *P, const uint8_t *S, uint32_t count,
                     const uint8_t address[22], uint8_t *out) {
-    uint8_t buf[HEAD + SEED_SIZE];
+    uint8_t buf[72];
     copy(buf, P, N);
     copy(buf + N, address, 22);
-    copy(buf + HEAD, S, SEED_SIZE);
-    sponge(buf, sizeof buf, 0x1f, out, count * N);
+    copy(buf + 40, S, SEED_SIZE);
+    sponge(buf, 72, 0x1f, out, count * N);
     wipe(buf, sizeof buf);
 }
 
@@ -266,7 +265,7 @@ static void secrets(const uint8_t *P, const uint8_t *S, uint32_t count,
 static void merkle(const uint8_t *P, uint32_t layer, uint64_t tree,
                    uint32_t typ, uint32_t keypair, uint32_t c, uint32_t height,
                    uint8_t *levels) {
-    uint8_t buf[LANES][HEAD + 2 * N];
+    uint8_t buf[LANES][40 + 2 * N];
     uint8_t spare[N];
     const uint8_t *in[LANES];
     uint8_t *out[LANES];
@@ -280,11 +279,11 @@ static void merkle(const uint8_t *P, uint32_t layer, uint64_t tree,
                 copy(buf[k], P, N);
                 adrs(buf[k] + N, layer, tree, typ, keypair, z,
                      (c << (height - z)) + j);
-                copy(buf[k] + HEAD, low + 2 * j * N, 2 * N);
+                copy(buf[k] + 40, low + 2 * j * N, 2 * N);
                 in[k] = buf[k];
                 out[k] = i + k < width ? high + (i + k) * N : spare;
             }
-            sponge_lanes(in, HEAD + 2 * N, 0x01, out, N);
+            sponge_lanes(in, 40 + 2 * N, 0x01, out, N);
         }
         low = high;
     }
@@ -293,31 +292,31 @@ static void merkle(const uint8_t *P, uint32_t layer, uint64_t tree,
 // `wotsPk` of the leaves first, ..., first + LANES - 1 of (layer, tree).
 static void wots_pk_lanes(const uint8_t *P, const uint8_t *S, uint32_t layer,
                           uint64_t tree, uint32_t first, uint8_t *out) {
-    uint8_t ends[LANES][HEAD + V * N];
-    uint8_t buf[LANES][HEAD + N];
+    uint8_t ends[LANES][40 + V * N];
+    uint8_t buf[LANES][40 + N];
     uint8_t digest[LANES][32];
     const uint8_t *in[LANES];
     uint8_t *outs[LANES];
     for (uint32_t k = 0; k < LANES; k++) {
         uint8_t address[22];
         adrs(address, layer, tree, WOTS_PRF, first + k, 0, 0);
-        secrets(P, S, V, address, ends[k] + HEAD);
+        secrets(P, S, V, address, ends[k] + 40);
         copy(ends[k], P, N);
         adrs(ends[k] + N, layer, tree, WOTS_PK, first + k, 0, 0);
         copy(buf[k], P, N);
         in[k] = buf[k];
-        outs[k] = buf[k] + HEAD;
+        outs[k] = buf[k] + 40;
     }
     for (uint32_t i = 0; i < V; i++) {
-        for (uint32_t k = 0; k < LANES; k++) copy(buf[k] + HEAD, ends[k] + HEAD + i * N, N);
+        for (uint32_t k = 0; k < LANES; k++) copy(buf[k] + 40, ends[k] + 40 + i * N, N);
         for (uint32_t j = 0; j < 15; j++) {
             for (uint32_t k = 0; k < LANES; k++)
                 adrs(buf[k] + N, layer, tree, CHAIN, first + k, i, j);
-            sponge_lanes(in, HEAD + N, 0x01, outs, N);
+            sponge_lanes(in, 40 + N, 0x01, outs, N);
         }
-        for (uint32_t k = 0; k < LANES; k++) copy(ends[k] + HEAD + i * N, buf[k] + HEAD, N);
+        for (uint32_t k = 0; k < LANES; k++) copy(ends[k] + 40 + i * N, buf[k] + 40, N);
     }
-    // P ‖ address ‖ ends is 842 bytes: six full blocks, then the rest.
+    // P ‖ address ‖ ends is 688 bytes: five full blocks, then the rest.
     vec s[25] = {0};
     uint8_t block[RATE];
     for (uint32_t off = 0; off <= sizeof ends[0]; off += RATE) {
@@ -367,22 +366,22 @@ static int wots_sign(const uint8_t *P, const uint8_t *S, uint32_t layer,
                      uint64_t tree, uint32_t leaf, const uint8_t M[N],
                      uint8_t out[WOTS_SIZE]) {
     // `wotsCounter`, LANES counters at a time.
-    uint8_t buf[LANES][HEAD + N + 4];
+    uint8_t buf[LANES][62];
     uint8_t h[LANES][32];
     const uint8_t *in[LANES];
     uint8_t *outs[LANES];
     for (uint32_t k = 0; k < LANES; k++) {
         copy(buf[k], P, N);
         adrs(buf[k] + N, layer, tree, ENCODING, leaf, 0, 0);
-        copy(buf[k] + HEAD, M, N);
+        copy(buf[k] + 40, M, N);
         in[k] = buf[k];
         outs[k] = h[k];
     }
     uint64_t c = 0;
     int found = -1;
     for (; c < (1ull << 32) && found < 0; c += LANES) {
-        for (uint32_t k = 0; k < LANES; k++) be32(buf[k] + HEAD + N, (uint32_t)(c + k));
-        sponge_lanes(in, HEAD + N + 4, 0x01, outs, 32);
+        for (uint32_t k = 0; k < LANES; k++) be32(buf[k] + 58, (uint32_t)(c + k));
+        sponge_lanes(in, 62, 0x01, outs, 32);
         for (uint32_t k = 0; k < LANES && found < 0; k++)
             if (c + k < (1ull << 32) && digit_sum(h[k]) == T) found = (int)k;
     }
@@ -406,15 +405,15 @@ static int wots_sign(const uint8_t *P, const uint8_t *S, uint32_t layer,
 static int wots_pk_from_sig(const uint8_t *P, uint32_t layer, uint64_t tree,
                             uint32_t leaf, const uint8_t M[N],
                             const uint8_t *sig, uint8_t out[N]) {
-    uint8_t buf[HEAD + N + 4];
+    uint8_t buf[62];
     uint8_t x[32];
     uint8_t ends[V * N];
     uint8_t address[22];
     copy(buf, P, N);
     adrs(buf + N, layer, tree, ENCODING, leaf, 0, 0);
-    copy(buf + HEAD, M, N);
-    copy(buf + HEAD + N, sig, 4);
-    sponge(buf, sizeof buf, 0x01, x, 32);
+    copy(buf + 40, M, N);
+    copy(buf + 58, sig, 4);
+    sponge(buf, 62, 0x01, x, 32);
     if (digit_sum(x) != T) return 0;
     copy(ends, sig + 4, V * N);
     for (uint32_t i = 0; i < V; i++) {
@@ -463,10 +462,10 @@ static uint32_t sk_size(uint32_t b) {
     return SK_KEPT + ((2u << b) - 1) * N + (TOP_HEIGHT - b) * N;
 }
 
-// The hypertree index from bytes 22 to 26 of a digest.
+// The hypertree index from bytes 20 to 23 of a digest.
 static uint32_t hypertree_index(const uint8_t d[32]) {
-    return (((uint32_t)(d[22] & 1) << 24) | ((uint32_t)d[23] << 16) |
-            ((uint32_t)d[24] << 8) | d[25]) << 5 | (d[26] & 31);
+    return ((((uint32_t)d[20] << 16) | ((uint32_t)d[21] << 8) | d[22]) &
+            0x7fffff) << 5 | (d[23] & 31);
 }
 
 // The hypertree index and the K FORS indices of the digest `d`.
@@ -475,7 +474,7 @@ static void split(const uint8_t d[32], uint32_t *index, uint32_t indices[K]) {
     for (uint32_t c = 0; c < K; c++) {
         uint32_t bit = A * c;
         uint32_t w = ((uint32_t)d[bit / 8] << 16) | ((uint32_t)d[bit / 8 + 1] << 8) |
-                     (bit / 8 + 2 < 22 ? d[bit / 8 + 2] : 0);
+                     (bit / 8 + 2 < 20 ? d[bit / 8 + 2] : 0);
         indices[c] = (w >> (24 - A - bit % 8)) & ((1u << A) - 1);
     }
 }
@@ -496,7 +495,7 @@ static void digest(const uint8_t R[N], const uint8_t *P, const uint8_t *root,
 
 /**
  * `keygen`: writes the signing key of `seed` that keeps the first `2^b` leaves
- * of the top tree. The public key is P (`sk + 32`) ‖ root (`sk + 84`). `seed`
+ * of the top tree. The public key is P (`sk + 32`) ‖ root (`sk + 82`). `seed`
  * is read once, into `sk`, so a caller that changes it mid-call still gets a
  * consistent key.
  */
@@ -505,14 +504,14 @@ __attribute__((export_name("leansphincs_keygen"))) int LS(keygen)(
     if (b > TOP_HEIGHT) return 0;
     copy(sk + SK_S, in, SEED_SIZE);
     const uint8_t *seed = sk + SK_S;
-    uint8_t buf[HEAD + SEED_SIZE];
+    uint8_t buf[72];
     uint8_t o[N + PRF_SIZE];
     copy(buf, tag, sizeof tag);
-    for (int i = 0; i < 8; i++) buf[11 + i] = 0;
-    buf[N - 1] = (uint8_t)b;
-    adrs(buf + N, 0, 0, KEYS, 0, 0, 0);
-    copy(buf + HEAD, seed, SEED_SIZE);
-    sponge(buf, sizeof buf, 0x1f, o, N + PRF_SIZE);
+    for (int i = 0; i < 6; i++) buf[11 + i] = 0;
+    buf[17] = (uint8_t)b;
+    adrs(buf + 18, 0, 0, KEYS, 0, 0, 0);
+    copy(buf + 40, seed, SEED_SIZE);
+    sponge(buf, 72, 0x1f, o, N + PRF_SIZE);
     copy(sk + SK_P, o, N + PRF_SIZE);
     sk[SK_B] = (uint8_t)b;
     const uint8_t *P = sk + SK_P;
@@ -592,7 +591,7 @@ __attribute__((export_name("leansphincs_sign"))) int LS(sign)(
     int found = -1;
     for (uint64_t i = 0; i < (1ull << 32) && found < 0; i += LANES) {
         for (uint32_t k = 0; k < LANES; k++) {
-            // R0 + i + k modulo 2^160, big-endian.
+            // R0 + i + k modulo 2^144, big-endian.
             uint64_t carry = i + k;
             for (int t = N - 1; t >= 0; t--) {
                 carry += R0[t];
@@ -623,15 +622,15 @@ __attribute__((export_name("leansphincs_sign"))) int LS(sign)(
         secrets(P, S, 1u << A, address, levels);
         copy(out, levels + indices[c] * N, N);
         for (uint32_t j = 0; j < (1u << A); j += LANES) {
-            uint8_t lbuf[LANES][HEAD + N];
+            uint8_t lbuf[LANES][40 + N];
             for (uint32_t k = 0; k < LANES; k++) {
                 copy(lbuf[k], P, N);
                 adrs(lbuf[k] + N, 0, tree, FORS_TREE, leaf, 0, (c << A) + j + k);
-                copy(lbuf[k] + HEAD, levels + (j + k) * N, N);
+                copy(lbuf[k] + 40, levels + (j + k) * N, N);
                 in[k] = lbuf[k];
                 outs[k] = levels + (j + k) * N;
             }
-            sponge_lanes(in, HEAD + N, 0x01, outs, N);
+            sponge_lanes(in, 40 + N, 0x01, outs, N);
             wipe(lbuf, sizeof lbuf);
         }
         merkle(P, 0, tree, FORS_TREE, leaf, c, A, levels);

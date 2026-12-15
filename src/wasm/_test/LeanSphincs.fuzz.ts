@@ -5,15 +5,15 @@ import { numRuns } from '../../../test/fuzz/numRuns.js'
 import * as internal from '../../core/internal/leanSphincs.js'
 
 const seed = new Uint8Array(32).fill(0x33)
-const payload = new Uint8Array(40).fill(0x44)
+const payload = new Uint8Array(36).fill(0x44)
 let engine: WasmLeanSphincs.engine.ReturnType
 let publicKey: Uint8Array
 let signature: Uint8Array
 
 function publicKeyOf(signingKey: Uint8Array) {
   return new Uint8Array([
-    ...signingKey.subarray(32, 52),
-    ...signingKey.subarray(84, 104),
+    ...signingKey.subarray(32, 50),
+    ...signingKey.subarray(82, 100),
   ])
 }
 
@@ -34,7 +34,7 @@ describe('LeanSphincs', () => {
   test.prop(
     {
       b: fc.integer({ max: 6, min: 0 }),
-      payload: fc.uint8Array({ maxLength: 40, minLength: 40 }),
+      payload: fc.uint8Array({ maxLength: 36, minLength: 36 }),
       seed: fc.uint8Array({ maxLength: 32, minLength: 32 }),
     },
     // A TypeScript signature costs about half a second.

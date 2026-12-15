@@ -3,7 +3,7 @@ import { Bytes, Hex, LeanSphincs } from 'ox'
 import { describe, expect, test } from 'vp/test'
 
 const privateKey = Hex.fromBytes(new Uint8Array(32).fill(7))
-const payload = Hex.fromBytes(new Uint8Array(40).fill(1))
+const payload = Hex.fromBytes(new Uint8Array(36).fill(1))
 const signingKey = LeanSphincs.getSigningKey({ privateKey })
 const publicKey = LeanSphincs.getPublicKey({ privateKey })
 const signature = LeanSphincs.sign({ payload, signingKey })
@@ -21,14 +21,14 @@ describe('constants', () => {
       signatureSize: LeanSphincs.signatureSize,
     }).toMatchInlineSnapshot(`
       {
-        "payloadSize": 40,
+        "payloadSize": 36,
         "privateKeySize": 32,
-        "publicKeySize": 40,
+        "publicKeySize": 36,
         "signatureLimits": {
-          "automated": 33981680,
-          "standard": 130687,
+          "automated": 32610000,
+          "standard": 340000,
         },
-        "signatureSize": 6772,
+        "signatureSize": 5646,
       }
     `)
   })
@@ -52,7 +52,7 @@ describe('createKeyPair', () => {
     () => {
       const { privateKey, publicKey } = LeanSphincs.createKeyPair()
       expect(privateKey).toMatch(/^0x[0-9a-f]{64}$/)
-      expect(publicKey).toMatch(/^0x[0-9a-f]{80}$/)
+      expect(publicKey).toMatch(/^0x[0-9a-f]{72}$/)
     },
     timeout,
   )
@@ -61,7 +61,7 @@ describe('createKeyPair', () => {
 describe('getPublicKey', () => {
   test('default', () => {
     expect(publicKey).toMatchInlineSnapshot(
-      `"0xdedd17468941fe8574a80294d9894bac34698a7f4c758751af50b473b45bc6a5bed4aedaf88acfb3"`,
+      `"0xf2259c2f87238396ee6b84d2e184d898a6d83cf9d3b8e3a1eb6417a89ce16198cefa16f4"`,
     )
   })
 
@@ -84,14 +84,14 @@ describe('getSigningKey', () => {
   test('default', () => {
     expect({
       publicKey: Hex.concat(
-        Hex.slice(signingKey, 32, 52),
-        Hex.slice(signingKey, 84, 104),
+        Hex.slice(signingKey, 32, 50),
+        Hex.slice(signingKey, 82, 100),
       ),
       size: Hex.size(signingKey),
     }).toMatchInlineSnapshot(`
       {
-        "publicKey": "0xdedd17468941fe8574a80294d9894bac34698a7f4c758751af50b473b45bc6a5bed4aedaf88acfb3",
-        "size": 41245,
+        "publicKey": "0xf2259c2f87238396ee6b84d2e184d898a6d83cf9d3b8e3a1eb6417a89ce16198cefa16f4",
+        "size": 37091,
       }
     `)
   })
@@ -162,7 +162,7 @@ describe('sign', () => {
     expect(() =>
       LeanSphincs.sign({ payload, signingKey: Hex.slice(signingKey, 1) }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[LeanSphincs.InvalidSigningKeyError: Signing key is not a standard or automated signing key (41244 bytes).]`,
+      `[LeanSphincs.InvalidSigningKeyError: Signing key is not a standard or automated signing key (37090 bytes).]`,
     )
   })
 
@@ -170,7 +170,7 @@ describe('sign', () => {
     expect(() =>
       LeanSphincs.sign({ payload: '0xdeadbeef', signingKey }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[LeanSphincs.InvalidPayloadSizeError: Payload must be exactly 40 bytes. Received 4 bytes.]`,
+      `[LeanSphincs.InvalidPayloadSizeError: Payload must be exactly 36 bytes. Received 4 bytes.]`,
     )
   })
 
@@ -187,7 +187,7 @@ describe('verify', () => {
   test('behavior: another payload', () => {
     expect(
       LeanSphincs.verify({
-        payload: Hex.fromBytes(new Uint8Array(40).fill(2)),
+        payload: Hex.fromBytes(new Uint8Array(36).fill(2)),
         publicKey,
         signature,
       }),

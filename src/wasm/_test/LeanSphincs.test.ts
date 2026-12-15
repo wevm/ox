@@ -8,7 +8,7 @@ import * as LeanSphincs from '../LeanSphincs.js'
 const timeout = 60_000
 
 const seed = new Uint8Array(32).fill(0x5a)
-const payload = new Uint8Array(40).fill(0xa5)
+const payload = new Uint8Array(36).fill(0xa5)
 
 describe('engine', () => {
   test('behavior: exposes every primitive', async () => {
@@ -33,8 +33,8 @@ describe('engine', () => {
         const signature = engine.sign(payload, signingKey)
         expect(signature).toEqual(internal.sign(payload, signingKey))
         const publicKey = new Uint8Array([
-          ...signingKey.subarray(32, 52),
-          ...signingKey.subarray(84, 104),
+          ...signingKey.subarray(32, 50),
+          ...signingKey.subarray(82, 100),
         ])
         expect(engine.verify(signature, payload, publicKey)).toBe(true)
         expect(internal.verify(signature, payload, publicKey)).toBe(true)
@@ -47,15 +47,15 @@ describe('engine', () => {
     const engine = await LeanSphincs.engine()
     const signingKey = engine.getSigningKey(seed, { b: 10 })
     const publicKey = new Uint8Array([
-      ...signingKey.subarray(32, 52),
-      ...signingKey.subarray(84, 104),
+      ...signingKey.subarray(32, 50),
+      ...signingKey.subarray(82, 100),
     ])
     const signature = engine.sign(payload, signingKey)
 
     // The randomizer, a FORS secret and path node, then each layer's
     // counter and first chain value, a kept sibling and the last surrogate.
     for (const offset of [
-      0, 20, 40, 3_760, 3_764, 4_664, 4_668, 5_568, 5_572, 6_372, 6_771,
+      0, 18, 36, 3_186, 3_190, 3_928, 3_932, 4_670, 4_674, 5_322, 5_645,
     ]) {
       const bad = signature.slice()
       bad[offset]! ^= 1
@@ -75,14 +75,14 @@ describe('engine', () => {
     // Every chain step hashes P ‖ adrs(layer, tree, CHAIN, ...) ‖ x, and x is
     // secret below the step a signature discloses. Stack frames live below
     // `heapBase`, which `zero` does not clear.
-    const P = signingKey.subarray(32, 52)
+    const P = signingKey.subarray(32, 50)
     const stack = module.view().subarray(0, module.heapBase)
     const chainInputs: number[] = []
     for (let i = stack.indexOf(P[0]!); i >= 0; i = stack.indexOf(P[0]!, i + 1))
       if (
         P.every((byte, j) => stack[i + j] === byte) &&
-        stack[i + 20]! <= 2 &&
-        stack[i + 29] === 0
+        stack[i + 18]! <= 2 &&
+        stack[i + 27] === 0
       )
         chainInputs.push(i)
     expect(chainInputs).toMatchInlineSnapshot(`[]`)
@@ -121,9 +121,9 @@ describe('engine', () => {
       `[RangeError: leanSPHINCS private key must be 32 bytes, got 31]`,
     )
     expect(() =>
-      engine.getSigningKey(seed, { b: 21 }),
+      engine.getSigningKey(seed, { b: 19 }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[RangeError: leanSPHINCS b must be from 0 to 20, got 21]`,
+      `[RangeError: leanSPHINCS b must be from 0 to 18, got 19]`,
     )
     expect(() =>
       engine.sign(payload, signingKey.subarray(1)),
@@ -133,19 +133,7 @@ describe('engine', () => {
     expect(() =>
       engine.sign(new Uint8Array(0), signingKey),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[RangeError: leanSPHINCS payload must be 40 bytes, got 0]`,
-    )
-  })
-
-  test('behavior: signs with an automated-size signing key', async () => {
-    const engine = await LeanSphincs.engine()
-    // Every randomizer lands in a kept tree of 2^20 leaves, so signing is fast
-    // even though building a real automated key takes minutes.
-    const signingKey = new Uint8Array(internal.signingKeySize(20))
-    signingKey[104] = 20
-
-    expect(engine.sign(payload, signingKey).length).toMatchInlineSnapshot(
-      `6772`,
+      `[RangeError: leanSPHINCS payload must be 36 bytes, got 0]`,
     )
   })
 
@@ -153,11 +141,11 @@ describe('engine', () => {
     const engine = await LeanSphincs.engine()
     const signingKey = engine.getSigningKey(seed, { b: 10 })
     const { length } = signingKey
-    // Reading the length raises the profile byte to 20, whose kept tree is
-    // about 42 MB, past the end of this 41,245-byte key.
+    // Reading the length raises the profile byte to 18, whose kept tree is
+    // about 9.4 MB, past the end of this 37,091-byte key.
     Object.defineProperty(signingKey, 'length', {
       get() {
-        signingKey[104] = 20
+        signingKey[100] = 18
         return length
       },
     })

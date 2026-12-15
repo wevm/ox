@@ -163,7 +163,7 @@ export type Eddsa = {
  *
  * Private keys cross this boundary as the 32-byte seed `S`, and signers take a
  * signing key: the seed with the kept part of the top tree, as
- * `getSigningKey` serializes it. Payloads are 40 bytes, and the caller checks
+ * `getSigningKey` serializes it. Payloads are 36 bytes, and the caller checks
  * every length before calling.
  *
  * @internal
@@ -171,7 +171,7 @@ export type Eddsa = {
 export type LeanSphincs = {
   /**
    * Builds the signing key of a 32-byte seed that keeps the first `2^b`
-   * leaves of the top tree. Its bytes 32 to 52 and 84 to 104 are the public
+   * leaves of the top tree. Its bytes 32 to 50 and 82 to 100 are the public
    * key `P ‖ root`.
    */
   getSigningKey?:
@@ -179,18 +179,18 @@ export type LeanSphincs = {
         privateKey: Uint8Array,
         options: {
           /**
-           * The height of the kept top tree, from 0 to 20: 10 for the
-           * `standard` profile and 20 for `automated`.
+           * The height of the kept top tree, from 0 to 18: 10 for the
+           * `standard` profile and 18 for `automated`.
            */
           b: number
         },
       ) => Uint8Array)
     | undefined
-  /** Signs a 40-byte payload with a signing key, deterministically. */
+  /** Signs a 36-byte payload with a signing key, deterministically. */
   sign?:
     | ((payload: Uint8Array, signingKey: Uint8Array) => Uint8Array)
     | undefined
-  /** Verifies a signature of a 40-byte payload. */
+  /** Verifies a signature of a 36-byte payload. */
   verify?:
     | ((
         signature: Uint8Array,
