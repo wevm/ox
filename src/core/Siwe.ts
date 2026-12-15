@@ -180,7 +180,9 @@ export function createMessage(value: Message): string {
   // Validate fields
   {
     // Required fields
-    if (!Number.isInteger(chainId) || chainId < 0)
+    // `Chain ID` is a run of digits (EIP-4361), so an unsafe integer would be
+    // written in exponent form or rounded, and parse back as another chain.
+    if (!Number.isSafeInteger(chainId) || chainId < 0)
       throw new InvalidMessageFieldError({
         field: 'chainId',
         metaMessages: [
@@ -487,10 +489,16 @@ export function parseMessage(message: string): ExactPartial<Message> {
     version: '1'
   }
   const resources = resources_?.split('\n- ').slice(1)
+  // A `Chain ID` above `Number.MAX_SAFE_INTEGER` would round to another
+  // number, so it is omitted rather than returned as a chain the message does
+  // not name.
+  const chainIdNumber = Number(chainId)
   return {
     ...prefix,
     ...suffix,
-    ...(chainId ? { chainId: Number(chainId) } : {}),
+    ...(chainId && Number.isSafeInteger(chainIdNumber)
+      ? { chainId: chainIdNumber }
+      : {}),
     ...(expirationTime
       ? { expirationTime: parseSiweDateTime(expirationTime) }
       : {}),
@@ -530,8 +538,18 @@ export function parseMessage(message: string): ExactPartial<Message> {
  * @returns Whether the message is valid.
  */
 export function validateMessage(value: validateMessage.Value): boolean {
-  const { address, domain, message, nonce, scheme, time = new Date() } = value
+  const {
+    address,
+    chainId,
+    domain,
+    message,
+    nonce,
+    scheme,
+    time = new Date(),
+  } = value
 
+  // `0` is a valid chain ID, so compare against `undefined`.
+  if (chainId !== undefined && message.chainId !== chainId) return false
   if (domain && message.domain !== domain) return false
   if (nonce && message.nonce !== nonce) return false
   // EIP-4361: if `scheme` is not specified, HTTPS is assumed by default.
@@ -574,6 +592,10 @@ export declare namespace validateMessage {
      * Ethereum address to check against.
      */
     address?: Address.Address | undefined
+    /**
+     * [EIP-155](https://eips.ethereum.org/EIPS/eip-155) Chain ID to check against.
+     */
+    chainId?: number | undefined
     /**
      * [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) authority to check against.
      */
