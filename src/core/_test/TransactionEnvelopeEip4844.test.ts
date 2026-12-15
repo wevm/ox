@@ -180,6 +180,65 @@ describe('deserialize', () => {
   })
 
   describe('errors', () => {
+    test('non-canonical fields', () => {
+      // Each case changes one field of a valid signed transaction.
+      const serialized = TxEnvelopeEip4844.serialize(
+        TxEnvelopeEip4844.from({
+          blobVersionedHashes: [
+            '0x0100000000000000000000000000000000000000000000000000000000000000',
+          ],
+          chainId: 1,
+          gas: 21000n,
+          maxFeePerBlobGas: 1n,
+          maxFeePerGas: 2n,
+          to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+        }),
+        {
+          signature: { r: 1n, s: 2n, yParity: 0 },
+        },
+      )
+      const fields = Rlp.toHex(Hex.slice(serialized, 1)) as readonly unknown[]
+      const deserialize = (index: number, field: unknown) => {
+        const fields_ = [...fields]
+        fields_[index] = field
+        try {
+          TxEnvelopeEip4844.deserialize(
+            Hex.concat('0x03', Rlp.fromHex(fields_ as never)) as never,
+          )
+          return 'parsed'
+        } catch (error) {
+          return (error as Error).name
+        }
+      }
+      expect({
+        accessListEntry: deserialize(8, [
+          '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+        ]),
+        blobVersionedHashesNested: deserialize(10, [
+          [
+            '0x0100000000000000000000000000000000000000000000000000000000000000',
+          ],
+        ]),
+        leadingZeroGas: deserialize(4, '0x005208'),
+        leadingZeroS: deserialize(13, '0x0002'),
+        listTo: deserialize(5, []),
+        wideMaxFeePerBlobGas: deserialize(9, `0x01${'00'.repeat(32)}`),
+        wideNonce: deserialize(1, `0x01${'00'.repeat(32)}`),
+        wideValue: deserialize(6, `0x01${'00'.repeat(32)}`),
+      }).toMatchInlineSnapshot(`
+        {
+          "accessListEntry": "TransactionEnvelope.InvalidSerializedError",
+          "blobVersionedHashesNested": "TransactionEnvelope.InvalidSerializedError",
+          "leadingZeroGas": "Rlp.NonCanonicalError",
+          "leadingZeroS": "Rlp.NonCanonicalError",
+          "listTo": "TransactionEnvelope.InvalidSerializedError",
+          "wideMaxFeePerBlobGas": "Bytes.SizeOverflowError",
+          "wideNonce": "Bytes.SizeOverflowError",
+          "wideValue": "Bytes.SizeOverflowError",
+        }
+      `)
+    })
+
     test('missing to', () => {
       const serialized = TxEnvelopeEip4844.serialize({
         blobVersionedHashes,
@@ -211,12 +270,12 @@ describe('deserialize', () => {
         TxEnvelopeEip4844.deserialize(
           `0x03${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [
               [
@@ -240,12 +299,12 @@ describe('deserialize', () => {
         TxEnvelopeEip4844.deserialize(
           `0x03${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [['0x123456', ['0x0']]], // accessList
             '0x', // maxFeePerBlobGas,

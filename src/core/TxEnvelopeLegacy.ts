@@ -2,6 +2,7 @@ import * as Address from './Address.js'
 import type * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
+import * as Tx from './internal/tx.js'
 import type {
   Assign,
   Branded,
@@ -63,8 +64,9 @@ export type Type = typeof type
  * @param envelope - The transaction envelope to assert.
  */
 export function assert(envelope: PartialBy<TxEnvelopeLegacy, 'type'>) {
-  const { chainId, gasPrice, to } = envelope
+  const { chainId, gasPrice, to, value } = envelope
   if (to) Address.assert(to, { strict: false })
+  Tx.assertValue(value)
   if (
     typeof chainId !== 'undefined' &&
     (!Number.isSafeInteger(chainId) || chainId <= 0)
@@ -77,6 +79,7 @@ export function assert(envelope: PartialBy<TxEnvelopeLegacy, 'type'>) {
 export declare namespace assert {
   type ErrorType =
     | Address.assert.ErrorType
+    | Hex.IntegerOutOfRangeError
     | TransactionEnvelope.InvalidChainIdError
     | TransactionEnvelope.GasPriceTooHighError
     | Errors.GlobalErrorType
@@ -134,6 +137,15 @@ export function deserialize(serialized: Hex.Hex): Compute<TxEnvelopeLegacy> {
       serialized,
       type,
     })
+
+  // Integer fields are canonical, and `nonce` and `value` are fixed-width.
+  Tx.assertScalar(nonce, 32)
+  Tx.assertScalar(gasPrice)
+  Tx.assertScalar(gas)
+  Tx.assertScalar(value, 32)
+  Tx.assertScalar(chainIdOrV_)
+  Tx.assertScalar(r)
+  Tx.assertScalar(s)
 
   const transaction = {
     type,

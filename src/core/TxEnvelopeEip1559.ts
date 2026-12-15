@@ -3,6 +3,7 @@ import * as Address from './Address.js'
 import type * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
+import * as Tx from './internal/tx.js'
 import type {
   Assign,
   Compute,
@@ -67,13 +68,14 @@ export type Type = typeof type
  * @param envelope - The transaction envelope to assert.
  */
 export function assert(envelope: PartialBy<TxEnvelopeEip1559, 'type'>) {
-  const { chainId, maxPriorityFeePerGas, maxFeePerGas, to } = envelope
+  const { chainId, maxPriorityFeePerGas, maxFeePerGas, to, value } = envelope
   if (
     typeof chainId !== 'undefined' &&
     (!Number.isSafeInteger(chainId) || chainId <= 0)
   )
     throw new TransactionEnvelope.InvalidChainIdError({ chainId })
   if (to) Address.assert(to, { strict: false })
+  Tx.assertValue(value)
   if (maxFeePerGas && BigInt(maxFeePerGas) > 2n ** 256n - 1n)
     throw new TransactionEnvelope.FeeCapTooHighError({ feeCap: maxFeePerGas })
   if (
@@ -90,6 +92,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip1559, 'type'>) {
 export declare namespace assert {
   type ErrorType =
     | Address.assert.ErrorType
+    | Hex.IntegerOutOfRangeError
     | TransactionEnvelope.InvalidChainIdError
     | TransactionEnvelope.FeeCapTooHighError
     | TransactionEnvelope.TipAboveFeeCapError
@@ -137,7 +140,11 @@ export function deserialize(
     s,
   ] = transactionArray as readonly Hex.Hex[]
 
-  if (!(transactionArray.length === 9 || transactionArray.length === 12))
+  if (
+    !(transactionArray.length === 9 || transactionArray.length === 12) ||
+    // Fields are byte strings, except the lists the envelope defines.
+    !Tx.hasFieldShapes(transactionArray, { 8: 'accessList' })
+  )
     throw new TransactionEnvelope.InvalidSerializedError({
       attributes: {
         chainId,
@@ -160,6 +167,17 @@ export function deserialize(
       serialized,
       type,
     })
+
+  // Integer fields are canonical, and `nonce` and `value` are fixed-width.
+  Tx.assertScalar(chainId)
+  Tx.assertScalar(nonce, 32)
+  Tx.assertScalar(maxPriorityFeePerGas)
+  Tx.assertScalar(maxFeePerGas)
+  Tx.assertScalar(gas)
+  Tx.assertScalar(value, 32)
+  Tx.assertScalar(yParity)
+  Tx.assertScalar(r)
+  Tx.assertScalar(s)
 
   let transaction = {
     chainId: Number(chainId),

@@ -1,4 +1,4 @@
-import { Rlp, Secp256k1, TxEnvelopeEip2930, Value } from 'ox'
+import { Hex, Rlp, Secp256k1, TxEnvelopeEip2930, Value } from 'ox'
 import { assertType, describe, expect, expectTypeOf, test } from 'vitest'
 import { accounts } from '../../../test/constants/accounts.js'
 import { anvilMainnet } from '../../../test/prool.js'
@@ -146,6 +146,55 @@ describe('deserialize', () => {
   })
 
   describe('errors', () => {
+    test('non-canonical fields', () => {
+      // Each case changes one field of a valid signed transaction.
+      const serialized = TxEnvelopeEip2930.serialize(
+        TxEnvelopeEip2930.from({
+          chainId: 1,
+          gas: 21000n,
+          gasPrice: 1n,
+          to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+        }),
+        {
+          signature: { r: 1n, s: 2n, yParity: 0 },
+        },
+      )
+      const fields = Rlp.toHex(Hex.slice(serialized, 1)) as readonly unknown[]
+      const deserialize = (index: number, field: unknown) => {
+        const fields_ = [...fields]
+        fields_[index] = field
+        try {
+          TxEnvelopeEip2930.deserialize(
+            Hex.concat('0x01', Rlp.fromHex(fields_ as never)) as never,
+          )
+          return 'parsed'
+        } catch (error) {
+          return (error as Error).name
+        }
+      }
+      expect({
+        accessListEntry: deserialize(7, [
+          ['0x70997970c51812dc3a010c7d01b50e0d17dc79c8'],
+        ]),
+        leadingZeroGas: deserialize(3, '0x005208'),
+        leadingZeroS: deserialize(10, '0x0002'),
+        listData: deserialize(6, ['0x01']),
+        listTo: deserialize(4, []),
+        wideNonce: deserialize(1, `0x01${'00'.repeat(32)}`),
+        wideValue: deserialize(5, `0x01${'00'.repeat(32)}`),
+      }).toMatchInlineSnapshot(`
+        {
+          "accessListEntry": "TransactionEnvelope.InvalidSerializedError",
+          "leadingZeroGas": "Rlp.NonCanonicalError",
+          "leadingZeroS": "Rlp.NonCanonicalError",
+          "listData": "TransactionEnvelope.InvalidSerializedError",
+          "listTo": "TransactionEnvelope.InvalidSerializedError",
+          "wideNonce": "Bytes.SizeOverflowError",
+          "wideValue": "Bytes.SizeOverflowError",
+        }
+      `)
+    })
+
     test('invalid transaction (all missing)', () => {
       expect(() =>
         TxEnvelopeEip2930.deserialize(`0x01${Rlp.fromHex([]).slice(2)}`),
@@ -352,6 +401,23 @@ describe('hash', () => {
 })
 
 describe('serialize', () => {
+  test('behavior: value above 2^256 - 1', () => {
+    // `deserialize` rejects a 33-byte `value`, so `serialize` must not write one.
+    expect(() =>
+      TxEnvelopeEip2930.serialize(
+        TxEnvelopeEip2930.from({
+          chainId: 1,
+          gas: 21000n,
+          gasPrice: 1n,
+          to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+          value: 2n ** 256n,
+        }),
+      ),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`115792089237316195423570985008687907853269984665640564039457584007913129639936\` is not in safe 256-bit unsigned integer range (\`0\` to \`115792089237316195423570985008687907853269984665640564039457584007913129639935\`)]`,
+    )
+  })
+
   const transaction = TxEnvelopeEip2930.from({
     gasPrice: Value.fromGwei('2'),
     nonce: 785n,
