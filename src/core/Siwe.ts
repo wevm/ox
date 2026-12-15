@@ -258,11 +258,13 @@ export function createMessage(value: Message): string {
           `Provided value: ${statement}`,
         ],
       })
-    if (requestId && /[\n\r]/.test(requestId))
+    // `parseMessage` reads `Request ID` with `.`, which stops at U+2028 and
+    // U+2029, so a message with them would parse back as `{}`.
+    if (requestId && /[\n\r\u2028\u2029]/.test(requestId))
       throw new InvalidMessageFieldError({
         field: 'requestId',
         metaMessages: [
-          "- Request ID must not include '\\n' or '\\r'.",
+          "- Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').",
           '',
           `Provided value: ${requestId}`,
         ],
