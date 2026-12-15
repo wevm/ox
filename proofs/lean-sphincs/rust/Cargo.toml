@@ -4,11 +4,9 @@ version = "0.0.0"
 edition = "2024"
 publish = false
 
-# leansphincs-rs, an independent implementation of the same Spec, as a second
-# oracle: `leansphincs-rs/` is its `4668945` with the parameters of
-# ethereum/lean-sphincs#90 (see the README), until it moves to them itself.
+# leansphincs-rs, an independent implementation of the same Spec, as a second oracle.
 [dependencies]
-leansphincs = { path = "leansphincs-rs", default-features = false, features = ["signing"] }
+leansphincs = { git = "https://github.com/symbolicsoft/leansphincs-rs", rev = "4668945", default-features = false, features = ["signing"] }
 
 [features]
 default = ["parallel"]
