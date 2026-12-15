@@ -156,17 +156,45 @@ theorem enc_int_signExtend {k : Nat} {i : Int} (hk : 0 < k) (hk' : k ≤ 32)
   · obtain ⟨d, m⟩ := split_nonneg hApos hBpos (by omega) hhi
     simp only [d, m, hi, ↓reduceIte, ← be_zero]
 
-/-- The spec's in-place encoding of an indexed `bytes` or `string` event
-parameter ("Encoding of Indexed Event Parameters"): "just the string contents
-without any padding or length prefix". Arrays and structs are not modelled: Ox
-rejects them as indexed arguments (`FilterTypeNotSupportedError`). -/
+mutual
+/-- The in-place encoding of a member of an indexed array or struct ("Encoding
+of Indexed Event Parameters"): "the encoding of a `bytes` and `string` value is
+just the string contents without any padding or length prefix", except that
+inside arrays and structs it is "padded to a multiple of 32 bytes"; value types
+use their regular encoding; arrays (including `T[]`, "without the length") and
+structs are "the concatenation of the encoding of their members, always padded
+to a multiple of 32 bytes (even `bytes` and `string`)". -/
+def inPlaceMember : Ty → Val → Bytes
+  | .bytes, .bytes bs | .string, .bytes bs => padRight bs
+  | .array t _, .list vs | .dynArray t, .list vs => inPlaceElems t vs
+  | .tuple ts, .list vs => inPlaceMembers ts vs
+  | t, v => enc t v
+
+/-- The concatenated in-place encodings of array elements of type `t`. -/
+def inPlaceElems (t : Ty) : List Val → Bytes
+  | v :: vs => inPlaceMember t v ++ inPlaceElems t vs
+  | [] => []
+
+/-- The concatenated in-place encodings of struct members. -/
+def inPlaceMembers : List Ty → List Val → Bytes
+  | t :: ts, v :: vs => inPlaceMember t v ++ inPlaceMembers ts vs
+  | _, _ => []
+end
+
+/-- The spec's in-place encoding of an indexed event parameter whose topic is a
+hash ("Encoding of Indexed Event Parameters"): top-level `bytes` and `string`
+are "just the string contents without any padding or length prefix"; arrays and
+structs concatenate their members via `inPlaceMember`. Ox's `encode` rejects
+arrays and structs as filter values (`FilterTypeNotSupportedError`), while
+`extractLogs` and `assertArgs` match them against this encoding. -/
 def inPlace : Ty → Val → Option Bytes
   | .bytes, .bytes bs | .string, .bytes bs => some bs
+  | t@(.array _ _), v | t@(.dynArray _), v | t@(.tuple _), v => some (inPlaceMember t v)
   | _, _ => none
 
 /-- `topics[n]` for an indexed parameter: value types appear directly, "padded
 or sign-extended to 32 bytes, just as for regular ABI encoding"; `bytes` and
-`string` are the Keccak hash of their contents. -/
+`string`, arrays, and structs are the Keccak hash of their in-place encoding. -/
 def topic (keccak : Bytes → Bytes) (t : Ty) (v : Val) : Option Bytes :=
   if t.isValue then some (enc t v) else (inPlace t v).map keccak
 

@@ -283,7 +283,12 @@ def topicCases : List Json := [
   topicCase (.fixedBytes 4) (.bytes [0xde, 0xad, 0xbe, 0xef]),
   topicCase .string (str "hello"),
   topicCase .string (str ""),
-  topicCase .bytes (.bytes (bytesOf 40 id))
+  topicCase .bytes (.bytes (bytesOf 40 id)),
+  topicCase (.tuple [.uint 256, .uint 256]) (nats [1, 2]),
+  topicCase (.array (.uint 256) 3) (nats [1, 2, 3]),
+  topicCase (.dynArray (.uint 256)) (nats [7, 8]),
+  topicCase (.array .string 2) (.list [str "alpha", str "beta"]),
+  topicCase (.tuple [.string, .dynArray (.uint 256)]) (.list [str "gm", nats [1, 2]])
 ]
 
 def signaturesFile : String × List Json :=
