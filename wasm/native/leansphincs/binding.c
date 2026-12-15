@@ -118,11 +118,11 @@ static napi_value keygen(napi_env env, napi_callback_info info) {
     double height;
     if (argc < 2 || !bytes(env, argv[0], &seed, &len) || len != 32)
         return fail(env, "leanSPHINCS private key must be 32 bytes");
-    // An integer from 0 to 20: `napi_get_value_uint32` would truncate 10.5
+    // An integer from 0 to 18: `napi_get_value_uint32` would truncate 10.5
     // and wrap 2^32 + 10 to 10.
     if (napi_get_value_double(env, argv[1], &height) != napi_ok ||
-        !(height >= 0 && height <= 20) || height != (uint32_t)height)
-        return fail(env, "leanSPHINCS b must be from 0 to 20");
+        !(height >= 0 && height <= 18) || height != (uint32_t)height)
+        return fail(env, "leanSPHINCS b must be from 0 to 18");
     uint32_t b = (uint32_t)height;
     uint8_t *out;
     napi_value result = output(env, impl->size(b), &out);
@@ -138,13 +138,13 @@ static napi_value sign(napi_env env, napi_callback_info info) {
     napi_get_cb_info(env, info, &argc, argv, NULL, (void **)&impl);
     uint8_t *m, *sk;
     size_t m_len, sk_len;
-    if (argc < 2 || !bytes(env, argv[0], &m, &m_len) || m_len != 40)
-        return fail(env, "leanSPHINCS payload must be 40 bytes");
-    if (!bytes(env, argv[1], &sk, &sk_len) || sk_len < 105 || sk[104] > 20 ||
-        sk_len != impl->size(sk[104]))
+    if (argc < 2 || !bytes(env, argv[0], &m, &m_len) || m_len != 36)
+        return fail(env, "leanSPHINCS payload must be 36 bytes");
+    if (!bytes(env, argv[1], &sk, &sk_len) || sk_len < 101 || sk[100] > 18 ||
+        sk_len != impl->size(sk[100]))
         return fail(env, "leanSPHINCS signing key is malformed");
     uint8_t *out;
-    napi_value result = output(env, 6772, &out);
+    napi_value result = output(env, 5646, &out);
     if (!result) return NULL;
     // The C checks the key again on the bytes it reads, which another thread
     // can change after the check above when they live in shared memory.
@@ -164,8 +164,8 @@ static napi_value verify(napi_env env, napi_callback_info info) {
     size_t sig_len, m_len, pk_len;
     int ok = argc == 3 && bytes(env, argv[0], &sig, &sig_len) &&
              bytes(env, argv[1], &m, &m_len) &&
-             bytes(env, argv[2], &pk, &pk_len) && sig_len == 6772 &&
-             m_len == 40 && pk_len == 40 && impl->verify(pk, m, sig);
+             bytes(env, argv[2], &pk, &pk_len) && sig_len == 5646 &&
+             m_len == 36 && pk_len == 36 && impl->verify(pk, m, sig);
     napi_value result;
     napi_get_boolean(env, ok, &result);
     return result;

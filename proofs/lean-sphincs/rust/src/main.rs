@@ -1,5 +1,5 @@
 //! leansphincs-rs as an oracle: the requests of `proofs/lean-sphincs/Oracle`,
-//! one per line, for the two profiles (`b` is 10 or 20).
+//! one per line, for the two profiles (`b` is 10 or 18).
 //!
 //! `keygen <seed> <b>` and `sign <seed> <b> <message>` print hex, and
 //! `verify <pk> <message> <signature>` prints `true` or `false`. A malformed
@@ -27,7 +27,7 @@ fn encode(bytes: &[u8]) -> String {
 fn profile(b: &str) -> Option<Profile> {
     match b {
         "10" => Some(Profile::Standard),
-        "20" => Some(Profile::Automated),
+        "18" => Some(Profile::Automated),
         _ => None,
     }
 }
@@ -69,9 +69,9 @@ fn measure(mut run: impl FnMut()) -> f64 {
 
 fn bench() {
     let seed: [u8; 32] = std::array::from_fn(|i| i as u8);
-    let message: [u8; 40] = std::array::from_fn(|i| i as u8);
+    let message: [u8; 36] = std::array::from_fn(|i| i as u8);
     let key = SigningKey::from_seed(&seed, Profile::Standard);
-    let signature = key.sign(&message).unwrap_or([0; 6772]);
+    let signature = key.sign(&message).unwrap_or([0; 5646]);
     let verifying = VerifyingKey::from_bytes(&key.verifying_key().to_bytes());
     println!("getSigningKey,{:.0}", measure(|| { let _ = std::hint::black_box(SigningKey::from_seed(&seed, Profile::Standard)); }));
     println!("sign,{:.0}", measure(|| { let _ = std::hint::black_box(key.sign(&message)); }));
@@ -93,7 +93,7 @@ fn main() {
             match parts.as_slice() {
                 ["keygen", seed, b] => Some(encode(&key(&mut cache, &decode(seed)?, b)?.verifying_key().to_bytes())),
                 ["sign", seed, b, m] => {
-                    let m: [u8; 40] = decode(m)?.try_into().ok()?;
+                    let m: [u8; 36] = decode(m)?.try_into().ok()?;
                     Some(match key(&mut cache, &decode(seed)?, b)?.sign(&m) {
                         Ok(sig) => encode(&sig),
                         Err(_) => "none".to_string(),
@@ -101,9 +101,9 @@ fn main() {
                 }
                 ["verify", pk, m, sig] => {
                     let ok = (|| {
-                        let pk: [u8; 40] = decode(pk)?.try_into().ok()?;
-                        let m: [u8; 40] = decode(m)?.try_into().ok()?;
-                        let sig: [u8; 6772] = decode(sig)?.try_into().ok()?;
+                        let pk: [u8; 36] = decode(pk)?.try_into().ok()?;
+                        let m: [u8; 36] = decode(m)?.try_into().ok()?;
+                        let sig: [u8; 5646] = decode(sig)?.try_into().ok()?;
                         Some(VerifyingKey::from_bytes(&pk).verify(&m, &sig).is_ok())
                     })()
                     .unwrap_or(false);
