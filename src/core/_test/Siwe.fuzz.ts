@@ -56,11 +56,12 @@ describe('Siwe', () => {
       // Both default issuedAt to the current time, so fix it.
       const fixed = { ...message, issuedAt: message.issuedAt ?? new Date(1e12) }
       const text = Siwe.createMessage(fixed)
-      expect(text).toBe(createSiweMessage(fixed))
       const parsed = Siwe.parseMessage(text)
-      const expected: Record<string, unknown> = { ...fixed }
-      if (expected.statement === '') delete expected.statement
-      expect(parsed).toEqual(expected)
+      expect(parsed).toEqual(fixed)
+      // viem 2.45 drops an empty statement (fixed in wevm/viem#5825), so it is
+      // the reference only for a non-empty one.
+      if (fixed.statement === '') return
+      expect(text).toBe(createSiweMessage(fixed))
       expect(parsed).toEqual(parseSiweMessage(text))
     },
   )
