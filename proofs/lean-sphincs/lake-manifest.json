@@ -7,10 +7,10 @@
       "type": "git",
       "subDir": "formal",
       "scope": "",
-      "rev": "34833cf9c75a5b9c8ee385e7a776ac05d3387583",
+      "rev": "28e21de4740a7028094fc8ceb29faa6fbd8fcdd3",
       "name": "leansphincs",
       "manifestFile": "lake-manifest.json",
-      "inputRev": "34833cf9c75a5b9c8ee385e7a776ac05d3387583",
+      "inputRev": "28e21de4740a7028094fc8ceb29faa6fbd8fcdd3",
       "inherited": false,
       "configFile": "lakefile.toml"
     },

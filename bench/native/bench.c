@@ -456,13 +456,13 @@ static void run_ed25519_verify(void *opaque) {
 
 struct leansphincs_context {
     uint8_t seed[32];
-    uint8_t public_key[40];
-    uint8_t payload[40];
+    uint8_t public_key[36];
+    uint8_t payload[36];
     // The signing key of the standard profile.
-    uint8_t signing_key[41245];
-    uint8_t keygen_output[41245];
-    uint8_t signature[6772];
-    uint8_t output[6772];
+    uint8_t signing_key[37091];
+    uint8_t keygen_output[37091];
+    uint8_t signature[5646];
+    uint8_t output[5646];
     int valid;
 };
 
@@ -952,8 +952,8 @@ int main(void) {
     run_leansphincs_keygen(&leansphincs);
     memcpy(leansphincs.signing_key, leansphincs.keygen_output,
            sizeof(leansphincs.signing_key));
-    memcpy(leansphincs.public_key, leansphincs.signing_key + 32, 20);
-    memcpy(leansphincs.public_key + 20, leansphincs.signing_key + 84, 20);
+    memcpy(leansphincs.public_key, leansphincs.signing_key + 32, 18);
+    memcpy(leansphincs.public_key + 18, leansphincs.signing_key + 82, 18);
     run_leansphincs_sign(&leansphincs);
     memcpy(leansphincs.signature, leansphincs.output,
            sizeof(leansphincs.signature));
@@ -962,9 +962,9 @@ int main(void) {
 
     row("leansphincs.getSigningKey", 32, run_leansphincs_keygen,
         &leansphincs, warmup_ms, budget_ms, repeat_count);
-    row("leansphincs.sign", 40, run_leansphincs_sign, &leansphincs,
+    row("leansphincs.sign", 36, run_leansphincs_sign, &leansphincs,
         warmup_ms, budget_ms, repeat_count);
-    row("leansphincs.verify", 40, run_leansphincs_verify, &leansphincs,
+    row("leansphincs.verify", 36, run_leansphincs_verify, &leansphincs,
         warmup_ms, budget_ms, repeat_count);
 
     static struct mldsa_context mldsa44 = {
