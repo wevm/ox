@@ -54,3 +54,12 @@ test('preserves SLH-DSA envelope and RPC types', () => {
     SignatureEnvelope.GetType<typeof slh128>
   >().toEqualTypeOf<'slhDsa128'>()
 })
+
+test('normalization preserves the envelope kind', () => {
+  expectTypeOf(
+    SignatureEnvelope.toLowS(envelope),
+  ).toMatchTypeOf<SignatureEnvelope.Configurable>()
+  expectTypeOf(
+    SignatureEnvelope.toLowS(primitive),
+  ).toMatchTypeOf<SignatureEnvelope.Secp256k1>()
+})

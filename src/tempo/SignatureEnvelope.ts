@@ -2019,3 +2019,91 @@ export class InvalidApprovalError extends Errors.BaseError {
 export class VerificationError extends Errors.BaseError {
   override readonly name = 'SignatureEnvelope.VerificationError'
 }
+
+const secp256k1Order =
+  0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n
+const p256Order =
+  0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n
+
+/** Checks the low-s bound on all ECDSA signatures in an envelope. This does not verify the signatures.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
+ * SignatureEnvelope.isLowS(envelope)
+ * ```
+ */
+export function isLowS(envelope: SignatureEnvelope): boolean {
+  switch (envelope.type) {
+    case 'keychain':
+      return isLowS(envelope.inner)
+    case 'configurable':
+      return envelope.signatures.every(isLowS)
+    case 'slhDsa128':
+      return true
+    case 'secp256k1':
+      return BigInt(envelope.signature.s) <= secp256k1Order / 2n
+    default:
+      return BigInt(envelope.signature.s) <= p256Order / 2n
+  }
+}
+
+/** Normalizes ECDSA signatures without mutating the envelope. Flips secp256k1 recovery parity to preserve the signer.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
+ * SignatureEnvelope.toLowS(envelope)
+ * ```
+ */
+export function toLowS<envelope extends SignatureEnvelope>(
+  envelope: envelope,
+): Extract<SignatureEnvelope, { type: envelope['type'] }>
+/** @internal */
+export function toLowS(envelope: SignatureEnvelope): SignatureEnvelope {
+  if (isLowS(envelope)) return envelope
+  switch (envelope.type) {
+    case 'keychain':
+      return { ...envelope, inner: toLowS(envelope.inner) }
+    case 'configurable':
+      return {
+        ...envelope,
+        signatures: envelope.signatures.map((approval) => toLowS(approval)),
+      }
+    case 'slhDsa128':
+      return envelope
+    case 'secp256k1': {
+      const { r, s, yParity } = envelope.signature
+      return {
+        ...envelope,
+        signature: {
+          r,
+          s: Hex.fromNumber(secp256k1Order - BigInt(s), { size: 32 }),
+          yParity: yParity === 0 ? 1 : 0,
+        },
+      }
+    }
+    default:
+      return {
+        ...envelope,
+        signature: {
+          ...envelope.signature,
+          s: Hex.fromNumber(p256Order - BigInt(envelope.signature.s), {
+            size: 32,
+          }),
+        },
+      }
+  }
+}
