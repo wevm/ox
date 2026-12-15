@@ -31,12 +31,12 @@ Pass a token address to `feeToken` when calling
 ```ts twoslash
 import { TxEnvelopeTempo } from 'ox/tempo'
 
-const alphaUsd = '0x20c0000000000000000000000000000000000001'
+const pathUsd = '0x20c0000000000000000000000000000000000000'
 // [!code focus:start]
 const envelope = TxEnvelopeTempo.from({
   calls: [{ to: '0xcafebabecafebabecafebabecafebabecafebabe' }],
   chainId: 4217,
-  feeToken: alphaUsd, // [!code hl]
+  feeToken: pathUsd, // [!code hl]
   gas: 21_000n,
   maxFeePerGas: 2_000_000_000n,
   nonce: 0n,
@@ -45,7 +45,7 @@ const envelope = TxEnvelopeTempo.from({
 // @log: {
 // @log:   calls: [{ to: '0xcafebabecafebabecafebabecafebabecafebabe' }],
 // @log:   chainId: 4217,
-// @log:   feeToken: '0x20c0000000000000000000000000000000000001',
+// @log:   feeToken: '0x20c0000000000000000000000000000000000000',
 // @log:   type: 'tempo',
 // @log:   ...
 // @log: }
@@ -65,7 +65,7 @@ const privateKey = Secp256k1.randomPrivateKey()
 const envelope = TxEnvelopeTempo.from({
   calls: [{ to: '0xcafebabecafebabecafebabecafebabecafebabe' }],
   chainId: 4217,
-  feeToken: '0x20c0000000000000000000000000000000000001',
+  feeToken: '0x20c0000000000000000000000000000000000000',
   gas: 21_000n,
   maxFeePerGas: 2_000_000_000n,
   nonce: 0n,
@@ -92,14 +92,14 @@ import { TxEnvelopeTempo } from 'ox/tempo'
 const envelope = TxEnvelopeTempo.from({
   calls: [{ to: '0xcafebabecafebabecafebabecafebabecafebabe' }],
   chainId: 4217,
-  feeToken: '0x20c0000000000000000000000000000000000001', // [!code hl]
+  feeToken: '0x20c0000000000000000000000000000000000000', // [!code hl]
 })
 // [!code focus:start]
 const serialized = TxEnvelopeTempo.serialize(envelope)
 
 const decoded = TxEnvelopeTempo.deserialize(serialized)
 const feeToken = decoded.feeToken // [!code hl]
-// @log: '0x20c0000000000000000000000000000000000001'
+// @log: '0x20c0000000000000000000000000000000000000'
 // [!code focus:end]
 ```
 
