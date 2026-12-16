@@ -276,7 +276,7 @@ export function createMessage(value: Message): string {
     return domain
   })()
   const statement = (() => {
-    if (!value.statement) return ''
+    if (value.statement === undefined) return ''
     return `${value.statement}\n`
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
@@ -286,7 +286,7 @@ export function createMessage(value: Message): string {
   if (expirationTime)
     suffix += `\nExpiration Time: ${expirationTime.toISOString()}`
   if (notBefore) suffix += `\nNot Before: ${notBefore.toISOString()}`
-  if (requestId) suffix += `\nRequest ID: ${requestId}`
+  if (requestId !== undefined) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'
     for (const resource of resources) {
@@ -496,10 +496,13 @@ export function parseMessage(message: string): ExactPartial<Message> {
       : {}),
     ...(issuedAt ? { issuedAt: parseSiweDateTime(issuedAt) } : {}),
     ...(notBefore ? { notBefore: parseSiweDateTime(notBefore) } : {}),
-    ...(requestId ? { requestId } : {}),
+    // EIP-4361 allows an empty `statement` and an empty `request-id`, which are
+    // different messages from omitting them. A group that did not match is
+    // `undefined`; a group that matched empty is `''`.
+    ...(requestId !== undefined ? { requestId } : {}),
     ...(resources ? { resources } : {}),
     ...(scheme ? { scheme } : {}),
-    ...(statement ? { statement } : {}),
+    ...(statement !== undefined ? { statement } : {}),
   }
 }
 
