@@ -1,4 +1,4 @@
-import { AbiParameters, Hash, Hex, Signature } from 'ox'
+import { AbiParameters, Hash, Hex, Signature, TypedData } from 'ox'
 import { UserOperation } from 'ox/erc4337'
 import { describe, expect, test } from 'vp/test'
 
@@ -257,6 +257,80 @@ describe('hash', () => {
       )
       expect(UserOperation.hash(userOperation, options)).toMatchInlineSnapshot(
         `"0xde381ae0368b77df677808c3a2da72abd68a07eab11ef31c35923f56a75bbe6d"`,
+      )
+    })
+
+    test('behavior: paymasterSignature encoded in paymasterData', () => {
+      const options = {
+        chainId: 1,
+        entryPointAddress: '0x433709009B8330FDa32311DF1C2AFA402eD8D009',
+        entryPointVersion: '0.9',
+      } as const
+
+      // Same hash as `paymasterSignature: '0xcafebabe'` above.
+      expect(
+        UserOperation.hash(
+          {
+            ...userOperation,
+            paymasterData: '0xdeadbeefcafebabe000422e325a297439656',
+          },
+          options,
+        ),
+      ).toMatchInlineSnapshot(
+        `"0x802c25af5d98cd349b2118227faa93172fb791c4130a482272095cec45c4fc6e"`,
+      )
+
+      // v0.8 has no paymaster signature, so `paymasterData` is hashed as is.
+      const encoded = {
+        ...userOperation,
+        paymasterData: '0xdeadbeefcafebabe000422e325a297439656',
+      } as const
+      expect(
+        UserOperation.hash(encoded, { ...options, entryPointVersion: '0.8' }),
+      ).toBe(
+        TypedData.getSignPayload(UserOperation.toTypedData(encoded, options)),
+      )
+
+      // A zero or out-of-range length is hashed as is.
+      for (const paymasterData of [
+        '0xdeadbeef000022e325a297439656',
+        '0xdeadbeef000522e325a297439656',
+      ] as const) {
+        const unsplit = { ...userOperation, paymasterData }
+        expect(UserOperation.hash(unsplit, options)).toBe(
+          TypedData.getSignPayload(UserOperation.toTypedData(unsplit, options)),
+        )
+      }
+    })
+
+    test('behavior: packed user operation from mainnet', () => {
+      // Tx 0x35a075c9a7ccbb11db1e2d4eb7240fcdbd41407556a8288eed3f2c721173ff44
+      const packed = {
+        accountGasLimits:
+          '0x0000000000000000000000000001bc6500000000000000000000000000004b38',
+        callData:
+          '0x541d63c8000000000000000000000000a1fdd9daed9004f685b6900d5463f72d13dfccca0000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000',
+        gasFees:
+          '0x0000000000000000000000000000000b000000000000000000000000035e5d37',
+        initCode: '0x',
+        nonce: 3752n,
+        paymasterAndData:
+          '0xca944fb73fa5191969014ded9bb075381d59c7de0000000000000000000000000000ea600000000000000000000000000000fde802000000006b21ee9cdfad443cfe4bda72c151d85109b3620a94ad08b7581660e53f9677abe651ae34493fc7e27c991227c6858a94f12107a5c158efd0b7cbd5741f8bceee620e34771b004122e325a297439656',
+        preVerificationGas: 49022n,
+        sender: '0xa1fdd9daed9004f685b6900d5463f72d13dfccca',
+        signature:
+          '0x00000000000000000000000000bf95e939f805135fe51063cbd88005a62cd7200205f631288e8b641e0a00dbc04d0d6b582ec8a9158a53cafef90cde01a49078c1c79f79b383ea7ea73df4b3c51c',
+      } as const satisfies UserOperation.Packed
+
+      // `UserOperationEvent` hash.
+      expect(
+        UserOperation.hash(UserOperation.fromPacked(packed), {
+          chainId: 1,
+          entryPointAddress: '0x433709009B8330FDa32311DF1C2AFA402eD8D009',
+          entryPointVersion: '0.9',
+        }),
+      ).toBe(
+        '0x187e7e6c58f26cf2b06b8da1b6e414bd476c3a36e5a66f6d68ffd3a5fe212a1e',
       )
     })
   })
