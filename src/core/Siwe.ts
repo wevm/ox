@@ -30,6 +30,25 @@ const anchoredSuffixRegex =
 const siweDateTimeRegex =
   /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[Tt]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
+// Writes an EIP-4361 `date-time`. `Date#toISOString` writes a year outside
+// `0000`-`9999` as `±YYYYYY`, which `parseMessage` cannot read back, and throws
+// a `RangeError` for an Invalid Date.
+function toSiweDateTime(field: string, date: Date): string {
+  const value = Number.isNaN(date.getTime())
+    ? 'Invalid Date'
+    : date.toISOString()
+  // `YYYY-MM-DDTHH:mm:ss.sssZ`
+  if (value.length === 24) return value
+  throw new InvalidMessageFieldError({
+    field,
+    metaMessages: [
+      '- Date must be a valid date between the years 0000 and 9999.',
+      '',
+      `Provided value: ${value}`,
+    ],
+  })
+}
+
 function parseSiweDateTime(value: string): Date {
   const match = value.match(siweDateTimeRegex)
   if (!match) return new Date(Number.NaN)
@@ -284,11 +303,12 @@ export function createMessage(value: Message): string {
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
 
-  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${issuedAt.toISOString()}`
+  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${toSiweDateTime('issuedAt', issuedAt)}`
 
   if (expirationTime)
-    suffix += `\nExpiration Time: ${expirationTime.toISOString()}`
-  if (notBefore) suffix += `\nNot Before: ${notBefore.toISOString()}`
+    suffix += `\nExpiration Time: ${toSiweDateTime('expirationTime', expirationTime)}`
+  if (notBefore)
+    suffix += `\nNot Before: ${toSiweDateTime('notBefore', notBefore)}`
   if (requestId !== undefined) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'

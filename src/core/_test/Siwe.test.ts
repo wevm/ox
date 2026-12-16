@@ -595,6 +595,48 @@ describe('createMessage', () => {
     `)
   })
 
+  test('behavior: invalid issuedAt, expirationTime or notBefore', () => {
+    // `Date#toISOString` writes a year outside 0000-9999 as `±YYYYYY`, which
+    // `parseMessage` cannot read back, and throws a `RangeError` for an
+    // Invalid Date.
+    for (const field of ['issuedAt', 'expirationTime', 'notBefore'] as const)
+      for (const date of [
+        new Date(Date.UTC(10000, 0, 1)),
+        new Date(Date.UTC(-1, 0, 1)),
+        new Date('foo'),
+      ])
+        expect(() => Siwe.createMessage({ ...message, [field]: date })).toThrow(
+          Siwe.InvalidMessageFieldError,
+        )
+    expect(() =>
+      Siwe.createMessage({ ...message, expirationTime: new Date(8.64e15) }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "expirationTime".
+
+      - Date must be a valid date between the years 0000 and 9999.
+
+      Provided value: +275760-09-13T00:00:00.000Z]
+    `)
+  })
+
+  test('behavior: boundary years', () => {
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(9999, 11, 31, 23, 59, 59, 999)),
+      notBefore: new Date('0000-01-01T00:00:00.000Z'),
+    })
+    expect(
+      text
+        .split('\n')
+        .filter((line) => /^(?:Issued At|Not Before):/.test(line)),
+    ).toMatchInlineSnapshot(`
+      [
+        "Issued At: 9999-12-31T23:59:59.999Z",
+        "Not Before: 0000-01-01T00:00:00.000Z",
+      ]
+    `)
+  })
+
   test('behavior: invalid resources', () => {
     expect(() =>
       Siwe.createMessage({
