@@ -1,7 +1,7 @@
-import { shake256 } from '@noble/hashes/sha3'
 import * as Address from '../core/Address.js'
 import * as Bytes from '../core/Bytes.js'
 import * as Errors from '../core/Errors.js'
+import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
 import type {
   Assign,
@@ -31,7 +31,9 @@ const serializedKeychainV2Type = '0x04'
 const serializedConfigurableType = '0x05'
 const serializedSlhDsa128Type = '0x06'
 
-const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
+/** `keccak256('slh-dsa-shake-128s:address:v1')`, TIP-1190 `DOMAIN_TAG[0x06]`. */
+const slhDsa128AddressDomainTag =
+  '0xc58c257afeedc0f6377c8315c11091d58a20f65dfb39aa93e34c077a0cf5ad6d'
 
 /**
  * Maximum WebAuthn signature size in bytes, excluding the type identifier
@@ -589,7 +591,8 @@ export declare namespace extractAddress {
 
 /**
  * Derives the 20-byte Tempo address of an SLH-DSA-SHAKE-128s (`0x06`) public key (TIP-1190):
- * `last20(SHAKE256("tempo:slh-dsa:shake-128s:address:v1" || pk, 256))`.
+ * `last20(keccak256(0x06 || DOMAIN_TAG || pk))`, where
+ * `DOMAIN_TAG = keccak256("slh-dsa-shake-128s:address:v1")`.
  *
  * @example
  * ```ts twoslash
@@ -608,10 +611,12 @@ export function deriveSlhDsa128Address(
     throw new InvalidApprovalError({
       reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
     })
-  const digest = Hex.fromBytes(
-    shake256(Bytes.concat(Bytes.fromString(slhDsa128AddressDomain), bytes), {
-      dkLen: 32,
-    }),
+  const digest = Hash.keccak256(
+    Hex.concat(
+      serializedSlhDsa128Type,
+      slhDsa128AddressDomainTag,
+      Hex.fromBytes(bytes),
+    ),
   )
   return Hex.slice(digest, 12)
 }

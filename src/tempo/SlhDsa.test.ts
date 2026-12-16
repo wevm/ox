@@ -57,6 +57,14 @@ describe('TIP-1190 Tempo node vector', () => {
     )
   })
 
+  test('derives the Tempo node address for a fixed public key', () => {
+    expect(
+      SignatureEnvelope.deriveSlhDsa128Address(
+        '0xfcdc25dc1081eece8e47c100eadf4c3abe2dbecf9358d546512c8a8f26e42fce',
+      ),
+    ).toMatchInlineSnapshot(`"0x8a97b83bc947e876b9ced1cc03ff115cf8246be5"`)
+  })
+
   test('verifies Tempo node signatures over role digests and rejects cross-digest reuse', () => {
     const configurableDigest = AccountConfig.getSignPayload({
       account: vector.account,
