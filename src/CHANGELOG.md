@@ -1,5 +1,13 @@
 # ox
 
+## 0.16.9
+
+### Patch Changes
+
+- [#845](https://github.com/wevm/ox/pull/845) [`f914f33`](https://github.com/wevm/ox/commit/f914f33d6d3159f3fffcbdd5083d8c546ff12084) Thanks [@jxom](https://github.com/jxom)! - Fixed `SignatureErc8010.unwrap` rounding an authorization `chainId` above `Number.MAX_SAFE_INTEGER` instead of throwing `Hex.IntegerOutOfRangeError`.
+
+- [#850](https://github.com/wevm/ox/pull/850) [`4b507b8`](https://github.com/wevm/ox/commit/4b507b8ced20bd7744470f922d63a624769e154b) Thanks [@jxom](https://github.com/jxom)! - Added [TIP-1193](https://tips.sh/1193) ML-DSA-65 (`0x0a`) signatures to `ox/tempo`, accepted wherever SLH-DSA-SHAKE-128s signatures are: as standalone senders, configurable account owner approvals, Keychain V2 access keys (`SignatureType = 5`), key authorization roots, and authorization list entries, with `SignatureEnvelope.deriveMlDsa65Address` for their Tempo addresses.
+
 ## 0.16.8
 
 ### Patch Changes
