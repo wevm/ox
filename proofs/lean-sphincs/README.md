@@ -3,13 +3,13 @@
 `LeanSphincs` (`src/core/LeanSphincs.ts`, `wasm/src/leansphincs.c`) implements
 `formal/Scheme/Spec.lean` of
 [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs) at
-`28e21de4740a7028094fc8ceb29faa6fbd8fcdd3`. That repository's theorems are
+`34833cf9c75a5b9c8ee385e7a776ac05d3387583`. That repository's theorems are
 stated about `Spec.scheme`, the definitions in that file:
 
 | Theorem (`formal/Statements/`) | Property |
 | --- | --- |
 | `correctness` | A signature verifies, except with probability `q² / 2^436`. |
-| `unforgeabilityStandardUsers`, `unforgeabilityAutomatedUsers` | 143 bits of SUF-CMA security for up to 340,000 and 32,610,000 signatures. |
+| `unforgeabilityStandardUsers`, `unforgeabilityAutomatedUsers` | 159 bits of single-user SUF-CMA security for up to 130,687 and 33,981,680 signing requests. |
 | `fixedCostsStandardUsers`, `fixedCostsAutomatedUsers` | Key generation and verification costs in calls of Keccak-f[1600]. |
 
 The Spec is executable: run over Keccak-f[1600], it computes keys and
@@ -36,9 +36,15 @@ with random edits.
 
 ## leansphincs-rs
 
-`rust/` wraps [leansphincs-rs](https://github.com/symbolicsoft/leansphincs-rs)
-at `4668945`, an independent implementation of the same Spec that matches its
-vectors, as a second oracle with the same requests for the two profiles. It
+`rust/` wraps [leansphincs-rs](https://github.com/symbolicsoft/leansphincs-rs),
+an independent implementation of the same Spec, as a second oracle with the
+same requests for the two profiles. leansphincs-rs `4668945` still has the
+parameters before ethereum/lean-sphincs#90 (`N = 18`, FORS 16×10), so
+`rust/leansphincs-rs` vendors it with that change's parameters: `N`, `K`, `V`,
+`T`, the hypertree, the message length, `FRAME`, the digest's index bits, the
+key-derivation padding and the automated profile. It matches the known answers
+of `formal/Tests/Spec.lean`. Depend on leansphincs-rs again once it moves to
+these parameters. It
 signs in milliseconds, so it covers what the Lean oracle is too slow for:
 `src/node/_test/LeanSphincs.fuzz.ts`, a property test in the CI fuzz job, builds it with `cargo` and checks that every
 engine signs random payloads under random seeds and verifies edited signatures

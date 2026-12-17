@@ -4,7 +4,7 @@
  * verdict on valid, tampered and malformed signatures.
  *
  * The Spec takes about a minute per standard key and cannot build an
- * automated key (`b = 18`) in reasonable time, so the automated case comes
+ * automated key (`b = 20`) in reasonable time, so the automated case comes
  * from leansphincs-rs (`rust/`, built with `cargo build --release`) and only
  * its signature's verdict comes from the Spec.
  *
@@ -60,13 +60,13 @@ const keys: readonly Key[] = [
   // The vector of `formal/Tests/Spec.lean`, with two more messages.
   {
     b: 10,
-    messages: [ramp(36, 0xa0), fill(36, 0), fill(36, 0xff)],
+    messages: [ramp(40, 0xa0), fill(40, 0), fill(40, 0xff)],
     seed: ramp(32, 0x80),
   },
-  { b: 10, messages: [ramp(36, 0x01), ramp(36, 0xa0)], seed: ramp(32, 0) },
+  { b: 10, messages: [ramp(40, 0x01), ramp(40, 0xa0)], seed: ramp(32, 0) },
   // Small kept trees: more surrogates, and a longer randomizer search.
-  { b: 4, messages: [ramp(36, 0xa0)], seed: ramp(32, 0x80) },
-  { b: 7, messages: [fill(36, 0)], seed: fill(32, 0) },
+  { b: 4, messages: [ramp(40, 0xa0)], seed: ramp(32, 0x80) },
+  { b: 7, messages: [fill(40, 0)], seed: fill(32, 0) },
 ]
 
 const t0 = performance.now()
@@ -100,18 +100,18 @@ const computed = await Promise.all(
 
 // An automated key from leansphincs-rs; the Spec only verifies its signature.
 const automatedSeed = hex(ramp(32, 0x80))
-const automatedMessage = hex(ramp(36, 0xa0))
+const automatedMessage = hex(ramp(40, 0xa0))
 const rs = spawn(rust)
 const automated = {
-  b: 18,
+  b: 20,
   by: 'leansphincs-rs',
-  publicKey: await rs.request(`keygen ${automatedSeed} 18`),
+  publicKey: await rs.request(`keygen ${automatedSeed} 20`),
   seed: automatedSeed,
   signatures: [
     {
       message: automatedMessage,
       signature: await rs.request(
-        `sign ${automatedSeed} 18 ${automatedMessage}`,
+        `sign ${automatedSeed} 20 ${automatedMessage}`,
       ),
     },
   ],
@@ -120,27 +120,27 @@ rs.close()
 log(`automated ${automated.publicKey}`)
 
 /** The offsets of a signature's parts. */
-const wots = 4 + 36 * 18
-const fors = 18
-const layer0 = fors + 16 * 11 * 18
-const layer1 = layer0 + wots + 5 * 18
-const layer2 = layer1 + wots + 5 * 18
+const wots = 4 + 40 * 20
+const fors = 20
+const layer0 = fors + 17 * 11 * 20
+const layer1 = layer0 + wots + 5 * 20
+const layer2 = layer1 + wots + 5 * 20
 const flips = {
   'bottom chain value': layer0 + 4,
   'bottom counter': layer0,
   'bottom sibling': layer0 + wots,
   'fors last path node': layer0 - 1,
-  'fors path node': fors + 18,
+  'fors path node': fors + 20,
   'fors secret': fors,
-  'middle chain value': layer1 + 4 + 35 * 18,
+  'middle chain value': layer1 + 4 + 39 * 20,
   'middle counter': layer1 + 3,
-  'middle sibling': layer1 + wots + 4 * 18,
+  'middle sibling': layer1 + wots + 4 * 20,
   randomizer: 0,
-  'randomizer last byte': 17,
-  'top chain value': layer2 + 4 + 18 * 18,
+  'randomizer last byte': 19,
+  'top chain value': layer2 + 4 + 20 * 20,
   'top counter': layer2,
   'top kept sibling': layer2 + wots,
-  'top surrogate': 5645,
+  'top surrogate': 6771,
 } as const
 
 type Case = {
@@ -170,14 +170,14 @@ const cases: Case[] = [
   })),
   {
     description: 'tampered automated top kept sibling',
-    flip: layer2 + wots + 17 * 18,
+    flip: layer2 + wots + 19 * 20,
     key: computed.length,
     signature: 0,
   },
   {
     description: 'wrong message',
     key: 0,
-    message: hex(ramp(36, 0xa0).reverse()),
+    message: hex(ramp(40, 0xa0).reverse()),
     signature: 0,
   },
   {
@@ -195,21 +195,21 @@ const cases: Case[] = [
   {
     description: 'wrong root',
     key: 0,
-    publicKey: `${computed[0]!.publicKey.slice(0, 70)}00`,
+    publicKey: `${computed[0]!.publicKey.slice(0, 78)}00`,
     signature: 0,
   },
-  { description: 'short signature', key: 0, length: 5645, signature: 0 },
-  { description: 'long signature', key: 0, length: 5647, signature: 0 },
+  { description: 'short signature', key: 0, length: 6771, signature: 0 },
+  { description: 'long signature', key: 0, length: 6773, signature: 0 },
   {
     description: 'short message',
     key: 0,
-    message: hex(ramp(35, 0xa0)),
+    message: hex(ramp(39, 0xa0)),
     signature: 0,
   },
   {
     description: 'short public key',
     key: 0,
-    publicKey: computed[0]!.publicKey.slice(0, 70),
+    publicKey: computed[0]!.publicKey.slice(0, 78),
     signature: 0,
   },
 ]
@@ -227,7 +227,7 @@ for (const c of cases) {
     signature = bytes.toString('hex')
   }
   if (c.length !== undefined)
-    signature = Buffer.concat([Buffer.from(signature, 'hex'), Buffer.alloc(18)])
+    signature = Buffer.concat([Buffer.from(signature, 'hex'), Buffer.alloc(20)])
       .subarray(0, c.length)
       .toString('hex')
   const verdict = await worker.request(
@@ -246,7 +246,7 @@ fs.writeFileSync(
     {
       keys: all,
       source:
-        'https://github.com/ethereum/lean-sphincs/blob/28e21de4740a7028094fc8ceb29faa6fbd8fcdd3/formal/Scheme/Spec.lean',
+        'https://github.com/ethereum/lean-sphincs/blob/34833cf9c75a5b9c8ee385e7a776ac05d3387583/formal/Scheme/Spec.lean',
       verify,
     },
     null,

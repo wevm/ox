@@ -6,9 +6,9 @@ import * as leansphincs from './internal/leansphincs.js'
 export { MemoryError } from './internal/instantiate.js'
 
 const privateKeySize = 32
-const publicKeySize = 36
-const payloadSize = 36
-const signatureSize = 5646
+const publicKeySize = 40
+const payloadSize = 40
+const signatureSize = 6772
 
 /**
  * Compiles a WASM implementation of [`LeanSphincs`](/api/LeanSphincs), without
@@ -38,8 +38,8 @@ export async function engine(): Promise<engine.ReturnType> {
     getSigningKey(privateKey, options) {
       assertLength(privateKey, privateKeySize, 'private key')
       const { b } = options
-      if (!Number.isInteger(b) || b < 0 || b > 18)
-        throw new RangeError(`leanSPHINCS b must be from 0 to 18, got ${b}`)
+      if (!Number.isInteger(b) || b < 0 || b > 20)
+        throw new RangeError(`leanSPHINCS b must be from 0 to 20, got ${b}`)
       const signingKeySize = module.exports.leansphincs_signing_key_size(b)
       const size = privateKeySize + signingKeySize
       module.reserve(size)
@@ -58,8 +58,8 @@ export async function engine(): Promise<engine.ReturnType> {
     sign(payload, signingKey) {
       assertLength(payload, payloadSize, 'payload')
       const { length } = signingKey
-      const b = signingKey[100] ?? 0xff
-      if (b > 18 || length !== module.exports.leansphincs_signing_key_size(b))
+      const b = signingKey[104] ?? 0xff
+      if (b > 20 || length !== module.exports.leansphincs_signing_key_size(b))
         throw new RangeError('leanSPHINCS signing key is malformed')
       const size = length + payloadSize + signatureSize
       module.reserve(size)
