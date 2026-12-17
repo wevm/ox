@@ -1,3 +1,4 @@
+import { FrameProof } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import * as z_TransactionRequest from '../TransactionRequest.js'
 import * as z from 'zod/mini'
@@ -251,6 +252,47 @@ describe('frame requests', () => {
       ],
     })
   })
+  test('moves leading proof frames into proofs, preserving an omitted gas budget', () => {
+    const proof = FrameProof.from({
+      key: `0x${'11'.repeat(32)}`,
+      verifier: '0x2222222222222222222222222222222222222222',
+    })
+    const { executionGas: _, ...proofRpc } = FrameProof.toRpc(proof)
+    const rpc = { type: '0x6', frames: [proofRpc, { mode: '0x2' }] } as const
+
+    const decoded = z.decode(z_TransactionRequest.TransactionRequest, rpc)
+
+    expect(decoded.proofs).toEqual([proof])
+    expect(decoded.frames).toEqual([
+      { mode: 2, flags: 0, data: '0x', value: 0n },
+    ])
+    expect(z.encode(z_TransactionRequest.TransactionRequest, decoded)).toEqual({
+      ...rpc,
+      frames: [
+        proofRpc,
+        { mode: '0x2', flags: '0x0', data: '0x', value: '0x0' },
+      ],
+    })
+    expect(
+      z.safeDecode(z_TransactionRequest.TransactionRequest, {
+        type: '0x6',
+        frames: [{ mode: '0x2' }, proofRpc],
+      }).success,
+    ).toBe(false)
+  })
+  test('keeps a leanSPHINCS claim over the 40-byte signature hash', () => {
+    const proof = FrameProof.from({
+      key: `0x${'11'.repeat(40)}`,
+      verifier: 'leanSphincs',
+    })
+    const rpc = {
+      type: '0x6',
+      frames: [FrameProof.toRpc(proof), { mode: '0x2' }],
+    } as const
+    expect(
+      z.decode(z_TransactionRequest.TransactionRequest, rpc).proofs,
+    ).toEqual([proof])
+  })
   test('encodes numberish frame limits', () => {
     expect(
       z.encode(z_TransactionRequest.TransactionRequestToRpc, {
@@ -270,7 +312,7 @@ describe('frame requests', () => {
     })
   })
   test.each([
-    { mode: '0x4' },
+    { mode: '0x3' },
     { mode: '0x2', executionGas: '0x00' },
     { mode: '0x2', stateGas: null },
     {},

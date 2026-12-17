@@ -6,7 +6,7 @@ import * as z from 'zod/mini'
 
 const Mode = z.union([
   /* @__PURE__ */ z.number(),
-  /* @__PURE__ */ z.enum(['assert', 'default', 'sender', 'verify']),
+  /* @__PURE__ */ z.enum(['default', 'sender', 'verify']),
 ])
 const Flags = z.union([
   /* @__PURE__ */ z.number(),

@@ -1,6 +1,5 @@
 import {
   Frame,
-  FrameSignature,
   TransactionRequest,
   TransactionEnvelope,
   TxEnvelopeEip8141,
@@ -99,22 +98,12 @@ describe('TxEnvelopeEip8141.toRpc', () => {
   })
 })
 
-describe('FrameSignature.fromRpc', () => {
-  test('accepts empty signers', () => {
-    expect(FrameSignature.fromRpc({ scheme: '0x1', signer: '0x' })).toEqual({
-      scheme: 'secp256k1',
-      payload: '0x',
-    })
-  })
-})
-
 describe('TransactionEnvelope.toTransactionRequest', () => {
   test('retains committed zero defaults when converting envelopes to requests', () => {
     const envelope = TxEnvelopeEip8141.from({
       chainId: 1,
       frames: [Frame.from({ mode: 'sender', executionGas: 50_000n })],
       sender: '0x1111111111111111111111111111111111111111',
-      signatures: [FrameSignature.from('0xaabb')],
     })
     const request = TransactionEnvelope.toTransactionRequest(envelope)
     expect(request.frames).toEqual([
