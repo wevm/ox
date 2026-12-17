@@ -5,13 +5,12 @@ import * as Frame from './Frame.js'
 import * as Hex from './Hex.js'
 import type { PartialBy } from './internal/types.js'
 
-const zero = `0x${'00'.repeat(32)}` as Hex.Hex
-
 /**
  * An EIP-8141 proof: a claim `(verifier, key, message)` and the witness that proves it.
  *
- * A transaction encodes each proof as a leading proof frame, which `VERIFY` code
- * checks with `HASCLAIM`.
+ * A transaction encodes each proof as a leading proof frame whose data is
+ * `k || m || key || message || proof`, where `k` and `m` are the byte lengths of
+ * `key` and `message`. `VERIFY` code checks the claim with `HASCLAIM`.
  */
 export type FrameProof<bigintType = bigint> = {
   /**
@@ -19,14 +18,19 @@ export type FrameProof<bigintType = bigint> = {
    * @default 0n
    */
   executionGas?: bigintType | undefined
-  /** The 32-byte key that authorizes `message`: a left-padded address, or a public key hash. */
+  /** The key that authorizes `message`, 32 to 64 bytes: a left-padded address, or a public key. */
   key: Hex.Hex
-  /** The 32-byte message. Omit to claim the transaction's signature hash. */
+  /** The message, 32 to 64 bytes. Omit to claim the transaction's signature hash. */
   message?: Hex.Hex | undefined
   /** The witness the verifier checks. */
   proof: Hex.Hex
   /** The verifier address. */
   verifier: Address.Address
+  /**
+   * Whether an omitted `message` claims the 40-byte signature hash instead of the 32-byte one.
+   * @default false
+   */
+  wide?: boolean | undefined
 }
 
 /** Execution mode of a proof frame. */
@@ -46,16 +50,16 @@ export type Verifier = keyof typeof verifiers
  * access charge for the verifier plus its verification cost.
  */
 export const verifierGas = {
-  leanSphincs: 21_300n,
+  leanSphincs: 23_600n,
   secp256k1: 3_100n,
 } as const satisfies Record<Verifier, bigint>
 
 /**
  * Proof byte length of each protocol verifier. A leanSPHINCS proof is the
- * 36-byte public key followed by the 5646-byte signature.
+ * 6772-byte signature; its claim carries the 40-byte public key.
  */
 export const verifierProofSize = {
-  leanSphincs: 5682,
+  leanSphincs: 6772,
   secp256k1: 65,
 } as const satisfies Record<Verifier, number>
 
@@ -83,14 +87,21 @@ export function assert(proof: FrameProof): void {
   const { executionGas = 0n, key, message } = proof
   Address.assert(proof.verifier, { strict: false })
   Hex.assert(key, { strict: true })
-  if (Hex.size(key) !== 32 || key === zero)
-    throw new InvalidError('key must be a non-zero 32-byte value.')
+  if (!sized(key) || /^0x0*$/.test(key))
+    throw new InvalidError('key must be a non-zero value of 32 to 64 bytes.')
   if (message !== undefined) {
     Hex.assert(message, { strict: true })
-    if (Hex.size(message) !== 32 || message === zero)
+    if (!sized(message))
+      throw new InvalidError('message must contain 32 to 64 bytes.')
+    if (
+      (Hex.size(message) === 32 || Hex.size(message) === 40) &&
+      /^0x0*$/.test(message)
+    )
       throw new InvalidError(
-        'message must be a non-zero 32-byte value; omit it to claim the signature hash.',
+        'A message of 32 or 40 zero bytes is the signature hash; omit message to claim it.',
       )
+    if (proof.wide !== undefined)
+      throw new InvalidError('wide applies only to an omitted message.')
   }
   if (
     typeof executionGas !== 'bigint' ||
@@ -114,7 +125,8 @@ export declare namespace assert {
 /**
  * Creates a {@link ox#FrameProof.FrameProof}.
  *
- * Omit `message` to claim the transaction's signature hash. For a protocol
+ * Omit `message` to claim the transaction's signature hash: the 32-byte hash, or
+ * the 40-byte hash with `wide`, which leanSPHINCS claims by default. For a protocol
  * verifier, omitted `proof` becomes a zero placeholder of the verifier's proof
  * length, and omitted `executionGas` becomes {@link ox#FrameProof.verifierGas}.
  * The signature hash commits only to each proof's length, so sign with
@@ -137,42 +149,40 @@ export declare namespace assert {
  * @example
  * ### leanSPHINCS
  *
- * Prove a leanSPHINCS signature over the signature hash. The key is the
- * Keccak-256 hash of the 36-byte public key, and the proof is the public key
- * followed by the signature of the 32-byte message and four zero bytes.
+ * Prove a leanSPHINCS signature over the 40-byte signature hash. The key is
+ * the 40-byte public key, and the proof is the signature.
  *
  * ```ts twoslash
  * import {
  *   FrameProof,
- *   Hash,
- *   Hex,
  *   LeanSphincs,
  *   TxEnvelopeEip8141
  * } from 'ox'
  *
  * const { privateKey, publicKey } =
  *   LeanSphincs.createKeyPair()
- * const key = Hash.keccak256(publicKey)
  *
  * // Sign over the placeholder proof of `FrameProof.from`.
  * const unsigned = TxEnvelopeEip8141.from({
  *   chainId: 1,
  *   frames: [{ executionGas: 50_000n }],
  *   proofs: [
- *     FrameProof.from({ key, verifier: 'leanSphincs' })
+ *     FrameProof.from({
+ *       key: publicKey,
+ *       verifier: 'leanSphincs'
+ *     })
  *   ],
  *   sender: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8'
  * })
  * const signature = LeanSphincs.sign({
- *   payload: Hex.concat(
- *     TxEnvelopeEip8141.getSignPayload(unsigned),
- *     '0x00000000'
- *   ),
+ *   payload: TxEnvelopeEip8141.getSignPayload(unsigned, {
+ *     wide: true
+ *   }),
  *   privateKey
  * })
  * const proof = FrameProof.from({
- *   key,
- *   proof: Hex.concat(publicKey, signature),
+ *   key: publicKey,
+ *   proof: signature,
  *   verifier: 'leanSphincs'
  * })
  * ```
@@ -189,14 +199,16 @@ export function from(options: from.Options): FrameProof {
   )
   const executionGas =
     options.executionGas ?? (name ? verifierGas[name] : undefined)
+  const wide = message === undefined && (options.wide ?? name === 'leanSphincs')
   const proof: FrameProof = {
     ...(executionGas === undefined ? {} : { executionGas }),
-    key: Hex.padLeft(options.key, 32),
-    ...(message === undefined ? {} : { message: Hex.padLeft(message, 32) }),
+    key: pad(options.key),
+    ...(message === undefined ? {} : { message: pad(message) }),
     proof:
       options.proof ??
       (name ? Hex.fromBytes(new Uint8Array(verifierProofSize[name])) : '0x'),
     verifier: name ? verifiers[name] : (options.verifier as Address.Address),
+    ...(wide ? { wide } : {}),
   }
   assert(proof)
   return proof
@@ -206,14 +218,16 @@ export declare namespace from {
   type Options = {
     /** Execution gas budget. Defaults to {@link ox#FrameProof.verifierGas} for protocol verifiers. */
     executionGas?: bigint | undefined
-    /** The key that authorizes `message`: an address or a public key hash, left-padded to 32 bytes. */
+    /** The key that authorizes `message`, such as an address or a public key. Left-padded to 32 bytes when shorter. */
     key: Hex.Hex
-    /** The message, left-padded to 32 bytes. Omit to claim the transaction's signature hash. */
+    /** The message, left-padded to 32 bytes when shorter. Omit to claim the transaction's signature hash. */
     message?: Hex.Hex | undefined
     /** The witness. Defaults to a zero placeholder for protocol verifiers. */
     proof?: Hex.Hex | undefined
     /** A protocol verifier name, or a contract verifier address. */
     verifier: Verifier | Address.Address
+    /** Whether an omitted `message` claims the 40-byte signature hash. Defaults to `true` for leanSPHINCS. */
+    wide?: boolean | undefined
   }
   type ErrorType =
     | assert.ErrorType
@@ -471,25 +485,48 @@ function decode(frame: {
   if (target === undefined)
     throw new InvalidError('Proof frames must target a verifier.')
   Hex.assert(data, { strict: true })
-  if (Hex.size(data) < 64)
+  const bytes = Hex.toBytes(data)
+  const [k = 0, m = 0] = bytes
+  if (k < 32 || k > 64 || m < 32 || m > 64 || bytes.length < 2 + k + m)
     throw new InvalidError(
-      'Proof frame data must start with a 32-byte key and a 32-byte message.',
+      'Proof frame data must start with a claim k || m || key || message, with lengths of 32 to 64 bytes.',
     )
-  const message = Hex.slice(data, 32, 64)
+  const message = Hex.slice(data, 2 + k, 2 + k + m)
+  const sigHash = (m === 32 || m === 40) && /^0x0*$/.test(message)
   const proof: FrameProof = {
     ...(executionGas === undefined ? {} : { executionGas }),
-    key: Hex.slice(data, 0, 32),
-    ...(message === zero ? {} : { message }),
-    proof: Hex.size(data) === 64 ? '0x' : Hex.slice(data, 64),
+    key: Hex.slice(data, 2, 2 + k),
+    ...(sigHash ? {} : { message }),
+    proof: bytes.length === 2 + k + m ? '0x' : Hex.slice(data, 2 + k + m),
     verifier: target,
+    ...(sigHash && m === 40 ? { wide: true } : {}),
   }
   assert(proof)
   return proof
 }
 
+function pad(value: Hex.Hex) {
+  return Hex.size(value) < 32 ? Hex.padLeft(value, 32) : value
+}
+
+function sized(value: Hex.Hex) {
+  return (
+    value.length % 2 === 0 && Hex.size(value) >= 32 && Hex.size(value) <= 64
+  )
+}
+
 function toFrame(proof: toRpc.Input) {
+  const key = proof.key
+  const message =
+    proof.message ?? Hex.fromBytes(new Uint8Array(proof.wide ? 40 : 32))
   return {
-    data: Hex.concat(proof.key, proof.message ?? zero, proof.proof),
+    data: Hex.concat(
+      Hex.fromNumber(Hex.size(key), { size: 1 }),
+      Hex.fromNumber(Hex.size(message), { size: 1 }),
+      key,
+      message,
+      proof.proof,
+    ),
     executionGas: proof.executionGas ?? 0n,
     flags: 0,
     mode,

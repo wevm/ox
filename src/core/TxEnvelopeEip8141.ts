@@ -1,3 +1,4 @@
+import { shake256 } from '@noble/hashes/sha3.js'
 import * as Address from './Address.js'
 import * as Blobs from './Blobs.js'
 import * as Bytes from './Bytes.js'
@@ -165,8 +166,8 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
   let expiry = false
   let tokens = 0n
   // The calldata floor prices every encoded frame byte at 64 gas.
-  let floor = 12_000n
-  let intrinsic = 12_000n + BigInt(frames.length + proofs.length) * 475n
+  let floor = 9_000n
+  let intrinsic = 9_000n + BigInt(frames.length + proofs.length) * 475n
   const count = (data: Hex.Hex) => {
     for (const byte of Hex.toBytes(data)) tokens += byte === 0 ? 1n : 4n
   }
@@ -193,10 +194,11 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     intrinsic += BigInt(nonceKeys.length) * 12_100n
   }
   for (const proof of proofs as readonly FrameProof.FrameProof[]) {
-    floor += BigInt(Hex.size(Rlp.fromHex(FrameProof.toTuple(proof)))) * 64n
+    const tuple = FrameProof.toTuple(proof)
+    floor += BigInt(Hex.size(Rlp.fromHex(tuple))) * 64n
     executionGas += proof.executionGas ?? 0n
     // A proof is elided from the signature hash, so it is priced as if all non-zero.
-    count(Hex.concat(proof.key, proof.message ?? Hex.padLeft('0x', 32)))
+    count(Hex.slice(tuple[5], 0, Hex.size(tuple[5]) - Hex.size(proof.proof)))
     tokens += BigInt(Hex.size(proof.proof)) * 4n
   }
   for (const [index, frame] of (frames as readonly Frame.Frame[]).entries()) {
@@ -542,8 +544,11 @@ export declare namespace toRpc {
 /**
  * Returns the canonical signature hash of an EIP-8141 envelope.
  *
- * Elides every proof, committing only to its claim and byte length. Sign with
- * placeholder proofs of the final length, then replace them. The envelope is not mutated.
+ * The 40-byte signature hash is `shake256(0x06 || rlp(tx), 40)`, with every proof
+ * elided to its claim and byte length, and the 32-byte signature hash is its first
+ * 32 bytes. secp256k1 signs the 32-byte hash and leanSPHINCS the 40-byte hash
+ * (`wide`). Sign with placeholder proofs of the final length, then replace them.
+ * The envelope is not mutated.
  *
  * @example
  * ### Signing
@@ -603,19 +608,26 @@ export declare namespace toRpc {
  */
 export function getSignPayload(
   envelope: PartialBy<TxEnvelopeEip8141, 'type'>,
+  options: getSignPayload.Options = {},
 ): Hex.Hex {
-  return hash(envelope, { presign: true })
+  const sigHash = hash(envelope, { presign: 'wide' })
+  return options.wide ? sigHash : Hex.slice(sigHash, 0, 32)
 }
 export declare namespace getSignPayload {
+  type Options = {
+    /** Whether to return the 40-byte signature hash instead of the 32-byte one. @default false */
+    wide?: boolean | undefined
+  }
   type ErrorType = hash.ErrorType
 }
 
 /**
  * Hashes an EIP-8141 transaction, excluding its blob sidecars.
  *
- * The identifying hash binds the signature hash to the proofs:
+ * The identifying hash binds the 32-byte signature hash to the proofs:
  * `keccak256(0x06 || rlp([sigHash, witnessHash]))`, where `witnessHash` hashes the
- * concatenated digests of every proof. With `presign`, returns the signature hash.
+ * concatenated digests of every proof. With `presign`, returns the 32-byte
+ * signature hash, or the 40-byte one with `presign: 'wide'`.
  *
  * @example
  * ### Basic Usage
@@ -646,21 +658,32 @@ export function hash(
   const elided = frames.map((tuple, i) => {
     if (i >= (envelope.proofs?.length ?? 0)) return tuple
     const data = tuple[5]
-    const proof = Hex.size(data) === 64 ? '0x' : Hex.slice(data, 64)
+    const { proof } = envelope.proofs![i]!
     const size = Hex.size(proof)
     proofs.push(proof)
     const claim = [
-      Hex.slice(data, 0, 64),
+      Hex.slice(data, 0, Hex.size(data) - size),
       size ? Hex.fromBytes(Bytes.fromNumber(size)) : '0x',
     ]
     return [...tuple.slice(0, 5), claim]
   })
-  const sigHash = Hash.keccak256(
-    Hex.concat(
-      serializedType,
-      Rlp.fromHex([...body.slice(0, index), elided, ...body.slice(index + 1)]),
+  const wideSigHash = Hex.fromBytes(
+    shake256(
+      Hex.toBytes(
+        Hex.concat(
+          serializedType,
+          Rlp.fromHex([
+            ...body.slice(0, index),
+            elided,
+            ...body.slice(index + 1),
+          ]),
+        ),
+      ),
+      { dkLen: 40 },
     ),
   )
+  if (options.presign === 'wide') return wideSigHash
+  const sigHash = Hex.slice(wideSigHash, 0, 32)
   if (options.presign) return sigHash
   const witnessHash = Hash.keccak256(
     Hex.concat('0x', ...proofs.map((proof) => Hash.keccak256(proof))),
@@ -671,8 +694,8 @@ export function hash(
 }
 export declare namespace hash {
   type Options = {
-    /** Whether to compute the canonical signature hash. @default false */
-    presign?: boolean | undefined
+    /** Whether to compute the 32-byte signature hash, or the 40-byte one with `'wide'`. @default false */
+    presign?: boolean | 'wide' | undefined
   }
   type ErrorType =
     | assert.ErrorType
