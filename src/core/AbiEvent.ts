@@ -8,7 +8,7 @@ import * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
 import type * as internal from './internal/abiEvent.js'
-import type * as AbiItem_internal from './internal/abiItem.js'
+import * as AbiItem_internal from './internal/abiItem.js'
 import * as Cursor from './internal/cursor.js'
 import { prettyPrint } from './internal/errors.js'
 import type { Compute, IsNarrowable } from './internal/types.js'
@@ -133,6 +133,22 @@ export function assertArgs<const abiEvent extends AbiEvent>(
       given: matchArgs,
     })
 
+  function isReference(input: abitype.AbiEventParameter) {
+    return input.type === 'tuple' || Solidity.arrayRegex.test(input.type)
+  }
+
+  // A filter array lists alternatives. For a `tuple` or array input it can
+  // also be the value itself, so both readings are tried, keeping only those
+  // of the input's shape (or a topic hash, for an indexed input).
+  function toAlternatives(input: abitype.AbiEventParameter, value: unknown) {
+    if (!isReference(input)) return Array.isArray(value) ? value : [value]
+    return (Array.isArray(value) ? [value, ...value] : [value]).filter(
+      (value) =>
+        (input.indexed && typeof value === 'string') ||
+        AbiItem_internal.isArgOfType(value, input),
+    )
+  }
+
   function isEqual(
     input: abitype.AbiEventParameter,
     value: unknown,
@@ -140,22 +156,41 @@ export function assertArgs<const abiEvent extends AbiEvent>(
   ) {
     if (input.type === 'address')
       return Address.isEqual(value as Address.Address, arg as Address.Address)
-    // Indexed `string` and `bytes` topics hold the keccak256 of their contents.
-    // Values decoded from data hold the contents.
+    // Indexed `string`, `bytes`, `tuple` and array topics hold the keccak256 of
+    // their contents, which `decode` returns as is. Values decoded from data
+    // hold the contents. Hex is case-insensitive, and hashes are lowercase.
     if (input.indexed) {
       if (input.type === 'string')
         return (
+          typeof arg === 'string' &&
           Hash.keccak256(Bytes.fromString(value as string), { as: 'Hex' }) ===
-          arg
+            arg.toLowerCase()
         )
       if (input.type === 'bytes') {
         const hex =
           typeof value === 'string'
             ? (value as Hex.Hex)
             : Hex.fromBytes(value as Bytes.Bytes)
-        return Hash.keccak256(hex, { as: 'Hex' }) === arg
+        return (
+          typeof arg === 'string' &&
+          Hash.keccak256(hex, { as: 'Hex' }) === arg.toLowerCase()
+        )
+      }
+      // A hex string filter value is the topic hash already.
+      if (isReference(input)) {
+        const hash =
+          typeof value === 'string'
+            ? value.toLowerCase()
+            : Hash.keccak256(encodeTopicValue(input, value))
+        return typeof arg === 'string' && hash === arg.toLowerCase()
       }
     }
+    // A `tuple` or array decodes to a new object, so compare encodings.
+    if (isReference(input))
+      return (
+        AbiParameters.encode([input], [value] as never).toLowerCase() ===
+        AbiParameters.encode([input], [arg] as never).toLowerCase()
+      )
     // Decoded `bytes` and `bytesN` are lowercase hex, so match either case.
     if (
       typeof value === 'string' &&
@@ -182,7 +217,7 @@ export function assertArgs<const abiEvent extends AbiEvent>(
           abiEvent,
           name: `${index}`,
         })
-      const value_ = Array.isArray(value) ? value : [value]
+      const value_ = toAlternatives(input, value)
       let equal = false
       for (const value of value_) {
         if (isEqual(input, value, args[index])) equal = true
@@ -207,7 +242,7 @@ export function assertArgs<const abiEvent extends AbiEvent>(
         (input, index) => (input.name || `${index}`) === key,
       )
       if (!input) throw new InputNotFoundError({ abiEvent, name: key })
-      const value_ = Array.isArray(value) ? value : [value]
+      const value_ = toAlternatives(input, value)
       let equal = false
       for (const value of value_) {
         if (isEqual(input, value, (args as Record<string, unknown>)[key]))
@@ -416,16 +451,28 @@ export function decode(
   // An event extracted by name carries its other overloads, and `topics[0]`
   // holds the selector of the overload that was emitted. Anonymous overloads
   // omit the selector topic, so they are never matched by it.
-  const abiEvent = (() => {
-    const { overloads } = abiEvent_ as AbiEvent
-    if (!overloads) return abiEvent_
-    const selector = topics[0]
-    return (
-      [abiEvent_, ...overloads].find(
-        (item) => item.anonymous !== true && getSelector(item) === selector,
-      ) ?? abiEvent_
-    )
-  })()
+  // Hex is case-insensitive. Selectors are lowercase.
+  const selector_ = topics[0]?.toLowerCase()
+  const { overloads } = abiEvent_ as AbiEvent
+  const matches = overloads
+    ? [abiEvent_, ...overloads].filter(
+        (item) => item.anonymous !== true && getSelector(item) === selector_,
+      )
+    : []
+  // Indexed inputs are not part of a selector, so overloads can share one and
+  // differ only in which inputs are indexed (ERC-20 and ERC-721 `Transfer`).
+  // Only the log tells them apart, so try each until one decodes.
+  if (matches.length > 1) {
+    let error: unknown
+    for (const { overloads: _, ...item } of matches)
+      try {
+        return decode(item as AbiEvent, log)
+      } catch (err) {
+        error ??= err
+      }
+    throw error
+  }
+  const abiEvent = matches[0] ?? abiEvent_
 
   // Anonymous events omit the selector topic, so every topic is an indexed
   // input.
@@ -433,12 +480,11 @@ export function decode(
   const argTopics = isAnonymous ? topics : topics.slice(1)
 
   if (!isAnonymous) {
-    const selector_ = topics[0]
     const selector = getSelector(abiEvent)
     if (selector_ !== selector)
       throw new SelectorTopicMismatchError({
         abiEvent,
-        actual: selector_,
+        actual: topics[0],
         expected: selector,
       })
   }
@@ -1080,6 +1126,43 @@ export function getSelector(abiItem: string | AbiEvent): Hex.Hex {
 
 export declare namespace getSelector {
   type ErrorType = AbiItem.getSignatureHash.ErrorType | Errors.GlobalErrorType
+}
+
+// Encodes an indexed `tuple` or array as Solidity does before hashing it into a
+// topic: members and elements in place, each `string` or `bytes` right-padded
+// to a multiple of 32 bytes, with no offsets or length prefixes.
+function encodeTopicValue(
+  input: abitype.AbiParameter,
+  value: unknown,
+): Hex.Hex {
+  if (input.type === 'string' || input.type === 'bytes') {
+    const hex = (() => {
+      if (input.type === 'string') return Hex.fromString(value as string)
+      if (typeof value !== 'string') return Hex.fromBytes(value as Bytes.Bytes)
+      // Odd-length hex is left-padded to whole bytes, as `AbiParameters.encode` does.
+      return (value.length % 2 ? `0x0${value.slice(2)}` : value) as Hex.Hex
+    })()
+    return Hex.padRight(hex, Math.ceil(Hex.size(hex) / 32) * 32)
+  }
+  const array = Solidity.arrayRegex.exec(input.type)
+  if (array)
+    return Hex.concat(
+      ...(value as readonly unknown[]).map((item) =>
+        encodeTopicValue({ ...input, type: array[1]! }, item),
+      ),
+    )
+  if ('components' in input)
+    return Hex.concat(
+      ...input.components.map((component, index) =>
+        encodeTopicValue(
+          component,
+          Array.isArray(value)
+            ? value[index]
+            : (value as Record<string, unknown>)[component.name!],
+        ),
+      ),
+    )
+  return AbiParameters.encode([input], [value] as never)
 }
 
 /**

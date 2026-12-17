@@ -206,6 +206,25 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: uppercase selector', () => {
+    const abi = Abi.from([
+      'function transfer(address to, uint256 amount)',
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    ])
+    expect([
+      AbiItem.fromAbi(abi, '0xA9059CBB').name,
+      AbiItem.fromAbi(
+        abi,
+        '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+      ).name,
+    ]).toMatchInlineSnapshot(`
+      [
+        "transfer",
+        "Transfer",
+      ]
+    `)
+  })
+
   test('default', () => {
     expect(
       AbiItem.fromAbi(wagmiContractConfig.abi, 'balanceOf'),
@@ -1953,6 +1972,22 @@ describe('getSelector', () => {
 })
 
 describe('getSignature', () => {
+  test('behavior: `tuple` keyword', () => {
+    // `tuple(...)` is the same type as `(...)`.
+    expect([
+      AbiItem.getSignature('f(tuple(uint256),uint256)'),
+      AbiItem.getSignature('function f(tuple(uint256,tuple(bool)) a)'),
+      AbiItem.getSelector('f(tuple(uint256))') ===
+        AbiItem.getSelector('f((uint256))'),
+    ]).toMatchInlineSnapshot(`
+      [
+        "f((uint256),uint256)",
+        "f((uint256,(bool)))",
+        true,
+      ]
+    `)
+  })
+
   test('creates function signature', () => {
     expect(AbiItem.getSignature('_compound(uint256,uint256,uint256)')).toEqual(
       '_compound(uint256,uint256,uint256)',

@@ -394,6 +394,159 @@ describe('assertArgs', () => {
       value:  1]
   `)
   })
+  test('behavior: indexed `string` and `bytes` against uppercase topics', () => {
+    const event = AbiEvent.from(
+      'event E(string indexed name, bytes indexed data)',
+    )
+    const upper = (hex: Hex.Hex) => `0x${hex.slice(2).toUpperCase()}` as const
+    const args = AbiEvent.decode(event, {
+      data: '0x',
+      topics: [
+        AbiEvent.getSelector(event),
+        upper(Hash.keccak256(Hex.fromString('gm'))),
+        upper(Hash.keccak256('0x1234')),
+      ],
+    })
+    const matches = (matchArgs: Record<string, unknown>) => {
+      try {
+        AbiEvent.assertArgs(event, args, matchArgs as never)
+        return true
+      } catch {
+        return false
+      }
+    }
+    expect([
+      matches({ name: 'gm' }),
+      matches({ data: '0x1234' }),
+      matches({ name: 'gn' }),
+    ]).toMatchInlineSnapshot(`
+      [
+        true,
+        true,
+        false,
+      ]
+    `)
+  })
+
+  test('behavior: `tuple` and array arguments', () => {
+    // The topics below were emitted by a solc 0.8.24 contract (wevm/viem#5834),
+    // so they check Solidity's own in-place encoding of indexed values.
+    const abi = Abi.from([
+      'event WithTuple((uint256 x, uint256 y) indexed p, uint256 n)',
+      'event WithFixedArray(uint256[3] indexed a, uint256 n)',
+      'event WithDynArray(uint256[] indexed a, uint256 n)',
+      'event WithStringArray(string[2] indexed a, uint256 n)',
+      'event WithNested((string name, uint256[] values) indexed v, uint256 n)',
+      'event WithData((uint256 x, uint256 y) p, uint256[] a)',
+    ])
+    const logs = {
+      WithData: {
+        data: AbiParameters.encode(
+          AbiParameters.from(['(uint256 x, uint256 y) p', 'uint256[] a']),
+          [{ x: 1n, y: 2n }, [3n, 4n]],
+        ),
+        topics: [AbiEvent.getSelector(abi[5])],
+      },
+      WithDynArray: {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000005',
+        topics: [
+          '0xb5f9247b5d0b615289edf1d86f205cea32575169af6d66ce43a62f5c6dffdb51',
+          '0x24cd397636bedc6cf9b490d0edd57c769c19b367fb7d5c2344ae1ddc7d21c144',
+        ],
+      },
+      WithFixedArray: {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000004',
+        topics: [
+          '0xf5f5d9ab41f4d51c805a2f491ea7255c192aa415bf245c84d58f9c354aff40b9',
+          '0x6e0c627900b24bd432fe7b1f713f1b0744091a646a9fe4a65a18dfed21f2949c',
+        ],
+      },
+      WithNested: {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000007',
+        topics: [
+          '0x574ccd50b68990052f543fd5a7541602e199365b8c52dcbca85f264c3b18779c',
+          '0x14ab30742d986d60c0441aa53466741fcf9cdce0a1f8c4d30ff12b171d10dec3',
+        ],
+      },
+      WithStringArray: {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000006',
+        topics: [
+          '0x64480121b2ebeb7eb5266bb9720ad282ffd7a247cf1a69f9831bd2669512c3f5',
+          '0xec503acd2f5b8395d778ead6068e4dff0b21beb8f55fc559e660857d57f0c112',
+        ],
+      },
+      WithTuple: {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000003',
+        topics: [
+          '0x332c8ece5564b4edc78944e662abca592063cfa2fcd22a710c3799420a244ab6',
+          '0xE90B7BCEB6E7DF5418FB78D8EE546E97C83A08BBCCC01A0644D599CCD2A7C2E0',
+        ],
+      },
+    } as const
+    const matches = (
+      name: keyof typeof logs,
+      matchArgs: Record<string, unknown>,
+    ) => {
+      const event = AbiEvent.fromAbi(abi, name)
+      try {
+        AbiEvent.assertArgs(
+          event,
+          AbiEvent.decode(event, logs[name]),
+          matchArgs as never,
+        )
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    expect({
+      dynArray: matches('WithDynArray', { a: [7n, 8n] }),
+      dynArrayAlternatives: matches('WithDynArray', { a: [[7n], [7n, 8n]] }),
+      dynArrayMismatch: matches('WithDynArray', { a: [7n] }),
+      fixedArray: matches('WithFixedArray', { a: [1n, 2n, 3n] }),
+      fixedArrayMismatch: matches('WithFixedArray', { a: [1n, 2n, 4n] }),
+      nested: matches('WithNested', { v: { name: 'gm', values: [1n, 2n] } }),
+      nestedMismatch: matches('WithNested', {
+        v: { name: 'gm', values: [1n, 3n] },
+      }),
+      nonIndexed: matches('WithData', { a: [3n, 4n], p: { x: 1n, y: 2n } }),
+      nonIndexedMismatch: matches('WithData', { p: { x: 1n, y: 3n } }),
+      stringArray: matches('WithStringArray', { a: ['alpha', 'beta'] }),
+      stringArrayMismatch: matches('WithStringArray', {
+        a: ['alpha', 'gamma'],
+      }),
+      tuple: matches('WithTuple', { p: { x: 1n, y: 2n } }),
+      tupleAlternatives: matches('WithTuple', {
+        p: [
+          { x: 9n, y: 9n },
+          { x: 1n, y: 2n },
+        ],
+      }),
+      tupleHash: matches('WithTuple', {
+        p: '0xe90b7bceb6e7df5418fb78d8ee546e97c83a08bbccc01a0644d599ccd2a7c2e0',
+      }),
+      tupleMismatch: matches('WithTuple', { p: { x: 1n, y: 3n } }),
+    }).toMatchInlineSnapshot(`
+      {
+        "dynArray": true,
+        "dynArrayAlternatives": true,
+        "dynArrayMismatch": false,
+        "fixedArray": true,
+        "fixedArrayMismatch": false,
+        "nested": true,
+        "nestedMismatch": false,
+        "nonIndexed": true,
+        "nonIndexedMismatch": false,
+        "stringArray": true,
+        "stringArrayMismatch": false,
+        "tuple": true,
+        "tupleAlternatives": true,
+        "tupleHash": true,
+        "tupleMismatch": false,
+      }
+    `)
+  })
 })
 
 describe('decode', () => {
@@ -935,6 +1088,69 @@ describe('decode', () => {
       {
         "amount": 5n,
         "who": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+      }
+    `)
+  })
+
+  test('behavior: with overloads sharing a selector', () => {
+    // Indexed inputs are not part of a selector: ERC-20 and ERC-721 `Transfer`
+    // share one, so only the log tells them apart.
+    const abi = Abi.from([
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+      'event Transfer(address indexed from, address indexed to, uint256 indexed tokenId)',
+    ])
+    const topics = [
+      '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef',
+      '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+      '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ad',
+    ] as const
+
+    expect([
+      AbiEvent.decode(abi, 'Transfer', {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000005',
+        topics,
+      }),
+      AbiEvent.decode(abi, 'Transfer', {
+        data: '0x',
+        topics: [
+          ...topics,
+          '0x0000000000000000000000000000000000000000000000000000000000000007',
+        ],
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "from": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+          "to": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ad",
+          "value": 5n,
+        },
+        {
+          "from": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+          "to": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ad",
+          "tokenId": 7n,
+        },
+      ]
+    `)
+  })
+
+  test('behavior: uppercase selector topic', () => {
+    const transfer = AbiEvent.from(
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    )
+    expect(
+      AbiEvent.decode(transfer, {
+        data: '0x0000000000000000000000000000000000000000000000000000000000000001',
+        topics: [
+          '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+          '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+          '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ad',
+        ],
+      }),
+    ).toMatchInlineSnapshot(`
+      {
+        "from": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+        "to": "0xa5cc3c03994db5b0d9a5eedd10cabab0813678ad",
+        "value": 1n,
       }
     `)
   })
