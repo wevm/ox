@@ -63,6 +63,7 @@ describe('TransactionRequest type', () => {
       TransactionRequest.TransactionRequest['keyType']
     >().toEqualTypeOf<
       | 'configurable'
+      | 'mlDsa65'
       | 'p256'
       | 'secp256k1'
       | 'slhDsa128'
@@ -71,6 +72,7 @@ describe('TransactionRequest type', () => {
     >()
     expectTypeOf<TransactionRequest.Rpc['keyType']>().toEqualTypeOf<
       | 'configurableAccount'
+      | 'mlDsa65'
       | 'p256'
       | 'secp256k1'
       | 'slhDsa128s'
