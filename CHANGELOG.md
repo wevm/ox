@@ -1,5 +1,17 @@
 # ox
 
+## 1.10.6
+
+### Patch Changes
+
+- [#827](https://github.com/wevm/ox/pull/827) [`0a2972c`](https://github.com/wevm/ox/commit/0a2972c152004599eb53c0f9db599712a74330d7) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiEvent.decode` and `AbiEvent.decodeLog` to try each event sharing the log's selector (such as the ERC-20 and ERC-721 `Transfer`), `AbiEvent.extractLogs` and `AbiEvent.assertArgs` to match `tuple` and array arguments and uppercase indexed `string` and `bytes` topics, and `AbiItem.getSignature` and the `getSelector` functions to drop the `tuple` keyword.
+
+- [#823](https://github.com/wevm/ox/pull/823) [`6624c87`](https://github.com/wevm/ox/commit/6624c8755f819229e04f54bbf5e2f3ea765fc90f) Thanks [@jxom](https://github.com/jxom)! - Updated the experimental `LeanSphincs` to the parameters of ethereum/lean-sphincs#90 (20-byte hashes, FORS 17×10, a top tree of height 20), so public keys and payloads are now 40 bytes, signatures are 6,772 bytes, the signature limits are 130,687 and 33,981,680, and keys and signatures from earlier versions no longer verify.
+
+- [#828](https://github.com/wevm/ox/pull/828) [`75ca3c4`](https://github.com/wevm/ox/commit/75ca3c46f97175a369e1da8db42999ad3d29989d) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.createMessage` to throw for a `chainId` that is not a safe integer and `Siwe.parseMessage` to omit a `Chain ID` above `Number.MAX_SAFE_INTEGER` instead of rounding it, added a `chainId` option to `Siwe.validateMessage`, fixed `Siwe.validateMessage` skipping the `address`, `domain`, `nonce` and `scheme` checks when the expected value was an empty string, fixed `Siwe.createMessage` writing an `issuedAt`, `expirationTime` or `notBefore` outside the years `0000` to `9999` as a date-time that `Siwe.parseMessage` cannot read, and fixed `Siwe.createMessage` accepting a `requestId` with `U+2028` or `U+2029`, which `Siwe.parseMessage` cannot read back.
+
+- [#826](https://github.com/wevm/ox/pull/826) [`4c89c9b`](https://github.com/wevm/ox/commit/4c89c9b5d53c95c78a9a2b7cbb44c13c1fbb86ed) Thanks [@jxom](https://github.com/jxom)! - Fixed `serialize` and `assert` of the legacy, EIP-2930, EIP-1559, EIP-4844, and EIP-7702 envelopes to throw `Hex.IntegerOutOfRangeError` for a `value` above 2^256 - 1, which `deserialize` rejects.
+
 ## 1.10.5
 
 ### Patch Changes
