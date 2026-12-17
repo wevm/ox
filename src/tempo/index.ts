@@ -171,6 +171,28 @@ export * as EarnShares from './EarnShares.js'
  */
 export * as KeyAuthorization from './KeyAuthorization.js'
 /**
+ * Nonce key utilities for Tempo's 2D nonce system.
+ *
+ * Derives deterministic nonce keys that stay clear of the subblock prefix (`0x5b`) Tempo
+ * reserves, and checks keys against it.
+ *
+ * [Tempo Transaction Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction)
+ *
+ * @example
+ * ```ts twoslash
+ * import { Hex } from 'ox'
+ * import { NonceKey } from 'ox/tempo'
+ *
+ * const nonceKey = NonceKey.from(
+ *   Hex.fromString('promo-claim:campaign-1:user-1')
+ * )
+ * NonceKey.assert(nonceKey)
+ * ```
+ *
+ * @category Reference
+ */
+export * as NonceKey from './NonceKey.js'
+/**
  * Utilities for constructing period durations (in seconds) for recurring spending limits.
  *
  * Periods define the reset interval for access key spending limits. A spending limit with a

@@ -244,6 +244,24 @@ describe('toRpc', () => {
     })
     expect(request.keyType).toBe('slhDsa128s')
   })
+
+  test('error: nonceKey with the reserved subblock prefix', () => {
+    expect(() =>
+      TransactionRequest.toRpc({
+        calls: [
+          {
+            data: '0xdeadbeef',
+            to: '0xcafebabecafebabecafebabecafebabecafebabe',
+          },
+        ],
+        nonceKey: 0x5bn << 248n,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [NonceKey.ReservedPrefixError: Nonce key 0x5b00000000000000000000000000000000000000000000000000000000000000 uses the subblock prefix (0x5b) that Tempo reserves.
+
+      Tempo rejects these transactions before they reach a block. Use \`NonceKey.from\` to derive a key from a seed.]
+    `)
+  })
 })
 
 describe('roundtrip', () => {
