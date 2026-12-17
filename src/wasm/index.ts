@@ -23,6 +23,63 @@
 export * as LeanSphincs from './LeanSphincs.js'
 
 /**
+ * WASM implementations of Ox's ML-DSA-44 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { MlDsa44 } from 'ox'
+ * import { MlDsa44 as Wasm } from 'ox/wasm'
+ *
+ * await Wasm.install()
+ *
+ * MlDsa44.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa44 from './MlDsa44.js'
+
+/**
+ * WASM implementations of Ox's ML-DSA-65 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { MlDsa65 } from 'ox'
+ * import { MlDsa65 as Wasm } from 'ox/wasm'
+ *
+ * await Wasm.install()
+ *
+ * MlDsa65.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa65 from './MlDsa65.js'
+
+/**
+ * WASM implementations of Ox's ML-DSA-87 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { MlDsa87 } from 'ox'
+ * import { MlDsa87 as Wasm } from 'ox/wasm'
+ *
+ * await Wasm.install()
+ *
+ * MlDsa87.sign({ payload: '0xdeadbeef', privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa87 from './MlDsa87.js'
+
+/**
  * WASM implementations of Ox's SLH-DSA-SHA2-128s primitives, backed by
  * [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
  *
