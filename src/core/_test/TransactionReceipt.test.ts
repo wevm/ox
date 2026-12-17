@@ -372,8 +372,8 @@ describe('toRpc', () => {
     } as const
     const fromBigint = TransactionReceipt.toRpc({
       ...base,
-      blobGasPrice: 1000n,
-      blobGasUsed: 100n,
+      blobGasPrice: 0n,
+      blobGasUsed: 0n,
       blockNumber: 100n,
       cumulativeGasUsed: 21000n,
       effectiveGasPrice: 1000n,
@@ -383,8 +383,8 @@ describe('toRpc', () => {
     })
     const fromNumber = TransactionReceipt.toRpc({
       ...base,
-      blobGasPrice: 1000,
-      blobGasUsed: 100,
+      blobGasPrice: 0,
+      blobGasUsed: 0,
       blockNumber: 100,
       cumulativeGasUsed: 21000,
       effectiveGasPrice: 1000,
@@ -394,8 +394,8 @@ describe('toRpc', () => {
     })
     const fromHex = TransactionReceipt.toRpc({
       ...base,
-      blobGasPrice: '0x3e8',
-      blobGasUsed: '0x64',
+      blobGasPrice: '0x0',
+      blobGasUsed: '0x0',
       blockNumber: '0x64',
       cumulativeGasUsed: '0x5208',
       effectiveGasPrice: '0x3e8',
