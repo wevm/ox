@@ -29,7 +29,7 @@ import * as TempoAddress from './TempoAddress.js'
  * - `chainId`: Chain ID for replay protection (0 = valid on any chain)
  * - `expiry`: Unix timestamp when the key expires (undefined = never expires)
  * - `limits`: Per-TIP-20 token spending limits (only applies to `transfer()` and `approve()` calls)
- * - `type`: Key type (`secp256k1`, `p256`, `webAuthn`, or `configurable`)
+ * - `type`: Key type (`secp256k1`, `p256`, `webAuthn`, `slhDsa128`, `mlDsa65`, or `configurable`)
  *
  * [Access Keys Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#access-keys)
  */
@@ -705,6 +705,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'configurable'
       case '0x04':
         return 'slhDsa128'
+      case '0x05':
+        return 'mlDsa65'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -1136,6 +1138,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x03'
       case 'slhDsa128':
         return '0x04'
+      case 'mlDsa65':
+        return '0x05'
       default:
         throw new Error(`Invalid key type: ${keyType}`)
     }
