@@ -30,8 +30,9 @@ const anchoredSuffixRegex =
 const siweDateTimeRegex =
   /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[Tt]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
-// `parseMessage` reads the statement with `.`, which stops at these.
-const statementLineBreakRegex = /[\n\r\u2028\u2029]/
+// `parseMessage` reads the statement and request ID with `.`, which stops at
+// these.
+const lineBreakRegex = /[\n\r\u2028\u2029]/
 
 // An IP literal (IPv6 or IPvFuture) `domain` with an optional port. The
 // literal itself is checked by `isAuthority`. `@` and `[` are excluded so a
@@ -49,6 +50,25 @@ const authorityHostRegex = /^(?:[a-z0-9._~!$&'()*+,;=:%-]*@)?(.*)$/i
 const authorityIpLiteralRegex = /^\[([^\]]+)\](?::\d*)?$/
 const authorityIpFutureRegex = /^v[0-9a-f]+\.[a-z0-9._~!$&'()*+,;=:-]+$/i
 const authorityRegNameRegex = /^(?:[a-z0-9._~!$&'()*+,;=%-]*)(?::\d*)?$/i
+
+// Writes an EIP-4361 `date-time`. `Date#toISOString` writes a year outside
+// `0000`-`9999` as `±YYYYYY`, which `parseMessage` cannot read back, and throws
+// a `RangeError` for an Invalid Date.
+function toSiweDateTime(field: string, date: Date): string {
+  const value = Number.isNaN(date.getTime())
+    ? 'Invalid Date'
+    : date.toISOString()
+  // `YYYY-MM-DDTHH:mm:ss.sssZ`
+  if (value.length === 24) return value
+  throw new InvalidMessageFieldError({
+    field,
+    metaMessages: [
+      '- Date must be a valid date between the years 0000 and 9999.',
+      '',
+      `Provided value: ${value}`,
+    ],
+  })
+}
 
 function parseSiweDateTime(value: string): Date {
   const match = value.match(siweDateTimeRegex)
@@ -180,7 +200,9 @@ export function createMessage(value: Message): string {
   // Validate fields
   {
     // Required fields
-    if (!Number.isInteger(chainId) || chainId < 0)
+    // `Chain ID` is a run of digits (EIP-4361), so an unsafe integer would be
+    // written in exponent form or rounded, and parse back as another chain.
+    if (!Number.isSafeInteger(chainId) || chainId < 0)
       throw new InvalidMessageFieldError({
         field: 'chainId',
         metaMessages: [
@@ -249,7 +271,7 @@ export function createMessage(value: Message): string {
         ],
       })
     const statement = value.statement
-    if (statement && statementLineBreakRegex.test(statement))
+    if (statement && lineBreakRegex.test(statement))
       throw new InvalidMessageFieldError({
         field: 'statement',
         metaMessages: [
@@ -258,11 +280,11 @@ export function createMessage(value: Message): string {
           `Provided value: ${statement}`,
         ],
       })
-    if (requestId && /[\n\r]/.test(requestId))
+    if (requestId && lineBreakRegex.test(requestId))
       throw new InvalidMessageFieldError({
         field: 'requestId',
         metaMessages: [
-          "- Request ID must not include '\\n' or '\\r'.",
+          "- Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').",
           '',
           `Provided value: ${requestId}`,
         ],
@@ -281,11 +303,12 @@ export function createMessage(value: Message): string {
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
 
-  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${issuedAt.toISOString()}`
+  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${toSiweDateTime('issuedAt', issuedAt)}`
 
   if (expirationTime)
-    suffix += `\nExpiration Time: ${expirationTime.toISOString()}`
-  if (notBefore) suffix += `\nNot Before: ${notBefore.toISOString()}`
+    suffix += `\nExpiration Time: ${toSiweDateTime('expirationTime', expirationTime)}`
+  if (notBefore)
+    suffix += `\nNot Before: ${toSiweDateTime('notBefore', notBefore)}`
   if (requestId) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'
@@ -487,10 +510,16 @@ export function parseMessage(message: string): ExactPartial<Message> {
     version: '1'
   }
   const resources = resources_?.split('\n- ').slice(1)
+  // A `Chain ID` above `Number.MAX_SAFE_INTEGER` would round to another
+  // number, so it is omitted rather than returned as a chain the message does
+  // not name.
+  const chainIdNumber = Number(chainId)
   return {
     ...prefix,
     ...suffix,
-    ...(chainId ? { chainId: Number(chainId) } : {}),
+    ...(chainId && Number.isSafeInteger(chainIdNumber)
+      ? { chainId: chainIdNumber }
+      : {}),
     ...(expirationTime
       ? { expirationTime: parseSiweDateTime(expirationTime) }
       : {}),
@@ -530,12 +559,25 @@ export function parseMessage(message: string): ExactPartial<Message> {
  * @returns Whether the message is valid.
  */
 export function validateMessage(value: validateMessage.Value): boolean {
-  const { address, domain, message, nonce, scheme, time = new Date() } = value
+  const {
+    address,
+    chainId,
+    domain,
+    message,
+    nonce,
+    scheme,
+    time = new Date(),
+  } = value
 
-  if (domain && message.domain !== domain) return false
-  if (nonce && message.nonce !== nonce) return false
+  // `0` is a valid chain ID and `''` never matches a real field, so compare
+  // against `undefined`: an empty expected value fails rather than skips the
+  // check.
+  if (chainId !== undefined && message.chainId !== chainId) return false
+  if (domain !== undefined && message.domain !== domain) return false
+  if (nonce !== undefined && message.nonce !== nonce) return false
   // EIP-4361: if `scheme` is not specified, HTTPS is assumed by default.
-  if (scheme && (message.scheme ?? 'https') !== scheme) return false
+  if (scheme !== undefined && (message.scheme ?? 'https') !== scheme)
+    return false
 
   // EIP-4361 requires `nonce = 8*( ALPHA / DIGIT )` and `version = "1"`.
   if (message.nonce !== undefined && !nonceRegex.test(message.nonce))
@@ -560,7 +602,8 @@ export function validateMessage(value: validateMessage.Value): boolean {
 
   try {
     if (!message.address) return false
-    if (address && !Address.isEqual(message.address, address)) return false
+    if (address !== undefined && !Address.isEqual(message.address, address))
+      return false
   } catch {
     return false
   }
@@ -574,6 +617,10 @@ export declare namespace validateMessage {
      * Ethereum address to check against.
      */
     address?: Address.Address | undefined
+    /**
+     * [EIP-155](https://eips.ethereum.org/EIPS/eip-155) Chain ID to check against.
+     */
+    chainId?: number | undefined
     /**
      * [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) authority to check against.
      */
