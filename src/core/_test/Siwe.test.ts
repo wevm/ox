@@ -1,3 +1,4 @@
+import type { Address } from 'ox'
 import { Siwe } from 'ox'
 import { describe, expect, test, vi } from 'vitest'
 
@@ -311,6 +312,63 @@ describe('createMessage', () => {
   `)
   })
 
+  test('behavior: chainId the message cannot hold', () => {
+    // `Chain ID` is a run of digits, so these would be written as `-1`,
+    // `1e+21` or `Infinity`, or rounded, and parse back as another chain.
+    expect(
+      [-1, 1e21, 2 ** 53, Number.POSITIVE_INFINITY].map((chainId) => {
+        try {
+          return Siwe.createMessage({ ...message, chainId })
+        } catch (error) {
+          return (error as Error).name
+        }
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+        "Siwe.InvalidMessageFieldError",
+      ]
+    `)
+  })
+
+  test('behavior: empty statement and requestId', () => {
+    // EIP-4361 allows both to be empty (`statement = *( reserved / unreserved / " " )`,
+    // `request-id = *pchar`), which is a different message from omitting them.
+    const created = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      requestId: '',
+      statement: '',
+    })
+    const parsed = Siwe.parseMessage(created)
+    expect({
+      created,
+      parsed: { requestId: parsed.requestId, statement: parsed.statement },
+      roundTrip: Siwe.createMessage(parsed as Siwe.Message) === created,
+    }).toMatchInlineSnapshot(`
+      {
+        "created": "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z
+      Request ID: ",
+        "parsed": {
+          "requestId": "",
+          "statement": "",
+        },
+        "roundTrip": true,
+      }
+    `)
+  })
+
   test('behavior: invalid chainId', () => {
     expect(() =>
       Siwe.createMessage({ ...message, chainId: 1.1 }),
@@ -502,7 +560,7 @@ describe('createMessage', () => {
     ).toThrowErrorMatchingInlineSnapshot(`
       [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
 
-      - Request ID must not include '\\n' or '\\r'.
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
 
       Provided value: foo
       bar]
@@ -512,10 +570,70 @@ describe('createMessage', () => {
     ).toThrowErrorMatchingInlineSnapshot(`
       [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
 
-      - Request ID must not include '\\n' or '\\r'.
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
 
       Provided value: foo
       bar]
+    `)
+    expect(() =>
+      Siwe.createMessage({ ...message, requestId: 'foo\u2028bar' }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
+
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
+
+      Provided value: foo bar]
+    `)
+    expect(() =>
+      Siwe.createMessage({ ...message, requestId: 'foo\u2029bar' }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "requestId".
+
+      - Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').
+
+      Provided value: foo bar]
+    `)
+  })
+
+  test('behavior: invalid issuedAt, expirationTime or notBefore', () => {
+    // `Date#toISOString` writes a year outside 0000-9999 as `±YYYYYY`, which
+    // `parseMessage` cannot read back, and throws a `RangeError` for an
+    // Invalid Date.
+    for (const field of ['issuedAt', 'expirationTime', 'notBefore'] as const)
+      for (const date of [
+        new Date(Date.UTC(10000, 0, 1)),
+        new Date(Date.UTC(-1, 0, 1)),
+        new Date('foo'),
+      ])
+        expect(() => Siwe.createMessage({ ...message, [field]: date })).toThrow(
+          Siwe.InvalidMessageFieldError,
+        )
+    expect(() =>
+      Siwe.createMessage({ ...message, expirationTime: new Date(8.64e15) }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Siwe.InvalidMessageFieldError: Invalid Sign-In with Ethereum message field "expirationTime".
+
+      - Date must be a valid date between the years 0000 and 9999.
+
+      Provided value: +275760-09-13T00:00:00.000Z]
+    `)
+  })
+
+  test('behavior: boundary years', () => {
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(9999, 11, 31, 23, 59, 59, 999)),
+      notBefore: new Date('0000-01-01T00:00:00.000Z'),
+    })
+    expect(
+      text
+        .split('\n')
+        .filter((line) => /^(?:Issued At|Not Before):/.test(line)),
+    ).toMatchInlineSnapshot(`
+      [
+        "Issued At: 9999-12-31T23:59:59.999Z",
+        "Not Before: 0000-01-01T00:00:00.000Z",
+      ]
     `)
   })
 
@@ -759,6 +877,21 @@ Issued At: 2023-02-01T00:00:00.000Z`
       "version": "1",
     }
   `)
+  })
+
+  test('behavior: chainId above Number.MAX_SAFE_INTEGER', () => {
+    // 2^64 would round to 18446744073709552000, a chain the message does not name.
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 18446744073709551616
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    expect(Siwe.parseMessage(message).chainId).toMatchInlineSnapshot(
+      `undefined`,
+    )
   })
 
   test('behavior: with scheme', () => {
@@ -1287,6 +1420,47 @@ describe('validateMessage', () => {
         message,
       }),
     ).toBeFalsy()
+  })
+
+  test('behavior: empty address, domain, nonce or scheme', () => {
+    // An empty expected value fails the check; only `undefined` skips it.
+    expect([
+      Siwe.validateMessage({ address: '' as Address.Address, message }),
+      Siwe.validateMessage({ domain: '', message }),
+      Siwe.validateMessage({ message, nonce: '' }),
+      Siwe.validateMessage({ message, scheme: '' }),
+      Siwe.validateMessage({
+        address: undefined,
+        domain: undefined,
+        message,
+        nonce: undefined,
+        scheme: undefined,
+      }),
+    ]).toMatchInlineSnapshot(`
+      [
+        false,
+        false,
+        false,
+        false,
+        true,
+      ]
+    `)
+  })
+
+  test('behavior: chainId mismatch', () => {
+    expect(
+      [1, 2, 0].map((chainId) => Siwe.validateMessage({ chainId, message })),
+    ).toMatchInlineSnapshot(`
+      [
+        true,
+        false,
+        false,
+      ]
+    `)
+    // `0` is a chain ID, not a missing one.
+    expect(
+      Siwe.validateMessage({ chainId: 0, message: { ...message, chainId: 0 } }),
+    ).toMatchInlineSnapshot(`true`)
   })
 
   test('behavior: domain mismatch', () => {
