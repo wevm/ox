@@ -7,7 +7,7 @@ defaultTargets = ["oracle"]
 [[require]]
 name = "leansphincs"
 git = "https://github.com/ethereum/lean-sphincs"
-rev = "28e21de4740a7028094fc8ceb29faa6fbd8fcdd3"
+rev = "34833cf9c75a5b9c8ee385e7a776ac05d3387583"
 subDir = "formal"
 
 # Runs `Scheme/Spec.lean` over Keccak-f[1600]: keygen, sign and verify.

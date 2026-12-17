@@ -4,32 +4,34 @@ import { type Complete, type LeanSphincs, overrides } from './engine.js'
 
 /**
  * leanSPHINCS as `formal/Scheme/Spec.lean` of ethereum/lean-sphincs defines
- * it: SLH-DSA (FIPS 205) on Keccak-256 and SHAKE256 with `N = 18`, WOTS+C,
- * FORS of 16 trees of height 10, a hypertree of heights 5, 5 and 18, and
+ * it: SLH-DSA (FIPS 205) on Keccak-256 and SHAKE256 with `N = 20`, WOTS+C,
+ * FORS of 17 trees of height 10, a hypertree of heights 5, 5 and 20, and
  * hypertree pruning of the top tree. Each function names the Spec definition
  * it computes; `test/vectors/lean-sphincs` holds vectors from the compiled
  * Spec.
  *
  * A signing key is the Spec's `SecretKey`, serialized: `S` (32 bytes), `P`
- * (18), `prf` (32), `root` (18), `b` (1), the kept levels of the top tree,
- * leaves first, and the `18 - b` surrogates.
+ * (20), `prf` (32), `root` (20), `b` (1), the kept levels of the top tree,
+ * leaves first, and the `20 - b` surrogates.
  *
  * The functions at the bottom resolve the `LeanSphincs` engine slot, with this
  * implementation as the default.
  */
 
 /** `N`: the bytes of a hash value. */
-const n = 18
+const n = 20
+/** The bytes of `P ‖ adrs`, where `th` and `secrets` read `x`. */
+const head = n + 22
 /** `V`: chains per one-time key. */
-const v = 36
+const v = 40
 /** `T`: the digit sum of a codeword. */
-const t = 340
+const t = 375
 /** `K`: FORS trees. */
-const k = 16
+const k = 17
 /** `A`: the height of a FORS tree. */
 const a = 10
 /** The height of the top tree. */
-const topHeight = 18
+const topHeight = 20
 /** The bytes of a WOTS+C signature: counter and chain values. */
 const wotsSize = 4 + v * n
 /** The Keccak rate in bytes. */
@@ -38,10 +40,10 @@ const rate = 136
 const attempts = 2 ** 32
 
 /** `SIG`: the bytes of a signature. */
-export const signatureSize = 5646
+export const signatureSize = 6772
 
 /** Offsets in a signing key. */
-const sk = { b: 100, kept: 101, p: 32, prf: 50, root: 82, s: 0 } as const
+const sk = { b: 104, kept: 105, p: 32, prf: 52, root: 84, s: 0 } as const
 
 /** Address types. */
 const types = {
@@ -62,7 +64,7 @@ const tag = /*#__PURE__*/ new TextEncoder().encode('leanSPHINCS')
 
 /** `FRAME`: `0x00 ‖ len(CONTEXT) ‖ CONTEXT`. */
 const frame = /*#__PURE__*/ new TextEncoder().encode(
-  '\x00\x28leanSPHINCS:n18:h5.5.18:k16a10w16v36T340',
+  '\x00\x12leanSPHINCS:160-v1',
 )
 
 /**
@@ -80,9 +82,9 @@ type Context = {
 }
 
 function context(P: Uint8Array, S: Uint8Array): Context {
-  const buf = new Uint8Array(40 + v * n)
+  const buf = new Uint8Array(head + v * n)
   buf.set(P)
-  const ends = new Uint8Array(40 + v * n)
+  const ends = new Uint8Array(head + v * n)
   ends.set(P)
   const words = new Uint32Array(50)
   return {
@@ -461,8 +463,8 @@ function th(
   out: Uint8Array,
   offset: number,
 ): void {
-  ctx.buf.set(x.subarray(xOffset, xOffset + len), 40)
-  sponge(ctx, ctx.buf, 40 + len, 0x01, ctx.digest, 0, 32)
+  ctx.buf.set(x.subarray(xOffset, xOffset + len), head)
+  sponge(ctx, ctx.buf, head + len, 0x01, ctx.digest, 0, 32)
   out.set(ctx.digest.subarray(0, n), offset)
 }
 
@@ -473,9 +475,9 @@ function secrets(
   out: Uint8Array,
   offset: number,
 ): void {
-  ctx.buf.set(ctx.S, 40)
-  sponge(ctx, ctx.buf, 72, 0x1f, out, offset, count * n)
-  ctx.buf.fill(0, 40, 72)
+  ctx.buf.set(ctx.S, head)
+  sponge(ctx, ctx.buf, head + 32, 0x1f, out, offset, count * n)
+  ctx.buf.fill(0, head, head + 32)
 }
 
 /**
@@ -517,16 +519,16 @@ function wotsPk(
 ): void {
   const { ends } = ctx
   adrs(ctx.buf, n, layer, tree, types.wotsPrf, leaf)
-  secrets(ctx, v, ends, 40)
+  secrets(ctx, v, ends, head)
   for (let i = 0; i < v; i++)
     for (let j = 0; j < 15; j++) {
       adrs(ctx.buf, n, layer, tree, types.chain, leaf, i, j)
-      th(ctx, ends, 40 + i * n, n, ends, 40 + i * n)
+      th(ctx, ends, head + i * n, n, ends, head + i * n)
     }
   adrs(ends, n, layer, tree, types.wotsPk, leaf)
   sponge(ctx, ends, ends.length, 0x01, ctx.digest, 0, 32)
   out.set(ctx.digest.subarray(0, n), offset)
-  ends.fill(0, 40)
+  ends.fill(0, head)
 }
 
 /** The levels of the tree of `wotsPk` leaves at `(layer, tree)`. */
@@ -547,9 +549,9 @@ function digit(h: Uint8Array, i: number): number {
   return i % 2 ? h[i >> 1]! & 15 : h[i >> 1]! >> 4
 }
 
-/** `digits` of `M` and the counter `buf[58..62)` into `ctx.digest`; returns their sum. */
+/** `digits` of `M` and the counter `buf[62..66)` into `ctx.digest`; returns their sum. */
 function digitSum(ctx: Context, buf: Uint8Array): number {
-  sponge(ctx, buf, 62, 0x01, ctx.digest, 0, 32)
+  sponge(ctx, buf, head + n + 4, 0x01, ctx.digest, 0, 32)
   let sum = 0
   for (let i = 0; i < v; i++) sum += digit(ctx.digest, i)
   return sum
@@ -563,10 +565,10 @@ function encodingInput(
   leaf: number,
   M: Uint8Array,
 ): Uint8Array {
-  const buf = new Uint8Array(62)
+  const buf = new Uint8Array(head + n + 4)
   buf.set(ctx.P)
   adrs(buf, n, layer, tree, types.encoding, leaf)
-  buf.set(M, 40)
+  buf.set(M, head)
   return buf
 }
 
@@ -583,7 +585,7 @@ function wotsSign(
   const buf = encodingInput(ctx, layer, tree, leaf, M)
   let c = 0
   for (; c < attempts; c++) {
-    be32(buf, 58, c)
+    be32(buf, head + n, c)
     if (digitSum(ctx, buf) === t) break
   }
   if (c === attempts) return false
@@ -610,15 +612,15 @@ function wotsPkFromSig(
   offset: number,
 ): Uint8Array | undefined {
   const buf = encodingInput(ctx, layer, tree, leaf, M)
-  buf.set(sig.subarray(offset, offset + 4), 58)
+  buf.set(sig.subarray(offset, offset + 4), head + n)
   if (digitSum(ctx, buf) !== t) return undefined
   const x = ctx.digest.slice()
   const { ends } = ctx
-  ends.set(sig.subarray(offset + 4, offset + wotsSize), 40)
+  ends.set(sig.subarray(offset + 4, offset + wotsSize), head)
   for (let i = 0; i < v; i++)
     for (let j = digit(x, i); j < 15; j++) {
       adrs(ctx.buf, n, layer, tree, types.chain, leaf, i, j)
-      th(ctx, ends, 40 + i * n, n, ends, 40 + i * n)
+      th(ctx, ends, head + i * n, n, ends, head + i * n)
     }
   adrs(ends, n, layer, tree, types.wotsPk, leaf)
   const pk = new Uint8Array(n)
@@ -707,10 +709,11 @@ function digest(
   return { index: hypertreeIndex(d), indices }
 }
 
-/** The 28-bit hypertree index from bytes 20 to 23 of a digest. */
+/** The 30-bit hypertree index from bytes 22 to 26 of a digest. */
 function hypertreeIndex(d: Uint8Array): number {
   return (
-    (((d[20]! << 16) | (d[21]! << 8) | d[22]!) & 0x7fffff) * 32 + (d[23]! & 31)
+    (((d[22]! & 1) << 24) | (d[23]! << 16) | (d[24]! << 8) | d[25]!) * 32 +
+    (d[26]! & 31)
   )
 }
 
@@ -728,14 +731,14 @@ const getSigningKeyDefault: Complete<LeanSphincs>['getSigningKey'] = (
   // live in shared memory. A copy, unlike `Buffer#slice`, which is a view.
   const seed = new Uint8Array(privateKey)
   const key = new Uint8Array(signingKeySize(b))
-  // `keygen`: P and prf from SHAKE256 of TAG ‖ 6 zero bytes ‖ b ‖ adrs(KEYS) ‖ S.
-  const input = new Uint8Array(72)
+  // `keygen`: P and prf from SHAKE256 of TAG ‖ 8 zero bytes ‖ b ‖ adrs(KEYS) ‖ S.
+  const input = new Uint8Array(head + 32)
   input.set(tag)
-  input[17] = b
-  adrs(input, 18, 0, 0, types.keys)
-  input.set(seed, 40)
+  input[n - 1] = b
+  adrs(input, n, 0, 0, types.keys)
+  input.set(seed, head)
   const ctx = context(new Uint8Array(n), seed)
-  sponge(ctx, input, 72, 0x1f, key, sk.p, n + 32)
+  sponge(ctx, input, head + 32, 0x1f, key, sk.p, n + 32)
   input.fill(0)
   key.set(seed, sk.s)
   key[sk.b] = b

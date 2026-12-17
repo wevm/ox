@@ -1938,13 +1938,13 @@ export * as Kzg from './core/Kzg.js'
 /**
  * Utilities for leanSPHINCS, the stateless hash-based signature scheme specified by
  * [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs): SLH-DSA (FIPS 205) on
- * Keccak-256 and SHAKE256, with WOTS+C one-time keys, a hypertree of heights 5, 5 and 18, and
+ * Keccak-256 and SHAKE256, with WOTS+C one-time keys, a hypertree of heights 5, 5 and 20, and
  * hypertree pruning.
  *
- * Private keys are 32-byte seeds, public keys are 36 bytes (`P ‖ root`), and a signature signs a
- * 36-byte payload and is 5646 bytes. A pruning profile decides how much of the top tree the
- * signer keeps: `standard` (the default) signs up to 340,000 payloads per key, `automated` up to
- * 32,610,000 but takes 256 times longer to build a key.
+ * Private keys are 32-byte seeds, public keys are 40 bytes (`P ‖ root`), and a signature signs a
+ * 40-byte payload and is 6772 bytes. A pruning profile decides how much of the top tree the
+ * signer keeps: `standard` (the default) signs up to 130,687 payloads per key, `automated` up to
+ * 33,981,680 but takes 1,024 times longer to build a key.
  *
  * :::warning
  * `LeanSphincs` is experimental: its specification is under audit and may still change, and this
@@ -1960,7 +1960,7 @@ export * as Kzg from './core/Kzg.js'
  * const { privateKey, publicKey } =
  *   LeanSphincs.createKeyPair()
  * const payload =
- *   '0x000000000000000000000000000000000000000000000000000000000000000000000001'
+ *   '0x00000000000000000000000000000000000000000000000000000000000000000000000000000001'
  *
  * const signature = LeanSphincs.sign({ payload, privateKey })
  * const isValid = LeanSphincs.verify({
@@ -1983,7 +1983,7 @@ export * as Kzg from './core/Kzg.js'
  * })
  * const signature = LeanSphincs.sign({
  *   payload:
- *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *     '0x00000000000000000000000000000000000000000000000000000000000000000000000000000001',
  *   signingKey
  * })
  * ```
