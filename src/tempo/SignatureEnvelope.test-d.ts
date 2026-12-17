@@ -38,3 +38,12 @@ test('requires config and primitive approvals', () => {
   }
   expectTypeOf(rpc).toEqualTypeOf<Hex.Hex>()
 })
+
+test('normalization preserves the envelope kind', () => {
+  expectTypeOf(
+    SignatureEnvelope.toLowS(envelope),
+  ).toMatchTypeOf<SignatureEnvelope.Configurable>()
+  expectTypeOf(
+    SignatureEnvelope.toLowS(primitive),
+  ).toMatchTypeOf<SignatureEnvelope.Secp256k1>()
+})
