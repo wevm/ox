@@ -9,7 +9,6 @@ import type { OneOf } from '../core/internal/types.js'
 import * as internal from '../core/internal/webauthn.js'
 import * as P256 from '../core/P256.js'
 import * as PublicKey from '../core/PublicKey.js'
-import * as Signature from '../core/Signature.js'
 import type * as Credential_ from './Credential.js'
 import {
   base64UrlOptions,
@@ -723,8 +722,10 @@ export function verify(options: verify.Options): verify.ReturnType {
           'Use self attestation (no x5c) or set `attestation: "none"`.',
       )
     }
-    // Self attestation: verify using the credential public key
-    const attSignature = Signature.fromDerBytes(sig)
+    // Self attestation: verify using the credential public key. Authenticators
+    // do not normalize `s`, so a valid signature may carry the high form that
+    // `P256.verify` rejects. `(r, s)` and `(r, n - s)` verify the same message.
+    const attSignature = internal.parseAsn1Signature(sig)
     const verified = P256.verify({
       hash: true,
       payload: verificationData,
@@ -810,7 +811,6 @@ export declare namespace verify {
     | CoseKey.toPublicKey.ErrorType
     | Hash.sha256.ErrorType
     | P256.verify.ErrorType
-    | Signature.fromDerBytes.ErrorType
     | VerifyError
     | Errors.GlobalErrorType
 }
