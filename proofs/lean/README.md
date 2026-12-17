@@ -197,6 +197,7 @@ The theorem names below are relative to `OxProofs.`.
 
 **Abstraction gaps:**
 - Keccak is a parameter in topics and selectors.
+- Indexed array and struct topics follow the spec's in-place encoding (`inPlaceMember`); Ox's `encode` rejects them as filter values, and vectors check that `extractLogs` matches them.
 - The number of list nodes per input byte is not bounded.
 - Ox's completeness on canonical encodings is covered by vectors only.
 - Ox's `encodePacked` does not pad `string[]`/`bytes[]` elements; this is a documented deviation.

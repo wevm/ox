@@ -295,12 +295,28 @@ describe('signatures and topics', () => {
         name: 'E',
         type: 'event',
       }) as AbiEvent.AbiEvent
-      const { topics } = AbiEvent.encode(abiEvent, [
-        toOx(param, value),
-      ] as never)
       const expected = hashed
         ? Hex.fromBytes(keccak_256(Bytes.fromHex(preimage)))
         : preimage
+      // `encode` rejects array and tuple filter values, so `extractLogs`
+      // matches the log carrying the spec topic against the value instead.
+      if (param.type === 'tuple' || param.type.endsWith(']')) {
+        const logs = AbiEvent.extractLogs(
+          [abiEvent],
+          [
+            {
+              data: '0x',
+              topics: [AbiEvent.getSelector(abiEvent), expected],
+            },
+          ] as never,
+          { args: { x: toOx(param, value) } as never },
+        )
+        expect(logs.length, param.type).toBe(1)
+        continue
+      }
+      const { topics } = AbiEvent.encode(abiEvent, [
+        toOx(param, value),
+      ] as never)
       expect(topics[1], param.type).toBe(expected)
     }
   })
