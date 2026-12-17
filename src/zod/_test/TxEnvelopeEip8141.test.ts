@@ -103,7 +103,7 @@ describe('invalid envelopes', () => {
     const rpc = {
       ...TxEnvelopeEip8141.toRpc(envelope),
       frames: [
-        // A proof frame's data must hold a 32-byte key and a 32-byte message.
+        // A proof frame's data must start with a claim k || m || key || message.
         { ...Frame.toRpc(Frame.from({})), data: '0x01', mode: '0x3' },
       ],
     } as const

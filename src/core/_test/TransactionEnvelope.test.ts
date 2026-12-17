@@ -374,7 +374,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0x9691a29973e2b3d67f5716439d84bc0c78147d8df3263c4a3d16860b2762f6a6',
+      '0x3b594f484ab4b66f40450b79ad74f9cd22ea0087c16d6da125ff67eecba20be3',
     )
   })
 

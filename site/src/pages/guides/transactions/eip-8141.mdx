@@ -118,20 +118,22 @@ Verification frames cannot be part of an atomic batch.
 ### Sign with Proofs
 
 A proof asserts the claim `(verifier, key, message)` and carries the witness the
-verifier checks. The envelope's `proofs` are encoded as proof frames (mode `3`) ahead of
-its `frames`, and `VERIFY` code checks their claims. On-chain frame indices, such as
+verifier checks. The key and message are each 32 to 64 bytes. The envelope's `proofs`
+are encoded as proof frames (mode `3`) ahead of its `frames`, each with the data
+`k || m || key || message || proof`, and `VERIFY` code checks their claims. On-chain frame indices, such as
 those of frame receipts, count the proof frames first. An account without code approves
 when the transaction proves a `secp256k1` claim for its address over the signature hash.
 
 `FrameProof.from` targets a protocol verifier by name: `'secp256k1'` (key: signer
-address, proof: `v || r || s`) or `'leanSphincs'` (key: `keccak256` of the 36-byte public key,
-proof: public key `||` 5646-byte signature of the message followed by four zero bytes).
+address, proof: `v || r || s` over the 32-byte signature hash) or `'leanSphincs'` (key: the
+40-byte public key, proof: the 6772-byte signature of the 40-byte signature hash).
 It defaults `executionGas` to the verifier's cost and `proof` to a zero placeholder of
 the right length. Pass an address to use a contract verifier instead.
 
-Omitting `message` claims the signature hash returned by `getSignPayload`. That hash
-replaces each proof with its byte length, so sign with the placeholder and attach the
-proof afterwards. Changing frames, fees, nonce, a claim, or a proof's length requires
+Omitting `message` claims the signature hash returned by `getSignPayload`: the 32-byte
+hash, or the 40-byte hash with `wide`, which leanSPHINCS claims by default. Sign the
+40-byte hash with `getSignPayload(envelope, { wide: true })`. Both hashes replace each
+proof with its byte length, so sign with the placeholder and attach the proof afterwards. Changing frames, fees, nonce, a claim, or a proof's length requires
 signing again.
 
 `maxFee` is the total budget, in wei, for the transaction's execution, state, and blob
@@ -163,7 +165,7 @@ and account authorization.
 
 Envelopes always encode `nonce_keys`, which EIP-8141 reserves and EIP-8250 fills.
 Omitting `nonceKeys` is the same as `[]`, the legacy nonce domain. Non-empty keys need
-EIP-8250, which hegota-devnet-0 does not activate. Both keys and sequence affect
+EIP-8250, which hegota-devnet-1 does not activate. Both keys and sequence affect
 transaction and signing hashes.
 
 RPC uses `nonceKeys` and `nonce`. RLP encodes the keys followed by the sequence at

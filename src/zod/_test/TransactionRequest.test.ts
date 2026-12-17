@@ -280,6 +280,19 @@ describe('frame requests', () => {
       }).success,
     ).toBe(false)
   })
+  test('keeps a leanSPHINCS claim over the 40-byte signature hash', () => {
+    const proof = FrameProof.from({
+      key: `0x${'11'.repeat(40)}`,
+      verifier: 'leanSphincs',
+    })
+    const rpc = {
+      type: '0x6',
+      frames: [FrameProof.toRpc(proof), { mode: '0x2' }],
+    } as const
+    expect(
+      z.decode(z_TransactionRequest.TransactionRequest, rpc).proofs,
+    ).toEqual([proof])
+  })
   test('encodes numberish frame limits', () => {
     expect(
       z.encode(z_TransactionRequest.TransactionRequestToRpc, {
