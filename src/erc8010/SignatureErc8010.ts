@@ -147,8 +147,10 @@ export declare namespace from {
 export function unwrap(wrapped: Wrapped): Unwrapped {
   assert(wrapped)
 
-  const suffixLengthBig = Hex.toBigInt(Hex.slice(wrapped, -64, -32))
   const wrappedSize = Hex.size(wrapped)
+  // The length word and the magic bytes must both be present.
+  if (wrappedSize < 64) throw new InvalidWrappedSignatureError(wrapped)
+  const suffixLengthBig = Hex.toBigInt(Hex.slice(wrapped, -64, -32))
   // Suffix + length word + magic bytes must fit inside the wrapped value.
   if (suffixLengthBig < 0n || suffixLengthBig > BigInt(wrappedSize - 64))
     throw new InvalidWrappedSignatureError(wrapped)

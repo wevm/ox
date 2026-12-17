@@ -15,8 +15,8 @@ import type * as TxEnvelopeEip4844 from './TxEnvelopeEip4844.js'
 /**
  * An EIP-8141 transaction containing independently budgeted call frames.
  *
- * Omitted `nonceKeys` preserves the original EIP-8141 encoding. Supplying keys,
- * including `[0n]`, selects EIP-8250 encoding and changes the signing hash.
+ * Transactions use the EIP-8250 encoding. Omitted `nonceKeys` encode as `[]`,
+ * which selects the account nonce.
  */
 export type TxEnvelopeEip8141 = {
   /** Versioned blob hashes. @default [] */
@@ -25,15 +25,13 @@ export type TxEnvelopeEip8141 = {
   chainId: number | bigint
   /** Frames to execute, in order. */
   frames: readonly Frame.Frame[]
-  /** Maximum fee per blob gas, in wei. @default 0n */
-  maxFeePerBlobGas?: bigint | undefined
-  /** Maximum fee per gas, in wei. @default 0n */
-  maxFeePerGas?: bigint | undefined
+  /** Maximum total fee, in wei, across execution, state, and blob gas. @default 0n */
+  maxFee?: bigint | undefined
   /** Maximum priority fee per gas, in wei. @default 0n */
   maxPriorityFeePerGas?: bigint | undefined
-  /** Sender nonce or shared sequence. With `nonceKeys`, the sequence must be less than 2^64 - 1. @default 0n */
+  /** Sender nonce or shared sequence. Less than 2^64 - 1, except that non-empty `nonceKeys` accept 2^64 - 1 to mark single-use keys. @default 0n */
   nonce?: bigint | undefined
-  /** EIP-8250 domains: 1–16 strictly increasing uint256 keys. `[0n]` selects the legacy account nonce; zero cannot accompany other keys. */
+  /** EIP-8250 domains: up to 16 strictly increasing uint256 keys. `[]` selects the legacy account nonce. @default [] */
   nonceKeys?: readonly bigint[] | undefined
   /** Account authorizing execution. */
   sender: Address.Address
@@ -55,15 +53,13 @@ export type Rpc = {
   frames: readonly Frame.Rpc[]
   /** Account authorizing execution. */
   from: Address.Address
-  /** Maximum fee per blob gas. */
-  maxFeePerBlobGas: Hex.Hex
-  /** Maximum fee per gas. */
-  maxFeePerGas: Hex.Hex
+  /** Maximum total fee across execution, state, and blob gas. */
+  maxFee: Hex.Hex
   /** Maximum priority fee per gas. */
   maxPriorityFeePerGas: Hex.Hex
   /** Sender nonce or shared EIP-8250 sequence. */
   nonce: Hex.Hex
-  /** EIP-8250 domains. Omitted for the original EIP-8141 encoding. */
+  /** EIP-8250 domains. Some clients omit an empty list. */
   nonceKeys?: readonly Hex.Hex[] | undefined
   /** Frame signature entries. */
   signatures: readonly FrameSignature.Rpc[]
@@ -85,6 +81,8 @@ export const type = 'eip8141' as const
 
 /** EIP-8141 transaction type identifier. */
 export type Type = typeof type
+
+const expiryVerifier = '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff'
 
 /**
  * Asserts that an EIP-8141 envelope satisfies structural transaction constraints.
@@ -112,11 +110,10 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     blobVersionedHashes = [],
     chainId,
     frames,
-    maxFeePerBlobGas = 0n,
-    maxFeePerGas = 0n,
+    maxFee = 0n,
     maxPriorityFeePerGas = 0n,
     nonce = 0n,
-    nonceKeys,
+    nonceKeys = [],
     sender,
     signatures = [],
   } = envelope
@@ -129,11 +126,9 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     throw new InvalidError(
       'chainId must be an unsigned 256-bit integer; use bigint for large IDs.',
     )
-  if (nonceKeys !== undefined) FrameNonce.assert(nonceKeys, nonce)
   Address.assert(sender, { strict: false })
   for (const [field, value, bits] of [
-    ['maxFeePerBlobGas', maxFeePerBlobGas, 256n],
-    ['maxFeePerGas', maxFeePerGas, 256n],
+    ['maxFee', maxFee, 256n],
     ['maxPriorityFeePerGas', maxPriorityFeePerGas, 256n],
     ['nonce', nonce, 64n],
   ] as const)
@@ -141,8 +136,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
       throw new InvalidError(
         `${field} must be an unsigned ${bits}-bit integer.`,
       )
-  if (maxPriorityFeePerGas > maxFeePerGas)
-    throw new InvalidError('maxPriorityFeePerGas exceeds maxFeePerGas.')
+  FrameNonce.assert(nonceKeys, nonce)
   if (!Array.isArray(frames) || frames.length === 0 || frames.length > 64)
     throw new InvalidError('Expected between 1 and 64 frames.')
   if (!Array.isArray(signatures) || !Array.isArray(blobVersionedHashes))
@@ -156,8 +150,6 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
         'Blob versioned hashes must contain 32 bytes and version 0x01.',
       )
   }
-  if (blobVersionedHashes.length === 0 && maxFeePerBlobGas !== 0n)
-    throw new InvalidError('maxFeePerBlobGas must be zero without blobs.')
   let executionGas = 0n
   let stateGas = 0n
   let previousBatch = false
@@ -169,20 +161,30 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     for (const byte of Hex.toBytes(data)) tokens += byte === 0 ? 1n : 4n
     size += BigInt(Hex.size(data))
   }
-  if (nonceKeys !== undefined) {
-    count(
-      Rlp.fromHex(
-        nonceKeys.map((key) =>
-          key === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(key)),
-        ),
+  count(
+    Rlp.fromHex(
+      nonceKeys.map((key) =>
+        key === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(key)),
       ),
-    )
+    ),
+  )
+  // A single-use key set (`nonce` of 2^64 - 1) does not price its sequence.
+  if (nonceKeys.length === 0 || nonce !== 2n ** 64n - 1n)
     count(
       Rlp.fromHex(nonce === 0n ? '0x' : Hex.fromBytes(Bytes.fromNumber(nonce))),
     )
-  }
+  intrinsic += BigInt(nonceKeys.length) * 12_100n
+  let asserting = false
   for (const [index, frame] of (frames as readonly Frame.Frame[]).entries()) {
     Frame.assert(frame)
+    const mode =
+      typeof frame.mode === 'string'
+        ? Frame.modes[frame.mode]
+        : (frame.mode ?? 0)
+    // EIP-7906: ASSERT frames form a contiguous trailing suffix.
+    if (asserting && mode !== Frame.modes.assert)
+      throw new InvalidError('ASSERT frames must be the last frames.')
+    asserting = mode === Frame.modes.assert
     const flags =
       typeof frame.flags === 'string'
         ? Frame.flags[frame.flags]
@@ -197,16 +199,21 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     if ((batch || previousBatch) && flags & 3)
       throw new InvalidError('Atomic batches cannot contain approval frames.')
     if (batch) {
-      const next = frames[index + 1]
-      if (!next || next.mode === 1 || next.mode === 'verify')
+      const next: Frame.Mode = frames[index + 1]?.mode ?? 0
+      const nextMode = typeof next === 'string' ? Frame.modes[next] : next
+      if (
+        index + 1 === frames.length ||
+        nextMode === Frame.modes.verify ||
+        nextMode === Frame.modes.assert
+      )
         throw new InvalidError(
-          'An atomic batch requires a following non-verify frame.',
+          'An atomic batch requires a following DEFAULT or SENDER frame.',
         )
     }
     previousBatch = batch
     if (
-      (frame.mode === 1 || frame.mode === 'verify') &&
-      frame.to?.toLowerCase() === '0x0000000000000000000000000000000000008141'
+      mode === Frame.modes.verify &&
+      frame.to?.toLowerCase() === expiryVerifier
     ) {
       if (
         expiry ||
@@ -232,7 +239,11 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     intrinsic += scheme === '0x' ? 100n : scheme === '0x01' ? 2_800n : 6_700n
     count(signer)
     count(payload)
-    count(signature)
+    // Bytes elided from the signing hash are priced as if all were non-zero.
+    if (payload === '0x') {
+      tokens += BigInt(Hex.size(signature)) * 4n
+      size += BigInt(Hex.size(signature))
+    } else count(signature)
   }
   if (executionGas + stateGas >= 2n ** 64n)
     throw new InvalidError('Combined frame gas must be less than 2^64.')
@@ -283,20 +294,16 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip8141 {
     throw new InvalidError('Expected a transaction list.')
   const wrapped = Array.isArray(decoded[0])
   const body = wrapped ? decoded[0] : decoded
-  if (!Array.isArray(body) || (body.length !== 7 && body.length !== 8))
-    throw new InvalidError('Expected seven or eight transaction fields.')
-  const keyed = body.length === 8
-  const [chainId, ...fields] = body
-  const keys = keyed ? fields.shift() : undefined
-  if (keyed && !Array.isArray(keys))
-    throw new InvalidError('Expected a nonce key list.')
-  const [nonce, sender, frames, signatures, fees, hashes] = fields
+  if (!Array.isArray(body) || body.length !== 8)
+    throw new InvalidError('Expected eight transaction fields.')
+  const [chainId, keys, nonce, sender, frames, signatures, fees, hashes] = body
+  if (!Array.isArray(keys)) throw new InvalidError('Expected a nonce key list.')
   if (
     typeof sender !== 'string' ||
     !Array.isArray(frames) ||
     !Array.isArray(signatures) ||
     !Array.isArray(fees) ||
-    fees.length !== 3 ||
+    fees.length !== 2 ||
     !Array.isArray(hashes) ||
     hashes.some((hash) => typeof hash !== 'string')
   )
@@ -314,11 +321,10 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip8141 {
     blobVersionedHashes: hashes as Hex.Hex[],
     chainId: id <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(id) : id,
     frames: frames.map((frame) => Frame.fromTuple(frame as Frame.Tuple)),
-    maxFeePerBlobGas: integer(fees[2]),
-    maxFeePerGas: integer(fees[1]),
-    maxPriorityFeePerGas: integer(fees[0]),
+    maxFee: integer(fees[0]),
+    maxPriorityFeePerGas: integer(fees[1]),
     nonce: integer(nonce),
-    ...(Array.isArray(keys) ? { nonceKeys: keys.map(integer) } : {}),
+    nonceKeys: keys.map(integer),
     sender: sender as Address.Address,
     signatures: signatures.map((entry) =>
       FrameSignature.fromTuple(entry as FrameSignature.Tuple),
@@ -430,13 +436,11 @@ export function fromRpc(envelope: Rpc): TxEnvelopeEip8141 {
     chainId:
       chainId <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(chainId) : chainId,
     frames: envelope.frames.map(Frame.fromRpc),
-    maxFeePerBlobGas: Hex.toBigInt(envelope.maxFeePerBlobGas),
-    maxFeePerGas: Hex.toBigInt(envelope.maxFeePerGas),
+    maxFee: Hex.toBigInt(envelope.maxFee),
     maxPriorityFeePerGas: Hex.toBigInt(envelope.maxPriorityFeePerGas),
     nonce: Hex.toBigInt(envelope.nonce),
-    ...(envelope.nonceKeys !== undefined
-      ? { nonceKeys: FrameNonce.fromRpc(envelope.nonceKeys, envelope.nonce) }
-      : {}),
+    // Clients that omit `nonceKeys` still use the EIP-8250 encoding.
+    nonceKeys: FrameNonce.fromRpc(envelope.nonceKeys ?? [], envelope.nonce),
     sender: envelope.from,
     signatures: envelope.signatures.map(FrameSignature.fromRpc),
   })
@@ -477,8 +481,7 @@ export function toRpc(envelope: toRpc.Input): Rpc {
     chainId: Quantity.fromNumberish(envelope.chainId),
     frames: envelope.frames.map(Frame.toRpc),
     from: envelope.sender,
-    maxFeePerBlobGas: Quantity.fromNumberish(envelope.maxFeePerBlobGas ?? 0n),
-    maxFeePerGas: Quantity.fromNumberish(envelope.maxFeePerGas ?? 0n),
+    maxFee: Quantity.fromNumberish(envelope.maxFee ?? 0n),
     maxPriorityFeePerGas: Quantity.fromNumberish(
       envelope.maxPriorityFeePerGas ?? 0n,
     ),
@@ -496,8 +499,7 @@ export declare namespace toRpc {
     TxEnvelopeEip8141,
     | 'chainId'
     | 'frames'
-    | 'maxFeePerBlobGas'
-    | 'maxFeePerGas'
+    | 'maxFee'
     | 'maxPriorityFeePerGas'
     | 'nonce'
     | 'nonceKeys'
@@ -505,8 +507,7 @@ export declare namespace toRpc {
   > & {
     chainId: Hex.Hex | bigint | number
     frames: readonly Frame.toRpc.Input[]
-    maxFeePerBlobGas?: Hex.Hex | bigint | number | undefined
-    maxFeePerGas?: Hex.Hex | bigint | number | undefined
+    maxFee?: Hex.Hex | bigint | number | undefined
     maxPriorityFeePerGas?: Hex.Hex | bigint | number | undefined
     nonce?: Hex.Hex | bigint | number | undefined
     nonceKeys?: readonly (Hex.Hex | bigint | number)[] | undefined
@@ -522,8 +523,10 @@ export declare namespace toRpc {
 /**
  * Returns the canonical signing payload of an EIP-8141 envelope.
  *
- * Elides signature bytes only for entries with an empty payload. Explicit-payload
- * signatures remain committed. The envelope is not mutated.
+ * Replaces the signature bytes of entries with an empty payload by their byte
+ * length, so signers commit to a length before signing. Unsigned `secp256k1` and
+ * `p256` entries commit to 65 and 128 bytes. Explicit-payload signatures remain
+ * committed. The envelope is not mutated.
  *
  * @example
  * ### Signing
@@ -602,10 +605,25 @@ export function hash(
   assert(envelope)
   const body = toTuple(envelope)
   if (options.presign) {
-    const signatures = body.length === 8 ? body[5] : body[4]
+    const signatures = body[5]
     for (const [index, entry] of signatures.entries())
-      if (entry[2] === '0x')
-        signatures[index] = [entry[0], entry[1], entry[2], '0x']
+      if (entry[2] === '0x') {
+        // Unsigned protocol-validated entries commit to their scheme's fixed length.
+        const length =
+          entry[3] !== '0x'
+            ? Hex.size(entry[3])
+            : entry[0] === '0x01'
+              ? 65
+              : entry[0] === '0x02'
+                ? 128
+                : 0
+        signatures[index] = [
+          entry[0],
+          entry[1],
+          entry[2],
+          length ? Hex.fromBytes(Bytes.fromNumber(length)) : '0x',
+        ]
+      }
   }
   return Hash.keccak256(Hex.concat(serializedType, Rlp.fromHex(body)))
 }
@@ -738,11 +756,7 @@ function toTuple(envelope: PartialBy<TxEnvelopeEip8141, 'type'>) {
     envelope.sender,
     envelope.frames.map((frame) => Frame.toTuple(frame)),
     (envelope.signatures ?? []).map((entry) => FrameSignature.toTuple(entry)),
-    [
-      quantity(envelope.maxPriorityFeePerGas),
-      quantity(envelope.maxFeePerGas),
-      quantity(envelope.maxFeePerBlobGas),
-    ],
+    [quantity(envelope.maxFee), quantity(envelope.maxPriorityFeePerGas)],
     envelope.blobVersionedHashes ?? [],
   ] satisfies [
     Hex.Hex,
@@ -752,11 +766,9 @@ function toTuple(envelope: PartialBy<TxEnvelopeEip8141, 'type'>) {
     Hex.Hex[],
     readonly Hex.Hex[],
   ]
-  return envelope.nonceKeys === undefined
-    ? ([quantity(envelope.chainId), ...fields] as const)
-    : ([
-        quantity(envelope.chainId),
-        envelope.nonceKeys.map(quantity),
-        ...fields,
-      ] as const)
+  return [
+    quantity(envelope.chainId),
+    (envelope.nonceKeys ?? []).map(quantity),
+    ...fields,
+  ] as const
 }

@@ -159,8 +159,50 @@ export type Eddsa = {
 }
 
 /**
- * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`
- * slot.
+ * leanSPHINCS hash-based signatures. Used by the `LeanSphincs` slot.
+ *
+ * Private keys cross this boundary as the 32-byte seed `S`, and signers take a
+ * signing key: the seed with the kept part of the top tree, as
+ * `getSigningKey` serializes it. Payloads are 36 bytes, and the caller checks
+ * every length before calling.
+ *
+ * @internal
+ */
+export type LeanSphincs = {
+  /**
+   * Builds the signing key of a 32-byte seed that keeps the first `2^b`
+   * leaves of the top tree. Its bytes 32 to 50 and 82 to 100 are the public
+   * key `P ‖ root`.
+   */
+  getSigningKey?:
+    | ((
+        privateKey: Uint8Array,
+        options: {
+          /**
+           * The height of the kept top tree, from 0 to 18: 10 for the
+           * `standard` profile and 18 for `automated`.
+           */
+          b: number
+        },
+      ) => Uint8Array)
+    | undefined
+  /** Signs a 36-byte payload with a signing key, deterministically. */
+  sign?:
+    | ((payload: Uint8Array, signingKey: Uint8Array) => Uint8Array)
+    | undefined
+  /** Verifies a signature of a 36-byte payload. */
+  verify?:
+    | ((
+        signature: Uint8Array,
+        payload: Uint8Array,
+        publicKey: Uint8Array,
+      ) => boolean)
+    | undefined
+}
+
+/**
+ * Module-lattice digital signatures (ML-DSA, FIPS 204). Used by the `MlDsa44`,
+ * `MlDsa65`, and `MlDsa87` slots.
  *
  * Private keys cross this boundary in their 32-byte seed form (`ξ`), never as
  * the expanded secret key -- the seed is the canonical interchange form, and an
@@ -198,6 +240,86 @@ export type MlDsa = {
         options: {
           /** Context string for domain separation, at most 255 bytes. */
           context?: Uint8Array | undefined
+        },
+      ) => boolean)
+    | undefined
+}
+
+/** Prehash algorithms supported by SLH-DSA (FIPS 205 HashSLH-DSA). @internal */
+export type SlhDsaPrehash = 'sha256' | 'sha512' | 'shake128' | 'shake256'
+
+/** Options every SLH-DSA `sign` primitive takes. @internal */
+export type SlhDsaSignOptions = {
+  /** Context string for domain separation, at most 255 bytes. */
+  context?: Uint8Array | undefined
+  /** Extra entropy for hedged signing. */
+  extraEntropy: boolean | Uint8Array
+  /** Optional HashSLH-DSA prehash algorithm. */
+  prehash?: SlhDsaPrehash | undefined
+}
+
+/**
+ * Key an {@link SlhDsaSigner} holds: a private key, or a FIPS 205 key
+ * generation seed (`SK.seed || SK.prf || PK.seed`).
+ *
+ * @internal
+ */
+export type SlhDsaSignerKey = { privateKey: Uint8Array } | { seed: Uint8Array }
+
+/**
+ * One SLH-DSA key prepared for repeated signing; `close` wipes it.
+ *
+ * @internal
+ */
+export type SlhDsaSigner = {
+  /** Wipes the key and releases the engine's signing state. */
+  close(): void
+  /** Public key (`PK.seed || PK.root`). */
+  publicKey: Uint8Array
+  /** Signs `payload` with the held key. */
+  sign(payload: Uint8Array, options: SlhDsaSignOptions): Uint8Array
+}
+
+/**
+ * Stateless hash-based digital signatures (SLH-DSA, FIPS 205). Used by the
+ * `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s`
+ * slots.
+ *
+ * @internal
+ */
+export type SlhDsa = {
+  /** Extracts the public key from a private key. */
+  getPublicKey?: ((privateKey: Uint8Array) => Uint8Array) | undefined
+  /** Expands a 3n-byte FIPS 205 seed into a key pair. */
+  keygen?:
+    | ((seed: Uint8Array) => { publicKey: Uint8Array; secretKey: Uint8Array })
+    | undefined
+  /** Generates a random private key. */
+  randomSecretKey?: (() => Uint8Array) | undefined
+  /** Signs a payload using pure SLH-DSA or HashSLH-DSA. */
+  sign?:
+    | ((
+        payload: Uint8Array,
+        privateKey: Uint8Array,
+        options: SlhDsaSignOptions,
+      ) => Uint8Array)
+    | undefined
+  /**
+   * Prepares one key for repeated signing: an engine checks the key and builds
+   * its signing state once instead of on every `sign`.
+   */
+  signer?: ((key: SlhDsaSignerKey) => SlhDsaSigner) | undefined
+  /** Verifies a signature using pure SLH-DSA or HashSLH-DSA. */
+  verify?:
+    | ((
+        signature: Uint8Array,
+        payload: Uint8Array,
+        publicKey: Uint8Array,
+        options: {
+          /** Context string for domain separation, at most 255 bytes. */
+          context?: Uint8Array | undefined
+          /** Optional HashSLH-DSA prehash algorithm. */
+          prehash?: SlhDsaPrehash | undefined
         },
       ) => boolean)
     | undefined
@@ -350,14 +472,28 @@ export type Engine = {
   Hash?: Hash | undefined
   /** Implementation for [`Keystore`](/api/Keystore). */
   Keystore?: Keystore | undefined
+  /** Implementation for [`LeanSphincs`](/api/LeanSphincs). */
+  LeanSphincs?: LeanSphincs | undefined
   /** Implementation for [`MlDsa44`](/api/MlDsa44). */
   MlDsa44?: MlDsa | undefined
+  /** Implementation for [`MlDsa65`](/api/MlDsa65). */
+  MlDsa65?: MlDsa | undefined
+  /** Implementation for [`MlDsa87`](/api/MlDsa87). */
+  MlDsa87?: MlDsa | undefined
   /** Implementation for [`Mnemonic`](/api/Mnemonic). */
   Mnemonic?: Mnemonic | undefined
   /** Implementation for [`P256`](/api/P256). */
   P256?: Ecdsa | undefined
   /** Implementation for [`Secp256k1`](/api/Secp256k1). */
   Secp256k1?: Ecdsa | undefined
+  /** Implementation for [`SlhDsaSha2_128s`](/api/SlhDsaSha2_128s). */
+  SlhDsaSha2_128s?: SlhDsa | undefined
+  /** Implementation for [`SlhDsaSha2_256s`](/api/SlhDsaSha2_256s). */
+  SlhDsaSha2_256s?: SlhDsa | undefined
+  /** Implementation for [`SlhDsaShake128s`](/api/SlhDsaShake128s). */
+  SlhDsaShake128s?: SlhDsa | undefined
+  /** Implementation for [`SlhDsaShake256s`](/api/SlhDsaShake256s). */
+  SlhDsaShake256s?: SlhDsa | undefined
   /** Implementation for [`X25519`](/api/X25519). */
   X25519?: Ecdh | undefined
 }
@@ -385,10 +521,17 @@ export const slots = [
   'Ed25519',
   'Hash',
   'Keystore',
+  'LeanSphincs',
   'MlDsa44',
+  'MlDsa65',
+  'MlDsa87',
   'Mnemonic',
   'P256',
   'Secp256k1',
+  'SlhDsaSha2_128s',
+  'SlhDsaSha2_256s',
+  'SlhDsaShake128s',
+  'SlhDsaShake256s',
   'X25519',
 ] as const satisfies readonly (keyof Engine)[]
 
@@ -433,7 +576,10 @@ export const primitives = {
     'scrypt',
     'scryptAsync',
   ],
+  LeanSphincs: ['getSigningKey', 'sign', 'verify'],
   MlDsa44: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
+  MlDsa65: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
+  MlDsa87: ['getPublicKey', 'randomSecretKey', 'sign', 'verify'],
   Mnemonic: ['toSeed'],
   P256: [
     'getPublicKey',
@@ -449,6 +595,38 @@ export const primitives = {
     'recoverPublicKey',
     'randomSecretKey',
     'sign',
+    'verify',
+  ],
+  SlhDsaSha2_128s: [
+    'getPublicKey',
+    'keygen',
+    'randomSecretKey',
+    'sign',
+    'signer',
+    'verify',
+  ],
+  SlhDsaSha2_256s: [
+    'getPublicKey',
+    'keygen',
+    'randomSecretKey',
+    'sign',
+    'signer',
+    'verify',
+  ],
+  SlhDsaShake128s: [
+    'getPublicKey',
+    'keygen',
+    'randomSecretKey',
+    'sign',
+    'signer',
+    'verify',
+  ],
+  SlhDsaShake256s: [
+    'getPublicKey',
+    'keygen',
+    'randomSecretKey',
+    'sign',
+    'signer',
     'verify',
   ],
   X25519: ['getPublicKey', 'getSharedSecret', 'randomSecretKey'],

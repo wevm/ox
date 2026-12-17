@@ -270,7 +270,7 @@ describe('frame requests', () => {
     })
   })
   test.each([
-    { mode: '0x3' },
+    { mode: '0x4' },
     { mode: '0x2', executionGas: '0x00' },
     { mode: '0x2', stateGas: null },
     {},

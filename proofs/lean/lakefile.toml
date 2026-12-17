@@ -1,0 +1,19 @@
+name = "ox-proofs"
+version = "0.1.0"
+defaultTargets = ["OxProofs", "vectors"]
+
+[leanOptions]
+autoImplicit = false
+
+[[require]]
+name = "plausible"
+git = "https://github.com/leanprover-community/plausible"
+rev = "v4.36.0"
+
+[[lean_lib]]
+name = "OxProofs"
+
+# Writes the model-generated conformance vectors to `test/vectors/lean/`.
+[[lean_exe]]
+name = "vectors"
+root = "Vectors"

@@ -1932,6 +1932,63 @@ export * as Keystore from './core/Keystore.js'
  */
 export * as Kzg from './core/Kzg.js'
 /**
+ * Utilities for leanSPHINCS, the stateless hash-based signature scheme specified by
+ * [ethereum/lean-sphincs](https://github.com/ethereum/lean-sphincs): SLH-DSA (FIPS 205) on
+ * Keccak-256 and SHAKE256, with WOTS+C one-time keys, a hypertree of heights 5, 5 and 18, and
+ * hypertree pruning.
+ *
+ * Private keys are 32-byte seeds, public keys are 36 bytes (`P ‖ root`), and a signature signs a
+ * 36-byte payload and is 5646 bytes. A pruning profile decides how much of the top tree the
+ * signer keeps: `standard` (the default) signs up to 340,000 payloads per key, `automated` up to
+ * 32,610,000 but takes 256 times longer to build a key.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental: its specification is under audit and may still change, and this
+ * implementation has not been audited. Do not use it in production yet.
+ * :::
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   LeanSphincs.createKeyPair()
+ * const payload =
+ *   '0x000000000000000000000000000000000000000000000000000000000000000000000001'
+ *
+ * const signature = LeanSphincs.sign({ payload, privateKey })
+ * const isValid = LeanSphincs.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @example
+ * ### Signing Many Payloads
+ *
+ * Signing from a private key builds the signing key every time. Build it once instead:
+ *
+ * ```ts twoslash
+ * import { LeanSphincs } from 'ox'
+ *
+ * const signingKey = LeanSphincs.getSigningKey({
+ *   privateKey: '0x...'
+ * })
+ * const signature = LeanSphincs.sign({
+ *   payload:
+ *     '0x000000000000000000000000000000000000000000000000000000000000000000000001',
+ *   signingKey
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './core/LeanSphincs.js'
+
+/**
  * Utilities & types for working with Logs as defined in the [Execution API specification](https://github.com/ethereum/execution-apis/blob/main/src/schemas/receipt.yaml)
  *
  * :::tip
@@ -2029,6 +2086,86 @@ export * as Log from './core/Log.js'
  * @category Post Quantum
  */
 export * as MlDsa44 from './core/MlDsa44.js'
+
+/**
+ * Utilities for working with ML-DSA-65 signatures and key pairs, as defined in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+ *
+ * ML-DSA is a post-quantum digital signature scheme, standardized by NIST as the
+ * primary quantum-resistant replacement for elliptic-curve signatures. The `65`
+ * parameter set targets NIST security category 3 (192-bit classical security).
+ *
+ * Private keys are the 32-byte FIPS 204 seed. Public keys are 1,952 bytes and
+ * signatures are 3,309 bytes.
+ *
+ * @example
+ * ### Creating Key Pairs
+ *
+ * ```ts twoslash
+ * import { MlDsa65 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa65.createKeyPair()
+ * ```
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { MlDsa65 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa65.createKeyPair()
+ * const payload = '0xdeadbeef'
+ *
+ * const signature = MlDsa65.sign({ payload, privateKey })
+ * const isValid = MlDsa65.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa65 from './core/MlDsa65.js'
+
+/**
+ * Utilities for working with ML-DSA-87 signatures and key pairs, as defined in [FIPS 204](https://csrc.nist.gov/pubs/fips/204/final).
+ *
+ * ML-DSA is a post-quantum digital signature scheme, standardized by NIST as the
+ * primary quantum-resistant replacement for elliptic-curve signatures. The `87`
+ * parameter set targets NIST security category 5 (256-bit classical security).
+ *
+ * Private keys are the 32-byte FIPS 204 seed. Public keys are 2,592 bytes and
+ * signatures are 4,627 bytes.
+ *
+ * @example
+ * ### Creating Key Pairs
+ *
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * ```
+ *
+ * @example
+ * ### Signing & Verifying
+ *
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * const payload = '0xdeadbeef'
+ *
+ * const signature = MlDsa87.sign({ payload, privateKey })
+ * const isValid = MlDsa87.verify({
+ *   payload,
+ *   publicKey,
+ *   signature
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa87 from './core/MlDsa87.js'
 
 /**
  * Utility functions for generating and working with [BIP-39](https://github.com/bitcoin/bips/blob/master/bip-0039.mediawiki) mnemonics.
@@ -2728,6 +2865,62 @@ export * as Signature from './core/Signature.js'
  * @category Sign-In with Ethereum (EIP-4361)
  */
 export * as Siwe from './core/Siwe.js'
+/**
+ * Utilities for working with SLH-DSA-SHA2-128s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaSha2_128s } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_128s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_128s from './core/SlhDsaSha2_128s.js'
+/**
+ * Utilities for working with SLH-DSA-SHA2-256s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaSha2_256s } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   SlhDsaSha2_256s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_256s from './core/SlhDsaSha2_256s.js'
+/**
+ * Utilities for working with SLH-DSA-SHAKE-128s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake128s } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   SlhDsaShake128s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaShake128s from './core/SlhDsaShake128s.js'
+/**
+ * Utilities for working with SLH-DSA-SHAKE-256s signatures and key pairs, as defined in [FIPS 205](https://csrc.nist.gov/pubs/fips/205/final).
+ *
+ * @example
+ * ```ts twoslash
+ * import { SlhDsaShake256s } from 'ox'
+ *
+ * const { privateKey, publicKey } =
+ *   SlhDsaShake256s.createKeyPair()
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaShake256s from './core/SlhDsaShake256s.js'
 
 export * as Solidity from './core/Solidity.js'
 

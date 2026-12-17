@@ -38,7 +38,7 @@ jobs:
         uses: ./.github/actions/install-dependencies
 
       - name: PR or publish
-        uses: wevm/actions/vendor/changesets/action/v1@6d24d44bb98809270f8d2a19d584f29aeb384be5 # upstream v1.9.0
+        uses: wevm/actions/vendor/changesets/action/v1@a48ae01b0813ecd847b1edfaaff27c7271c9a6fb # upstream v1.9.0
         with:
           title: 'chore: version packages'
           commit: 'chore: version packages'

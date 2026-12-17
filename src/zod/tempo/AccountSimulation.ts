@@ -13,6 +13,20 @@ const PrimitiveApproval = z.strictObject({
   owner: z_Address.Address,
 })
 
+// The node names an SLH-DSA-SHAKE-128s key `slhDsa128s`.
+const PrimitiveApprovalRpc = z.strictObject({
+  keyData: /* @__PURE__ */ z.optional(z_Hex.Hex),
+  keyType: /* @__PURE__ */ z.optional(
+    /* @__PURE__ */ z.union([
+      /* @__PURE__ */ z.literal('secp256k1'),
+      /* @__PURE__ */ z.literal('p256'),
+      /* @__PURE__ */ z.literal('webAuthn'),
+      /* @__PURE__ */ z.literal('slhDsa128s'),
+    ]),
+  ),
+  owner: z_Address.Address,
+})
+
 /** Account simulation spec schema. */
 export const Domain = z.object({
   approvals: /* @__PURE__ */ z.readonly(
@@ -28,7 +42,7 @@ const Rpc_ = /* @__PURE__ */ z
   .object({
     approvals: /* @__PURE__ */ z.readonly(
       /* @__PURE__ */ z
-        .array(PrimitiveApproval)
+        .array(PrimitiveApprovalRpc)
         .check(/* @__PURE__ */ z.maxLength(core_AccountConfig.maxSignatures)),
     ),
     config: z_Hex.Hex,

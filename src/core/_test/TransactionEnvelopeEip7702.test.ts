@@ -125,6 +125,7 @@ describe('deserialize', () => {
       authorizationList: [],
       chainId: 1,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip7702.serialize(transaction)
     expect(TxEnvelopeEip7702.deserialize(serialized)).toEqual(transaction)
@@ -219,12 +220,12 @@ describe('deserialize', () => {
     test('default', () => {
       const serialized = `0x04${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // authorizationList
@@ -238,7 +239,6 @@ describe('deserialize', () => {
           "nonce": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip7702",
-          "value": 0n,
         }
       `)
     })
@@ -246,12 +246,12 @@ describe('deserialize', () => {
     test('empty sig', () => {
       const serialized = `0x04${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // authorizationList
@@ -270,7 +270,6 @@ describe('deserialize', () => {
           "s": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip7702",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -279,12 +278,12 @@ describe('deserialize', () => {
     test('low sig coords', () => {
       const serialized = `0x04${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // authorizationList
@@ -303,7 +302,6 @@ describe('deserialize', () => {
           "s": "0x00000000000000000000000000000000000000000000000000000000000001a4",
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip7702",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -311,11 +309,24 @@ describe('deserialize', () => {
   })
 
   describe('errors', () => {
+    test('missing to', () => {
+      const serialized = TxEnvelopeEip7702.serialize({
+        authorizationList: [],
+        chainId: 1,
+      })
+      expect(() =>
+        TxEnvelopeEip7702.deserialize(serialized),
+      ).toThrowErrorMatchingInlineSnapshot(
+        `[TransactionEnvelope.MissingToError: Transaction of type "eip7702" requires a \`to\` address: it cannot create a contract.]`,
+      )
+    })
+
     test('tip above empty fee cap', () => {
       const serialized = TxEnvelopeEip7702.serialize({
         authorizationList: [],
         chainId: 1,
         maxPriorityFeePerGas: 1n,
+        to: '0x0000000000000000000000000000000000000000',
       })
       expect(() =>
         TxEnvelopeEip7702.deserialize(serialized),
@@ -359,12 +370,12 @@ describe('deserialize', () => {
         TxEnvelopeEip7702.deserialize(
           `0x04${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [
               [
@@ -387,12 +398,12 @@ describe('deserialize', () => {
         TxEnvelopeEip7702.deserialize(
           `0x04${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [['0x123456', ['0x0']]], // accessList
             '0x', // authorizationList
@@ -566,12 +577,14 @@ describe('from', () => {
         authorizationList: [],
         chainId: 1,
         nonce: 0n,
+        to: '0x0000000000000000000000000000000000000000',
       })
       expect(envelope).toMatchInlineSnapshot(`
         {
           "authorizationList": [],
           "chainId": 1,
           "nonce": 0n,
+          "to": "0x0000000000000000000000000000000000000000",
           "type": "eip7702",
         }
       `)
@@ -587,6 +600,7 @@ describe('from', () => {
         nonce: 0n,
         r: '0x0000000000000000000000000000000000000000000000000000000000000000',
         s: '0x0000000000000000000000000000000000000000000000000000000000000001',
+        to: '0x0000000000000000000000000000000000000000',
         yParity: 0,
       })
       expect(envelope).toMatchInlineSnapshot(`
@@ -596,6 +610,7 @@ describe('from', () => {
           "nonce": 0n,
           "r": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "s": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "to": "0x0000000000000000000000000000000000000000",
           "type": "eip7702",
           "yParity": 0,
         }
@@ -612,6 +627,7 @@ describe('from', () => {
         authorizationList: [],
         chainId: 1,
         nonce: 0n,
+        to: '0x0000000000000000000000000000000000000000',
       },
       {
         signature: {
@@ -628,6 +644,7 @@ describe('from', () => {
         "nonce": 0n,
         "r": "0x0000000000000000000000000000000000000000000000000000000000000000",
         "s": "0x0000000000000000000000000000000000000000000000000000000000000001",
+        "to": "0x0000000000000000000000000000000000000000",
         "type": "eip7702",
         "yParity": 0,
       }
@@ -789,7 +806,7 @@ describe('serialize', () => {
   test('default (all zeros)', () => {
     const transaction = TxEnvelopeEip7702.from({
       authorizationList: [],
-      to: undefined,
+      to: '0x0000000000000000000000000000000000000000',
       nonce: 0n,
       chainId: 1,
       maxFeePerGas: 0n,
@@ -799,11 +816,14 @@ describe('serialize', () => {
 
     const serialized = TxEnvelopeEip7702.serialize(transaction)
 
-    expect(serialized).toEqual('0x04ca0180808080808080c0c0')
+    expect(serialized).toEqual(
+      '0x04de01808080809400000000000000000000000000000000000000008080c0c0',
+    )
     expect(TxEnvelopeEip7702.deserialize(serialized)).toEqual({
       authorizationList: [],
       chainId: 1,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
       type: 'eip7702',
     })
   })
@@ -813,9 +833,12 @@ describe('serialize', () => {
       authorizationList: [],
       chainId: 1,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip7702.serialize(transaction)
-    expect(serialized).toEqual('0x04ca0180808080808080c0c0')
+    expect(serialized).toEqual(
+      '0x04de01808080809400000000000000000000000000000000000000008080c0c0',
+    )
     expect(TxEnvelopeEip7702.deserialize(serialized)).toEqual(transaction)
   })
 
@@ -825,9 +848,12 @@ describe('serialize', () => {
       chainId: 1,
       maxFeePerGas: 1n,
       nonce: 0n,
+      to: '0x0000000000000000000000000000000000000000',
     })
     const serialized = TxEnvelopeEip7702.serialize(transaction)
-    expect(serialized).toEqual('0x04ca0180800180808080c0c0')
+    expect(serialized).toEqual(
+      '0x04de01808001809400000000000000000000000000000000000000008080c0c0',
+    )
     expect(TxEnvelopeEip7702.deserialize(serialized)).toEqual(transaction)
   })
 

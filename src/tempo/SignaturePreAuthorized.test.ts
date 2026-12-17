@@ -162,6 +162,26 @@ describe('wrap', () => {
     )
   })
 
+  test('behavior: slhDsa128 inner signature', () => {
+    const slhSig = {
+      ...signature,
+      inner: {
+        publicKey: Hex.fromBytes(new Uint8Array(32).fill(0x11)),
+        signature: Hex.fromBytes(new Uint8Array(7856).fill(0x22)),
+        type: 'slhDsa128' as const,
+      },
+    }
+    const wrapped = SignaturePreAuthorized.wrap({
+      keyAuthorization,
+      signature: slhSig,
+    })
+    expect(SignaturePreAuthorized.validate(wrapped)).toBe(true)
+    expect(SignaturePreAuthorized.unwrap(wrapped)).toEqual({
+      keyAuthorization,
+      signature: { ...slhSig, version: 'v2' },
+    })
+  })
+
   test('error: configurable inner signature', () => {
     expect(() =>
       SignaturePreAuthorized.wrap({
@@ -177,7 +197,7 @@ describe('wrap', () => {
         },
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[SignaturePreAuthorized.InvalidUnwrappedSignatureError: Value is an invalid unwrapped pre-authorized signature: expected a secp256k1, p256, or webAuthn inner signature, got \`configurable\`.]`,
+      `[SignaturePreAuthorized.InvalidUnwrappedSignatureError: Value is an invalid unwrapped pre-authorized signature: expected a secp256k1, p256, webAuthn, or slhDsa128 inner signature, got \`configurable\`.]`,
     )
   })
 

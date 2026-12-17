@@ -15,7 +15,8 @@ key material.
 
 The [`Prf`](/api/Prf) module builds PRF inputs ("tags"), [`WebAuthn`](/api/WebAuthn) requests
 outputs from a credential, and [`Secp256k1`](/api/Secp256k1), [`Ed25519`](/api/Ed25519),
-[`MlDsa44`](/api/MlDsa44), and [`AesGcm`](/api/AesGcm) each expose a `fromPrf` function that
+[`MlDsa44`](/api/MlDsa44), [`MlDsa65`](/api/MlDsa65), [`MlDsa87`](/api/MlDsa87), and
+[`AesGcm`](/api/AesGcm) each expose a `fromPrf` function that
 derives an independent key from the same output using a fixed derivation domain.
 
 ```ts twoslash
@@ -126,7 +127,8 @@ const signature = Ed25519.sign({
 ### Derive a Post-Quantum Key
 
 Derive an ML-DSA-44 (FIPS 204) private key with [`MlDsa44.fromPrf`](/api/MlDsa44/fromPrf) to sign
-with a post-quantum scheme.
+with a post-quantum scheme. [`MlDsa65.fromPrf`](/api/MlDsa65/fromPrf) and
+[`MlDsa87.fromPrf`](/api/MlDsa87/fromPrf) derive keys for the higher security levels.
 
 ```ts twoslash
 import { MlDsa44, WebAuthn } from 'ox'

@@ -449,8 +449,10 @@ export declare namespace sign {
 export function verify(options: verify.Options): boolean {
   const { payload, publicKey, signature } = options
   const context = toContextBytes(options.context)
+  const signatureBytes = Bytes.from(signature)
+  if (signatureBytes.length !== signatureSize) return false
   return engine.verify(
-    Bytes.from(signature),
+    signatureBytes,
     Bytes.from(payload),
     Bytes.from(publicKey),
     { context },

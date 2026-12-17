@@ -233,7 +233,9 @@ export function decodeArray(
     for (let i = 0; i < length; ++i) {
       // If any of the children is dynamic, then all elements will be offset pointer, thus size of one slot (32 bytes).
       // Otherwise, elements will be the size of their encoding (consumed bytes).
-      cursor.setPosition(startOfData + (dynamicChild ? i * 32 : consumed))
+      // Zero-width elements (e.g. `uint256[0]`) may start at the end of the
+      // data; nonempty reads validate their own bounds.
+      cursor.position = startOfData + (dynamicChild ? i * 32 : consumed)
       const [data, consumed_] = decode(cursor, startOfData)
       consumed += consumed_
       value.push(data)
@@ -471,7 +473,9 @@ export function decodeTuple(
 
     for (let i = 0; i < param.components.length; ++i) {
       const component = param.components[i]!
-      cursor.setPosition(start + consumed)
+      // Zero-width components (e.g. `uint256[0]`) may start at the end of the
+      // data; nonempty reads validate their own bounds.
+      cursor.position = start + consumed
       const [data, consumed_] = decodeParameter(cursor, component, {
         checksumAddress,
         staticPosition: start,

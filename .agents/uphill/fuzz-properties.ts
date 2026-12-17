@@ -100,7 +100,7 @@ export const budgets: [RegExp, number][] = [
   [/VirtualMaster\.mineSalt/, 0],
   [/Kzg\.create$/, 4],
   [/Blobs\.|BlobCells\.|Kzg\.|Setups\./, 12],
-  [/Bls\.|BlsPoint\.|MlDsa44\./, 30],
+  [/Bls\.|BlsPoint\.|MlDsa(44|65|87)\./, 30],
   [
     /\.(recover\w*|verify\w*|sign\w*|getPublicKey|createKeyPair\w*|getSharedSecret|derive\w*)$/,
     60,

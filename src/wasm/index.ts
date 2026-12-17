@@ -106,6 +106,33 @@ export * as Keystore from './Keystore.js'
 export * as Kzg from './Kzg.js'
 
 /**
+ * WASM implementation of [`LeanSphincs`](/api/LeanSphincs), leanSPHINCS
+ * signatures, checked against vectors of its Lean specification. It hashes
+ * two Keccak lanes at once with WASM SIMD.
+ *
+ * :::warning
+ * `LeanSphincs` is experimental. Do not use it in production yet.
+ * :::
+ *
+ * Install this provider individually. [`Engine.install`](/api/Engine/install)
+ * leaves it out, since it needs WASM SIMD and the other providers do not.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { LeanSphincs } from 'ox/wasm'
+ *
+ * await Engine.install({ LeanSphincs: LeanSphincs.engine() })
+ *
+ * LeanSphincs.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as LeanSphincs from './LeanSphincs.js'
+
+/**
  * WASM implementations of Ox's supported ML-DSA-44 primitives, backed by
  * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
  *
@@ -126,6 +153,50 @@ export * as Kzg from './Kzg.js'
  * @category Post Quantum
  */
 export * as MlDsa44 from './MlDsa44.js'
+
+/**
+ * WASM implementations of Ox's supported ML-DSA-65 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { MlDsa65 } from 'ox/wasm'
+ *
+ * await Engine.install({ MlDsa65: MlDsa65.engine() })
+ *
+ * MlDsa65.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa65 from './MlDsa65.js'
+
+/**
+ * WASM implementations of Ox's supported ML-DSA-87 primitives, backed by
+ * [mldsa-native](https://github.com/pq-code-package/mldsa-native).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { MlDsa87 } from 'ox/wasm'
+ *
+ * await Engine.install({ MlDsa87: MlDsa87.engine() })
+ *
+ * MlDsa87.getPublicKey({ privateKey: '0x...' })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as MlDsa87 from './MlDsa87.js'
 
 /**
  * WASM implementation of Ox's BIP-39 seed derivation.
@@ -167,6 +238,114 @@ export * as Mnemonic from './Mnemonic.js'
  * @category Crypto
  */
 export * as Secp256k1 from './Secp256k1.js'
+
+/**
+ * WASM implementations of Ox's supported SLH-DSA-SHA2-128s primitives, backed
+ * by [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_128s } from 'ox/wasm'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_128s: SlhDsaSha2_128s.engine()
+ * })
+ *
+ * SlhDsaSha2_128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_128s from './SlhDsaSha2_128s.js'
+
+/**
+ * WASM implementations of Ox's supported SLH-DSA-SHA2-256s primitives, backed
+ * by [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaSha2_256s } from 'ox/wasm'
+ *
+ * await Engine.install({
+ *   SlhDsaSha2_256s: SlhDsaSha2_256s.engine()
+ * })
+ *
+ * SlhDsaSha2_256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaSha2_256s from './SlhDsaSha2_256s.js'
+
+/**
+ * WASM implementations of Ox's supported SLH-DSA-SHAKE-128s primitives, backed
+ * by [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaShake128s } from 'ox/wasm'
+ *
+ * await Engine.install({
+ *   SlhDsaShake128s: SlhDsaShake128s.engine()
+ * })
+ *
+ * SlhDsaShake128s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaShake128s from './SlhDsaShake128s.js'
+
+/**
+ * WASM implementations of Ox's supported SLH-DSA-SHAKE-256s primitives, backed
+ * by [slhdsa-c](https://github.com/pq-code-package/slhdsa-c).
+ *
+ * This provider is installed by [`Engine.install`](/api/Engine/install), or
+ * can be installed individually.
+ *
+ * @example
+ * ```ts twoslash
+ * // @noErrors
+ * import { Engine } from 'ox'
+ * import { SlhDsaShake256s } from 'ox/wasm'
+ *
+ * await Engine.install({
+ *   SlhDsaShake256s: SlhDsaShake256s.engine()
+ * })
+ *
+ * SlhDsaShake256s.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @category Post Quantum
+ */
+export * as SlhDsaShake256s from './SlhDsaShake256s.js'
 
 /**
  * WASM implementations of Ox's supported X25519 primitives.

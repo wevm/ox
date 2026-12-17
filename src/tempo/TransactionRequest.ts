@@ -70,8 +70,12 @@ export type Rpc = Omit<
   feeToken?: Hex.Hex | undefined
   keyAuthorization?: KeyAuthorization.Rpc | undefined
   keyAuthorizationSimulation?: AccountSimulation.Rpc | undefined
-  /** Key type. Configurable accounts use the node's `configurableAccount` key type. */
-  keyType?: SignatureEnvelope.Type | 'configurableAccount' | undefined
+  /** Key type. Configurable accounts use the node's `configurableAccount` key type, and SLH-DSA-SHAKE-128s keys its `slhDsa128s`. */
+  keyType?:
+    | Exclude<SignatureEnvelope.Type, 'slhDsa128'>
+    | 'configurableAccount'
+    | 'slhDsa128s'
+    | undefined
   configurableAccountSimulation?: AccountSimulation.Rpc | undefined
   nonceKey?: Hex.Hex | undefined
   signature?: SignatureEnvelope.SignatureEnvelopeRpc | undefined
@@ -152,7 +156,9 @@ export function fromRpc(request: Rpc): TransactionRequest {
     request_.keyType =
       request.keyType === 'configurableAccount'
         ? 'configurable'
-        : request.keyType
+        : request.keyType === 'slhDsa128s'
+          ? 'slhDsa128'
+          : request.keyType
   if (request.configurableAccountSimulation)
     request_.accountSimulation = AccountSimulation.fromRpc(
       request.configurableAccountSimulation,
@@ -301,7 +307,9 @@ export function toRpc(request: toRpc.Input): Rpc {
     request_rpc.keyType =
       request.keyType === 'configurable'
         ? 'configurableAccount'
-        : request.keyType
+        : request.keyType === 'slhDsa128'
+          ? 'slhDsa128s'
+          : request.keyType
   if (typeof request.keyAuthorizationSimulation !== 'undefined')
     request_rpc.keyAuthorizationSimulation = AccountSimulation.toRpc(
       request.keyAuthorizationSimulation,

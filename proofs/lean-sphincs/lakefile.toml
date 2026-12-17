@@ -1,0 +1,16 @@
+name = "lean-sphincs-oracle"
+version = "0.1.0"
+defaultTargets = ["oracle"]
+
+# The leanSPHINCS specification and its proofs. They need Mathlib and VCVio,
+# which `proofs/lean` does not allow, so the oracle is its own package.
+[[require]]
+name = "leansphincs"
+git = "https://github.com/ethereum/lean-sphincs"
+rev = "28e21de4740a7028094fc8ceb29faa6fbd8fcdd3"
+subDir = "formal"
+
+# Runs `Scheme/Spec.lean` over Keccak-f[1600]: keygen, sign and verify.
+[[lean_exe]]
+name = "oracle"
+root = "Oracle.Main"

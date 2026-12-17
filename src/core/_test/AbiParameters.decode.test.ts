@@ -1719,32 +1719,17 @@ test('zst', () => {
   expect(() =>
     AbiParameters.decode([{ type: 'uint256[0][]' }], payload),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: (uint256[0][])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
   expect(() =>
     AbiParameters.decode([{ type: 'uint256[0][]' }], payload),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: (uint256[0][])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
   expect(() =>
     AbiParameters.decode([{ type: 'tuple[]', components: [] }], payload),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: (()[])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
   expect(() =>
     AbiParameters.decode(
@@ -1752,12 +1737,7 @@ test('zst', () => {
       payload,
     ),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: ((())[])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
   expect(() =>
     AbiParameters.decode(
@@ -1765,12 +1745,7 @@ test('zst', () => {
       payload,
     ),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: ((uint32[0])[])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
   expect(() =>
     AbiParameters.decode(
@@ -1783,12 +1758,7 @@ test('zst', () => {
       payload,
     ),
   ).toThrowErrorMatchingInlineSnapshot(
-    `
-    [AbiParameters.DataSizeTooSmallError: Data size of 64 bytes is too small for given parameters.
-
-    Params: (((uint32[0]))[])
-    Data:   0x000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000FFFFFFFF (64 bytes)]
-  `,
+    `[Cursor.RecursiveReadLimitExceededError: Recursive read limit of \`8192\` exceeded (recursive read count: \`8193\`).]`,
   )
 })
 
@@ -2029,6 +1999,36 @@ describe('zero-width types', () => {
       {
         parameters: [{ type: 'tuple', components: [{ type: 'string[0]' }] }],
         values: [[[]]],
+      },
+    ] as const
+    for (const { parameters, values } of cases) {
+      expect(
+        AbiParameters.decode(
+          parameters,
+          AbiParameters.encode(parameters, values as never),
+        ),
+      ).toEqual(values)
+    }
+  })
+
+  test('zero-width elements at the end of the data', () => {
+    const cases = [
+      {
+        parameters: [{ type: 'uint256[0][]' }],
+        values: [[[], []]],
+      },
+      {
+        parameters: [{ type: 'tuple[]', components: [{ type: 'uint256[0]' }] }],
+        values: [[[[]], [[]]]],
+      },
+      {
+        parameters: [
+          {
+            type: 'tuple',
+            components: [{ type: 'string[0]' }, { type: 'uint256[0]' }],
+          },
+        ],
+        values: [[[], []]],
       },
     ] as const
     for (const { parameters, values } of cases) {

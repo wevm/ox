@@ -2,9 +2,11 @@ import { runInNewContext } from 'node:vm'
 import { afterAll, beforeAll, describe, expect, test, vi } from 'vp/test'
 import * as Base64 from '../../core/Base64.js'
 import * as Bytes from '../../core/Bytes.js'
+import * as Cbor from '../../core/Cbor.js'
 import * as Hash from '../../core/Hash.js'
 import * as Hex from '../../core/Hex.js'
 import * as P256 from '../../core/P256.js'
+import * as PublicKey from '../../core/PublicKey.js'
 import * as Signature from '../../core/Signature.js'
 import {
   Authentication,
@@ -160,11 +162,9 @@ describe('create', () => {
         },
         name: 'Foo',
       }),
-    ).rejects.toMatchInlineSnapshot(`
-      [Registration.CreateFailedError: Failed to create credential.
-
-      Details: Failed to create credential.]
-    `)
+    ).rejects.toMatchInlineSnapshot(
+      `[Registration.CreateFailedError: Failed to create credential.]`,
+    )
   })
 
   test('error: thrown', async () => {
@@ -180,6 +180,79 @@ describe('create', () => {
 
       Details: foo]
     `)
+  })
+
+  describe('behavior: public key from authenticator data', () => {
+    const publicKey = PublicKey.from({
+      prefix: 4,
+      x: '0xab891400140fc4f8e941ce0ff90e419de9470acaca613bbd717a4775435031a7',
+      y: '0xd884318e919fd3b3e5a631d866d8a380b44063e70f0c381ee16e0652f7f97554',
+    })
+
+    function attestationObject(
+      options: { extensions?: boolean | undefined } = {},
+    ) {
+      const authData = Authenticator.getAuthenticatorData({
+        credential: { id: Bytes.fromString('credential'), publicKey },
+        // UP + UV + AT, and ED when extension data follows the COSE key.
+        flag: options.extensions ? 0xc5 : 0x45,
+        rpId: 'example.com',
+      })
+      return Bytes.fromHex(
+        Authenticator.getAttestationObject({
+          authData: options.extensions
+            ? Hex.concat(authData, Cbor.encode({ 'hmac-secret': true }))
+            : authData,
+        }),
+      )
+    }
+
+    function create(
+      getPublicKey: () => unknown,
+      attestation = attestationObject(),
+    ) {
+      return Registration.create({
+        createFn() {
+          return Promise.resolve({
+            id: 'credential',
+            response: { attestationObject: attestation, getPublicKey },
+          } as any)
+        },
+        name: 'Foo',
+      })
+    }
+
+    test('getPublicKey returns null', async () => {
+      const credential = await create(() => null)
+      expect(credential.publicKey).toEqual(publicKey)
+    })
+
+    test('getPublicKey returns an unexpected SPKI layout', async () => {
+      const credential = await create(() => new Uint8Array(10).buffer)
+      expect(credential.publicKey).toEqual(publicKey)
+    })
+
+    test('extension data follows the COSE key', async () => {
+      const credential = await create(
+        () => null,
+        attestationObject({ extensions: true }),
+      )
+      expect(credential.publicKey).toEqual(publicKey)
+    })
+
+    test('error: no attested credential data', async () => {
+      const authData = Authenticator.getAuthenticatorData({
+        rpId: 'example.com',
+      })
+      await expect(() =>
+        create(
+          () => null,
+          Bytes.fromHex(Authenticator.getAttestationObject({ authData })),
+        ),
+      ).rejects.toMatchInlineSnapshot(
+        `[Registration.CreateFailedError: Failed to create credential.]`,
+      )
+    })
   })
 
   test('behavior: firefox workaround', async () => {

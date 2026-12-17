@@ -561,7 +561,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize('0xdeadbeef'),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), or 0x05 (Configurable)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xde. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xdeadbeef]
       `,
@@ -809,7 +809,7 @@ describe('deserialize', () => {
         SignatureEnvelope.deserialize(unknownType),
       ).toThrowErrorMatchingInlineSnapshot(
         `
-        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), or 0x05 (Configurable)
+        [SignatureEnvelope.InvalidSerializedError: Unable to deserialize signature envelope: Unknown signature type identifier: 0xff. Expected 0x01 (P256), 0x02 (WebAuthn), 0x03 (Keychain V1), 0x04 (Keychain V2), 0x05 (Configurable), or 0x06 (SLH-DSA-128s)
 
         Serialized: 0xff000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000]
       `,
@@ -1356,6 +1356,20 @@ describe('getType', () => {
     test('behavior: infers type from properties', () => {
       const { type: _, ...signatureWithoutType } = signature_p256
       expect(SignatureEnvelope.getType(signatureWithoutType)).toBe('p256')
+    })
+  })
+
+  describe('slhDsa', () => {
+    test('behavior: infers slhDsa128 from publicKey and signature sizes', () => {
+      const untagged = {
+        publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
+        signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
+      }
+      expect(SignatureEnvelope.getType(untagged)).toBe('slhDsa128')
+      expect(SignatureEnvelope.from(untagged)).toEqual({
+        ...untagged,
+        type: 'slhDsa128',
+      })
     })
   })
 
@@ -2380,6 +2394,28 @@ describe('verify', () => {
   })
 
   describe('webAuthn', () => {
+    test('behavior: verifies assertion without user verification', () => {
+      // Tempo accepts assertions with the UP flag only (no UV).
+      const privateKey = P256.randomPrivateKey()
+      const publicKey = P256.getPublicKey({ privateKey })
+      const payload = '0xdeadbeef' as const
+      const { metadata, payload: signPayload } = WebAuthnP256.getSignPayload({
+        challenge: payload,
+        flag: 0x01,
+        origin: 'http://localhost',
+        rpId: 'localhost',
+      })
+      const signature = SignatureEnvelope.from({
+        metadata,
+        publicKey,
+        signature: P256.sign({ hash: true, payload: signPayload, privateKey }),
+      })
+
+      expect(SignatureEnvelope.verify(signature, { payload, publicKey })).toBe(
+        true,
+      )
+    })
+
     test('behavior: returns false for mismatched publicKey', () => {
       const wrongPrivateKey = P256.randomPrivateKey()
       const wrongPublicKey = P256.getPublicKey({ privateKey: wrongPrivateKey })
@@ -3125,7 +3161,12 @@ describe('roundtrip: toRpc <-> fromRpc', () => {
 
 describe('types', () => {
   test('behavior: contains all signature types', () => {
-    expect(SignatureEnvelope.types).toEqual(['secp256k1', 'p256', 'webAuthn'])
+    expect(SignatureEnvelope.types).toEqual([
+      'secp256k1',
+      'p256',
+      'webAuthn',
+      'slhDsa128',
+    ])
   })
 })
 
@@ -3517,4 +3558,63 @@ describe('configurable vectors', () => {
     expect(Hex.size(serialized)).toBe(65)
     expect(SignatureEnvelope.deserialize(serialized).type).toBe('secp256k1')
   })
+})
+
+test('normalizes owner approvals inside a keychain without changing the signer', () => {
+  const high = SignatureEnvelope.from({
+    r: Hex.fromNumber(1, { size: 32 }),
+    s: '0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364140',
+    yParity: 0,
+  })
+  const account = '0x1111111111111111111111111111111111111111'
+  const input: SignatureEnvelope.Keychain = {
+    inner: {
+      account,
+      config: {
+        owners: [{ owner: account, weight: 1 }],
+        salt: Hex.padLeft('0x00', 32),
+        threshold: 1,
+        version: 0n,
+      },
+      signatures: [high],
+      type: 'configurable',
+    },
+    type: 'keychain',
+    userAddress: account,
+  }
+  const output = SignatureEnvelope.toLowS(input)
+  expect(SignatureEnvelope.isLowS(input)).toBe(false)
+  expect(SignatureEnvelope.isLowS(output)).toBe(true)
+  if (output.inner.type !== 'configurable')
+    throw new Error('Expected configurable')
+  expect(output.inner.signatures[0]?.signature).toEqual({
+    r: Hex.fromNumber(1, { size: 32 }),
+    s: Hex.fromNumber(1, { size: 32 }),
+    yParity: 1,
+  })
+  expect(SignatureEnvelope.toLowS(output)).toBe(output)
+})
+
+test('normalizes P256 and WebAuthn with the P256 order', () => {
+  const signature = {
+    r: Hex.fromNumber(1, { size: 32 }),
+    s: '0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632550',
+  } as const
+  for (const envelope of [
+    { prehash: true, publicKey, signature, type: 'p256' },
+    {
+      metadata: { authenticatorData: '0x', clientDataJSON: '{}' },
+      publicKey,
+      signature,
+      type: 'webAuthn',
+    },
+  ] as const) {
+    expect(SignatureEnvelope.toLowS(envelope)).toEqual({
+      ...envelope,
+      signature: {
+        r: Hex.fromNumber(1, { size: 32 }),
+        s: Hex.fromNumber(1, { size: 32 }),
+      },
+    })
+  }
 })

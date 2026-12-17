@@ -554,15 +554,21 @@ export function normalizeSignature(signature: string): string {
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
 
-  // `uint` and `int` are aliases of `uint256` and `int256`, the canonical
-  // types that signatures and selectors use.
-  return result.replace(/[(,]u?int(?=[),[])/g, '$&256')
+  // `tuple(...)` is the same type as `(...)`, and `uint` and `int` are aliases
+  // of `uint256` and `int256`: signatures and selectors use the canonical types.
+  return result.replace(tupleKeywordRegex, '$1').replace(intAliasRegex, '$&256')
 }
 
 /** @internal */
 export declare namespace normalizeSignature {
   export type ErrorType = Errors.BaseError | Errors.GlobalErrorType
 }
+
+/** A `tuple` keyword before a parenthesized parameter list. */
+const tupleKeywordRegex = /([(,])tuple(?=\()/g
+
+/** A `uint` or `int` parameter type, an alias of `uint256` or `int256`. */
+const intAliasRegex = /[(,]u?int(?=[),[])/g
 
 /**
  * `(u)int<M>` regex: (un)signed integer type of `M` bits, `0 < M <= 256`,

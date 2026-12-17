@@ -66,8 +66,9 @@ export type Type = typeof type
  * @param envelope - The transaction envelope to assert.
  */
 export function assert(envelope: PartialBy<TxEnvelopeLegacy, 'type'>) {
-  const { chainId, gasPrice, to } = envelope
+  const { chainId, gasPrice, to, value } = envelope
   if (to) Address.assert(to, { strict: false })
+  Tx.assertValue(value)
   if (
     typeof chainId !== 'undefined' &&
     (!Number.isSafeInteger(chainId) || chainId <= 0)
@@ -80,6 +81,7 @@ export function assert(envelope: PartialBy<TxEnvelopeLegacy, 'type'>) {
 export declare namespace assert {
   type ErrorType =
     | Address.assert.ErrorType
+    | Hex.IntegerOutOfRangeError
     | TransactionEnvelope.InvalidChainIdError
     | TransactionEnvelope.GasPriceTooHighError
     | Errors.GlobalErrorType
@@ -149,8 +151,8 @@ export function deserialize(serialized: Hex.Hex): Compute<TxEnvelopeLegacy> {
   if (gas_ !== undefined) transaction.gas = gas_
   const data_ = Tx.bytesToHexOrUndefined(data)
   if (data_) transaction.data = data_
-  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce)
-  const value_ = Tx.bytesToBigIntOrUndefined(value)
+  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce, 32)
+  const value_ = Tx.bytesToBigIntOrUndefined(value, 32)
   if (value_ !== undefined) transaction.value = value_
   // `gasPrice`, `r` and `s` are bounded by byte length, so that an oversized
   // value is rejected before it is converted.

@@ -213,6 +213,58 @@ describe('verify', () => {
       }
     }
   })
+
+  test('behavior: rejects high-s written without its trailing zero bytes', async () => {
+    // A high-s ending in zero bytes, written without them, reads as a small
+    // value. It must still be encoded big-endian (left-padded), not padded
+    // back out to the original high-s.
+    const N =
+      0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n
+    for (let i = 0; i < 4096; i++) {
+      const payload = Hex.random(32)
+      const { r, s } = await WebCryptoP256.sign({ payload, privateKey })
+      const high = N - BigInt(s)
+      if (high & 0xffn) continue
+      const stripped = Hex.padLeft(Hex.fromNumber(high), 32).replace(
+        /(00)+$/,
+        '',
+      ) as Hex.Hex
+      expect(
+        await WebCryptoP256.verify({
+          payload,
+          publicKey,
+          signature: { r, s: stripped },
+        }),
+      ).toBe(false)
+      expect(
+        await WebCryptoP256.verify({
+          lowS: false,
+          payload,
+          publicKey,
+          signature: { r, s: stripped },
+        }),
+      ).toBe(false)
+      return
+    }
+    throw new Error('no high-s ending in a zero byte found')
+  })
+
+  test('behavior: verifies r/s without leading zero bytes', async () => {
+    for (let i = 0; i < 4096; i++) {
+      const payload = Hex.random(32)
+      const { r, s } = await WebCryptoP256.sign({ payload, privateKey })
+      if (!r.startsWith('0x00')) continue
+      expect(
+        await WebCryptoP256.verify({
+          payload,
+          publicKey,
+          signature: { r: Hex.fromNumber(BigInt(r)), s },
+        }),
+      ).toBe(true)
+      return
+    }
+    throw new Error('no r with a leading zero byte found')
+  })
 })
 
 test('exports', () => {

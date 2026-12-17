@@ -55,7 +55,7 @@ export declare namespace labelhash {
  * @returns ENS namehash.
  */
 export function namehash(name: string) {
-  let result = new Uint8Array(32).fill(0)
+  let result: Bytes.Bytes = new Uint8Array(32).fill(0)
   if (!name) return Hex.fromBytes(result)
 
   const labels = name.split('.')

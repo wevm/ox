@@ -43,15 +43,15 @@ export type PrfValues<serialized extends boolean = false> = {
   /** First PRF input or output. */
   first: serialized extends true ? string : BufferSource
   /** Optional second PRF input or output. */
-  second?: (serialized extends true ? string : BufferSource) | undefined
+  second?: serialized extends true ? string : BufferSource
 }
 
 /** Inputs for the WebAuthn PRF extension. */
 export type PrfExtension<serialized extends boolean = false> = {
   /** PRF inputs for the selected credential. */
-  eval?: PrfValues<serialized> | undefined
+  eval?: PrfValues<serialized>
   /** PRF inputs keyed by base64url-encoded credential ID. */
-  evalByCredential?: Record<string, PrfValues<serialized>> | undefined
+  evalByCredential?: Record<string, PrfValues<serialized>>
 }
 
 /** Outputs from the WebAuthn PRF extension. */
@@ -69,7 +69,7 @@ export interface AuthenticationExtensionsClientInputs<
   credProps?: boolean
   hmacCreateSecret?: boolean
   minPinLength?: boolean
-  prf?: PrfExtension<serialized> | undefined
+  prf?: PrfExtension<serialized>
   largeBlob?: LargeBlobSupport
 }
 

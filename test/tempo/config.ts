@@ -16,13 +16,13 @@ import { rpcUrl } from './prool.js'
 
 export const nodeEnv = import.meta.env.VITE_TEMPO_ENV || 'localnet'
 
-export const chain = (() => {
+export const chain: Chain = (() => {
   if (nodeEnv === 'devnet') return tempoDevnet
   if (nodeEnv === 'testnet') return tempoModerato
   return tempoLocalnet
 })()
 
-export const client = createClient({
+export const client: Client<Transport, Chain> = createClient({
   chain,
   pollingInterval: 100,
   transport: http(rpcUrl, {

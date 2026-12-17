@@ -1,6 +1,7 @@
 import {
   Frame,
   FrameSignature,
+  Rlp,
   TransactionEnvelope,
   TxEnvelopeEip1559,
   TxEnvelopeEip2930,
@@ -71,7 +72,7 @@ const eip8141 = TxEnvelopeEip8141.from({
   sender: '0x1111111111111111111111111111111111111111',
 })
 const serialized8141 =
-  '0x06e70180941111111111111111111111111111111111111111c9c8808080c280808080c0c3808080c0'
+  '0x06e701c080941111111111111111111111111111111111111111c9c8808080c280808080c0c28080c0'
 
 test('exports', () => {
   expect(Object.keys(TransactionEnvelope)).toMatchInlineSnapshot(`
@@ -93,6 +94,7 @@ test('exports', () => {
       "InvalidSerializedError",
       "InvalidSerializedTypeError",
       "InvalidTypeError",
+      "MissingToError",
       "TipAboveFeeCapError",
     ]
   `)
@@ -277,6 +279,26 @@ describe('deserialize', () => {
       TxEnvelopeEip1559.deserialize(serialized),
     )
   })
+  test('behavior: rejects non-canonical integer fields', () => {
+    // `nonce` is written `0x0001`: re-serializing would write `0x01`, so the
+    // hash would not be the hash of the input.
+    const serialized = `0x02${Rlp.fromHex([
+      '0x01', // chainId
+      '0x0001', // nonce
+      '0x01', // maxPriorityFeePerGas
+      '0x01', // maxFeePerGas
+      '0x5208', // gas
+      '0x', // to
+      '0x', // value
+      '0x', // data
+      [], // accessList
+    ]).slice(2)}` as const
+    expect(() =>
+      TransactionEnvelope.deserialize(serialized),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Rlp.NonCanonicalError: RLP payload is not canonically encoded: integer \`0x0001\` has a leading zero byte.]`,
+    )
+  })
 })
 
 describe('from', () => {
@@ -332,7 +354,7 @@ describe('getSignPayload', () => {
       ],
     })
     expect(TransactionEnvelope.getSignPayload(envelope)).toBe(
-      '0x85ec4544ddb227c5425add4b606f71ddfc0852100d14066d0061a1b092bad6d3',
+      '0x47c15f093b1b40e00fbcb5a5371b31e7f60573c47945fc324974db36ccc8b44b',
     )
     expect(TransactionEnvelope.hash(envelope, { presign: true })).toBe(
       TransactionEnvelope.getSignPayload(envelope),
@@ -350,7 +372,7 @@ describe('getSignPayload', () => {
 describe('hash', () => {
   test('eip8141 without outer signature fields', () => {
     expect(TransactionEnvelope.hash(eip8141)).toBe(
-      '0xa795b6de44696d46c096aaa3d6401d6eaa21b9b639408c82be7e9e60358e4387',
+      '0xc40fc88afc4c1a6f9e625a46bccc3d6224a1ce9a0e87eca8fd8c374f6aff9a91',
     )
   })
 
@@ -364,6 +386,31 @@ describe('hash', () => {
 describe('serialize', () => {
   test('eip8141', () => {
     expect(TransactionEnvelope.serialize(eip8141)).toBe(serialized8141)
+  })
+
+  test('behavior: rejects a value above 2^256 - 1', () => {
+    // `deserialize` rejects a 33-byte `value`, so `serialize` must not write one.
+    const errors = [legacy, eip2930, eip1559, eip4844, eip7702].map(
+      (envelope) => {
+        try {
+          return TransactionEnvelope.serialize({
+            ...envelope,
+            value: 2n ** 256n,
+          } as never)
+        } catch (error) {
+          return `${envelope.type}: ${(error as Error).name}`
+        }
+      },
+    )
+    expect(errors).toMatchInlineSnapshot(`
+      [
+        "legacy: Hex.IntegerOutOfRangeError",
+        "eip2930: Hex.IntegerOutOfRangeError",
+        "eip1559: Hex.IntegerOutOfRangeError",
+        "eip4844: Hex.IntegerOutOfRangeError",
+        "eip7702: Hex.IntegerOutOfRangeError",
+      ]
+    `)
   })
 
   test('behavior: routes to the matching concrete serializer', () => {

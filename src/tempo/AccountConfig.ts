@@ -5,8 +5,17 @@ import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
 import type { Compute } from '../core/internal/types.js'
 
-/** Maximum encoded byte length for one primitive owner approval. */
+/** Maximum encoded byte length for one classical primitive owner approval. */
 export const maxOwnerSignatureBytes = 2049
+
+/** Encoded byte length of an SLH-DSA-SHAKE-128s (`0x06`) signature envelope (TIP-1190). */
+export const slhDsa128SignatureBytes = 7889
+
+/** Maximum `0x76` wire byte length for transactions carrying SLH-DSA signatures (TIP-1190). */
+export const maxSlhDsaTxWireBytes = 262_144
+
+/** Maximum `signature` byte length accepted by `ISignatureVerifier.verifyConfigurableAccount` for TIP-1190. */
+export const maxVerifierConfigSignatureBytes = 131_072
 
 /** Maximum number of owners allowed in an account config. */
 export const maxOwners = 48
@@ -155,7 +164,9 @@ export function assert<
       throw new InvalidConfigError({ reason: 'owner weight cannot be zero' })
 
     const current = Hex.toBigInt(owner.owner)
-    if (typeof previous !== 'undefined' && previous >= current)
+    if (typeof previous !== 'undefined' && previous === current)
+      throw new InvalidConfigError({ reason: 'duplicate owner' })
+    if (typeof previous !== 'undefined' && previous > current)
       throw new InvalidConfigError({
         reason: 'owners must be strictly ascending',
       })
@@ -531,7 +542,7 @@ export declare namespace getCommitment {
 }
 
 /**
- * Computes the digest a configurable account owner approves (signs).
+ * Computes the digest a classical configurable account owner approves (signs).
  *
  * `keccak256("tempo:configurable-account:signature" || inner_digest || account || uint64be(version))`,
  * where `inner_digest` is the transaction sign payload

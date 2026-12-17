@@ -10,8 +10,9 @@ import * as SignatureEnvelope from './SignatureEnvelope.js'
 /**
  * Root type for a Tempo Authorization.
  *
- * Tempo extends EIP-7702 to support secp256k1, P256, and WebAuthn signature types,
- * enabling passkey-based account delegation.
+ * Tempo extends EIP-7702 to support secp256k1, P256, WebAuthn, and SLH-DSA-SHAKE-128s
+ * ([TIP-1190](https://tips.sh/1190)) signature types, enabling passkey-based and post-quantum
+ * account delegation.
  *
  * [Tempo Authorization Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#tempo-authorization-list)
  */

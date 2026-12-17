@@ -71,4 +71,27 @@ describe('AuthorizationTempo', () => {
         .success,
     ).toBe(false)
   })
+
+  test('accepts direct SLH-DSA-SHAKE-128s (0x06) signatures', () => {
+    const domainAuth = core_AuthorizationTempo.from(
+      { address: signedRpc.address, chainId: 1, nonce: 42n },
+      {
+        signature: {
+          publicKey: `0x${'11'.repeat(32)}`,
+          signature: `0x${'22'.repeat(7856)}`,
+          type: 'slhDsa128',
+        },
+      },
+    )
+    const rpcAuth = core_AuthorizationTempo.toRpc(domainAuth)
+    expect(rpcAuth.signature).toMatchObject({ type: 'slhDsa128s' })
+
+    expect(z.decode(z_AuthorizationTempo.Signed, rpcAuth)).toEqual(domainAuth)
+    expect(z.encode(z_AuthorizationTempo.Signed, domainAuth)).toEqual(rpcAuth)
+    expect(z.encode(z_AuthorizationTempo.SignedToRpc, domainAuth)).toEqual(
+      rpcAuth,
+    )
+    expect(z.parse(z_AuthorizationTempo.Rpc, rpcAuth)).toEqual(rpcAuth)
+    expect(z.parse(z_AuthorizationTempo.Domain, domainAuth)).toEqual(domainAuth)
+  })
 })

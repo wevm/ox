@@ -2,6 +2,7 @@
   "compilerOptions": {
     "module": "nodenext",
     "moduleResolution": "nodenext",
+    "customConditions": ["src"],
     "strict": true
   },
   "files": [],

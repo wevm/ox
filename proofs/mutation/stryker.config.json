@@ -1,0 +1,14 @@
+{
+  "$schema": "https://raw.githubusercontent.com/stryker-mutator/stryker-js/master/packages/core/schema/stryker-schema.json",
+  "commandRunner": {
+    "command": "SKIP_GLOBAL_SETUP=1 pnpm exec vp test --config proofs/mutation/vite.config.ts --run --bail=1 --retry=0"
+  },
+  "concurrency": 3,
+  "coverageAnalysis": "off",
+  "jsonReporter": { "fileName": "proofs/mutation/reports/mutation.json" },
+  "mutate": ["src/core/Rlp.ts"],
+  "reporters": ["clear-text", "progress-append-only", "json"],
+  "tempDirName": ".stryker-tmp",
+  "testRunner": "command",
+  "timeoutMS": 60000
+}

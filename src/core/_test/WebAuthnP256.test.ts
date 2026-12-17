@@ -149,11 +149,9 @@ describe('createCredential', () => {
         },
         name: 'Foo',
       }),
-    ).rejects.toMatchInlineSnapshot(`
-      [Registration.CreateFailedError: Failed to create credential.
-
-      Details: Failed to create credential.]
-    `)
+    ).rejects.toMatchInlineSnapshot(
+      `[Registration.CreateFailedError: Failed to create credential.]`,
+    )
   })
 
   test('error: thrown', async () => {

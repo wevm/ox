@@ -51,6 +51,8 @@ export type TransactionRequest<
   gasPrice?: bigintType | undefined
   /** @alias `data` – added for TransactionEnvelope - Transaction compatibility. */
   input?: Hex.Hex | undefined
+  /** Maximum total fee, in wei, across execution, state, and blob gas for EIP-8141 transactions. */
+  maxFee?: bigintType | undefined
   /** Maximum total fee per gas sender is willing to pay for blob gas (in wei). */
   maxFeePerBlobGas?: bigintType | undefined
   /** Total fee per gas in wei (gasPrice/baseFeePerGas + maxPriorityFeePerGas). */
@@ -59,7 +61,7 @@ export type TransactionRequest<
   maxPriorityFeePerGas?: bigintType | undefined
   /** Unique number identifying this transaction */
   nonce?: bigintType | undefined
-  /** EIP-8250 nonce domains. `nonce` is their shared sequence; omitted keys preserve EIP-8141 encoding. */
+  /** EIP-8250 nonce domains. `nonce` is their shared sequence; `[]` selects the legacy account nonce, and omitted keys preserve EIP-8141 encoding. */
   nonceKeys?: readonly bigintType[] | undefined
   /** Frame signature entries for EIP-8141 transactions. */
   signatures?: readonly signature[] | undefined
@@ -121,6 +123,8 @@ export function fromRpc(request: Rpc): TransactionRequest {
     request_.gas = Hex.toBigInt(request.gas)
   if (typeof request.gasPrice !== 'undefined')
     request_.gasPrice = Hex.toBigInt(request.gasPrice)
+  if (typeof request.maxFee !== 'undefined')
+    request_.maxFee = Hex.toBigInt(request.maxFee)
   if (typeof request.maxFeePerBlobGas !== 'undefined')
     request_.maxFeePerBlobGas = Hex.toBigInt(request.maxFeePerBlobGas)
   if (typeof request.maxFeePerGas !== 'undefined')
@@ -226,6 +230,8 @@ export function toRpc(request: toRpc.Input): Rpc {
     request_rpc.gas = Quantity.fromNumberish(request.gas)
   if (typeof request.gasPrice !== 'undefined')
     request_rpc.gasPrice = Quantity.fromNumberish(request.gasPrice)
+  if (typeof request.maxFee !== 'undefined')
+    request_rpc.maxFee = Quantity.fromNumberish(request.maxFee)
   if (typeof request.maxFeePerBlobGas !== 'undefined')
     request_rpc.maxFeePerBlobGas = Quantity.fromNumberish(
       request.maxFeePerBlobGas,
@@ -407,8 +413,7 @@ export function toEnvelope(
           : {}),
         chainId: request.chainId,
         frames: request.frames,
-        maxFeePerBlobGas: request.maxFeePerBlobGas,
-        maxFeePerGas: request.maxFeePerGas,
+        maxFee: request.maxFee,
         maxPriorityFeePerGas: request.maxPriorityFeePerGas,
         nonce: request.nonce,
         ...(request.nonceKeys !== undefined

@@ -1,0 +1,549 @@
+import { ml_dsa87 } from '@noble/post-quantum/ml-dsa.js'
+import * as Bytes from './Bytes.js'
+import * as Errors from './Errors.js'
+import * as Hash from './Hash.js'
+import * as Hex from './Hex.js'
+import * as Entropy from './internal/entropy.js'
+import * as keyDerivation from './internal/keyDerivation.js'
+import * as engine from './internal/mlDsa87.js'
+import * as mnemonic_ from './internal/mnemonic.js'
+
+/** Re-export of noble/post-quantum ML-DSA-87 utilities. */
+export const noble = ml_dsa87
+
+/** Size of an ML-DSA-87 private key (seed) in bytes. */
+export const privateKeySize = 32
+
+/** Size of an ML-DSA-87 public key in bytes. */
+export const publicKeySize = 2592
+
+/** Size of an ML-DSA-87 signature in bytes. */
+export const signatureSize = 4627
+
+/**
+ * Creates a new ML-DSA-87 key pair consisting of a private key and its
+ * corresponding public key.
+ *
+ * The private key is the 32-byte seed (`ξ`) from FIPS 204 key generation —
+ * the canonical interchange form of an ML-DSA private key. The 2,592-byte
+ * public key is deterministically expanded from it.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * ```
+ *
+ * @param options - The options to generate the key pair.
+ * @returns The generated key pair containing both private and public keys.
+ */
+export function createKeyPair<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  options: createKeyPair.Options<as> = {},
+): createKeyPair.ReturnType<as> {
+  const { as = 'Hex' } = options
+  const privateKey = randomPrivateKey({ as })
+  const publicKey = getPublicKey({ privateKey, as })
+
+  return {
+    privateKey: privateKey as never,
+    publicKey: publicKey as never,
+  }
+}
+
+export declare namespace createKeyPair {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned private and public keys.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    privateKey: { Bytes: Bytes.Bytes; Hex: Hex.Hex }[as]
+    publicKey: { Bytes: Bytes.Bytes; Hex: Hex.Hex }[as]
+  }
+
+  type ErrorType =
+    | randomPrivateKey.ErrorType
+    | getPublicKey.ErrorType
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Derives an ML-DSA-87 private key from a 32-byte WebAuthn PRF output.
+ *
+ * The permanent derivation contract uses the PRF output as the HMAC-SHA256
+ * key. The HMAC message uses the `ox.mldsa87.fromPrf.v1` domain followed by a
+ * 32-bit big-endian counter set to zero.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const privateKey = MlDsa87.fromPrf(
+ *   '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
+ * )
+ * ```
+ *
+ * @param value - A 32-byte WebAuthn PRF output.
+ * @param options - Options.
+ * @returns An ML-DSA-87 private key (32-byte seed).
+ */
+export function fromPrf<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  value: Hex.Hex | Bytes.Bytes,
+  options: fromPrf.Options<as> = {},
+): fromPrf.ReturnType<as> {
+  const { as = 'Hex' } = options
+  const bytes = Bytes.from(value)
+  if (bytes.length !== 32) throw new InvalidPrfSizeError({ size: bytes.length })
+
+  const privateKey = Hash.hmac256(
+    bytes,
+    Bytes.concat(fromPrfDomain, Bytes.fromNumber(0, { size: 4 })),
+    { as: 'Bytes' },
+  )
+  if (as === 'Hex') {
+    const value = Hex.fromBytes(privateKey)
+    privateKey.fill(0)
+    return value as never
+  }
+  return privateKey as never
+}
+
+export declare namespace fromPrf {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned private key.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    Bytes: Bytes.Bytes
+    Hex: Hex.Hex
+  }[as]
+
+  type ErrorType =
+    | Bytes.concat.ErrorType
+    | Bytes.from.ErrorType
+    | Bytes.fromNumber.ErrorType
+    | Hash.hmac256.ErrorType
+    | Hex.fromBytes.ErrorType
+    | InvalidPrfSizeError
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Derives an ML-DSA-87 private key from a BIP-39 mnemonic.
+ *
+ * This is equivalent to passing `Mnemonic.toSeed(mnemonic, { passphrase })`
+ * to {@link ox#MlDsa87.fromSeed}.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const privateKey = MlDsa87.fromMnemonic(
+ *   'test test test test test test test test test test test junk'
+ * )
+ * ```
+ *
+ * @param mnemonic - BIP-39 mnemonic phrase.
+ * @param options - Options.
+ * @returns An ML-DSA-87 private key (32-byte seed).
+ */
+export function fromMnemonic<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  mnemonic: string,
+  options: fromMnemonic.Options<as> = {},
+): fromMnemonic.ReturnType<as> {
+  const { passphrase } = options
+  const seed = mnemonic_.toSeed(mnemonic, passphrase)
+  try {
+    return fromSeed(seed, options)
+  } finally {
+    seed.fill(0)
+  }
+}
+
+export declare namespace fromMnemonic {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned private key.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+    /** Optional BIP-39 passphrase. */
+    passphrase?: string | undefined
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = fromSeed.ReturnType<as>
+
+  type ErrorType = fromSeed.ErrorType
+}
+
+/**
+ * Derives an ML-DSA-87 private key from a seed.
+ *
+ * The seed must contain at least 32 bytes of cryptographically strong key
+ * material. Do not pass a password directly; use a password KDF first.
+ *
+ * The permanent derivation contract uses the seed as the HMAC-SHA256
+ * key. The HMAC message uses the `ox.mldsa87.fromSeed.v1` domain followed by a
+ * 32-bit big-endian counter set to zero.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const privateKey = MlDsa87.fromSeed(
+ *   '0x000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f'
+ * )
+ * ```
+ *
+ * @param seed - Seed containing at least 32 bytes of cryptographically strong key material.
+ * @param options - Options.
+ * @returns An ML-DSA-87 private key (32-byte seed).
+ */
+export function fromSeed<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  seed: Hex.Hex | Bytes.Bytes,
+  options: fromSeed.Options<as> = {},
+): fromSeed.ReturnType<as> {
+  const { as = 'Hex' } = options
+  const bytes = Bytes.from(seed)
+  if (bytes.length < 32) throw new InvalidSeedSizeError({ size: bytes.length })
+
+  const privateKey = keyDerivation.derive(bytes, fromSeedDomain)
+  if (as === 'Hex') {
+    const value = Hex.fromBytes(privateKey)
+    privateKey.fill(0)
+    return value as never
+  }
+  return privateKey as never
+}
+
+export declare namespace fromSeed {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned private key.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    Bytes: Bytes.Bytes
+    Hex: Hex.Hex
+  }[as]
+
+  type ErrorType =
+    | Bytes.from.ErrorType
+    | Hex.fromBytes.ErrorType
+    | keyDerivation.derive.ErrorType
+    | InvalidSeedSizeError
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Computes the ML-DSA-87 public key from a provided private key.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const publicKey = MlDsa87.getPublicKey({
+ *   privateKey: '0x...'
+ * })
+ * ```
+ *
+ * @param options - The options to compute the public key.
+ * @returns The computed 2,592-byte public key.
+ */
+export function getPublicKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  options: getPublicKey.Options<as>,
+): getPublicKey.ReturnType<as> {
+  const { as = 'Hex', privateKey } = options
+  const privateKeyBytes = Bytes.from(privateKey)
+  const publicKeyBytes = engine.getPublicKey(privateKeyBytes)
+  if (as === 'Hex') return Hex.fromBytes(publicKeyBytes) as never
+  return publicKeyBytes as never
+}
+
+export declare namespace getPublicKey {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned public key.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+    /**
+     * Private key (32-byte seed) to compute the public key from.
+     */
+    privateKey: Hex.Hex | Bytes.Bytes
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    Bytes: Bytes.Bytes
+    Hex: Hex.Hex
+  }[as]
+
+  type ErrorType =
+    | Bytes.from.ErrorType
+    | Hex.fromBytes.ErrorType
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Generates a random ML-DSA-87 private key (32-byte seed).
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const privateKey = MlDsa87.randomPrivateKey()
+ * ```
+ *
+ * @param options - The options to generate the private key.
+ * @returns The generated private key.
+ */
+export function randomPrivateKey<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  options: randomPrivateKey.Options<as> = {},
+): randomPrivateKey.ReturnType<as> {
+  const { as = 'Hex' } = options
+  const bytes = engine.randomSecretKey()
+  if (as === 'Hex') return Hex.fromBytes(bytes) as never
+  return bytes as never
+}
+
+export declare namespace randomPrivateKey {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned private key.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    Bytes: Bytes.Bytes
+    Hex: Hex.Hex
+  }[as]
+
+  type ErrorType = Hex.fromBytes.ErrorType | Errors.GlobalErrorType
+}
+
+/**
+ * Signs the payload with the provided private key and returns an ML-DSA-87
+ * signature (4,627 bytes).
+ *
+ * Signing is deterministic by default. Set `extraEntropy` to `true` (or to 32
+ * bytes of entropy) for the hedged variant of FIPS 204, which protects against
+ * fault attacks and randomness-reuse pitfalls at the cost of reproducibility.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const signature = MlDsa87.sign({
+ *   // [!code focus]
+ *   payload: '0xdeadbeef', // [!code focus]
+ *   privateKey: '0x...' // [!code focus]
+ * }) // [!code focus]
+ * ```
+ *
+ * @param options - The signing options.
+ * @returns The ML-DSA-87 signature.
+ */
+export function sign<as extends 'Hex' | 'Bytes' = 'Hex'>(
+  options: sign.Options<as>,
+): sign.ReturnType<as> {
+  const {
+    as = 'Hex',
+    extraEntropy = Entropy.extraEntropy,
+    payload,
+    privateKey,
+  } = options
+  const context = toContextBytes(options.context)
+  const signatureBytes = engine.sign(
+    Bytes.from(payload),
+    Bytes.from(privateKey),
+    {
+      context,
+      extraEntropy:
+        typeof extraEntropy === 'boolean'
+          ? extraEntropy
+          : Bytes.from(extraEntropy),
+    },
+  )
+  if (as === 'Hex') return Hex.fromBytes(signatureBytes) as never
+  return signatureBytes as never
+}
+
+export declare namespace sign {
+  type Options<as extends 'Hex' | 'Bytes' = 'Hex'> = {
+    /**
+     * Format of the returned signature.
+     * @default 'Hex'
+     */
+    as?: as | 'Hex' | 'Bytes' | undefined
+    /**
+     * Context string for domain separation, at most 255 bytes.
+     * @default empty
+     */
+    context?: Hex.Hex | Bytes.Bytes | undefined
+    /**
+     * Extra entropy to add to the signing process. Setting to `true` enables
+     * hedged signing with 32 fresh random bytes; 32 bytes may be supplied
+     * directly instead.
+     * @default false
+     */
+    extraEntropy?: boolean | Hex.Hex | Bytes.Bytes | undefined
+    /**
+     * Payload to sign.
+     */
+    payload: Hex.Hex | Bytes.Bytes
+    /**
+     * ML-DSA-87 private key (32-byte seed).
+     */
+    privateKey: Hex.Hex | Bytes.Bytes
+  }
+
+  type ReturnType<as extends 'Hex' | 'Bytes'> = {
+    Bytes: Bytes.Bytes
+    Hex: Hex.Hex
+  }[as]
+
+  type ErrorType =
+    | Bytes.from.ErrorType
+    | Hex.fromBytes.ErrorType
+    | InvalidContextSizeError
+    | Errors.GlobalErrorType
+}
+
+/**
+ * Verifies a payload was signed by the provided public key.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa87 } from 'ox'
+ *
+ * const { privateKey, publicKey } = MlDsa87.createKeyPair()
+ * const signature = MlDsa87.sign({
+ *   payload: '0xdeadbeef',
+ *   privateKey
+ * })
+ *
+ * const verified = MlDsa87.verify({
+ *   // [!code focus]
+ *   publicKey, // [!code focus]
+ *   payload: '0xdeadbeef', // [!code focus]
+ *   signature // [!code focus]
+ * }) // [!code focus]
+ * ```
+ *
+ * @param options - The verification options.
+ * @returns Whether the payload was signed by the provided public key.
+ */
+export function verify(options: verify.Options): boolean {
+  const { payload, publicKey, signature } = options
+  const context = toContextBytes(options.context)
+  const signatureBytes = Bytes.from(signature)
+  if (signatureBytes.length !== signatureSize) return false
+  return engine.verify(
+    signatureBytes,
+    Bytes.from(payload),
+    Bytes.from(publicKey),
+    { context },
+  )
+}
+
+export declare namespace verify {
+  type Options = {
+    /**
+     * Context string for domain separation, at most 255 bytes.
+     * @default empty
+     */
+    context?: Hex.Hex | Bytes.Bytes | undefined
+    /** Payload that was signed. */
+    payload: Hex.Hex | Bytes.Bytes
+    /** Public key that signed the payload. */
+    publicKey: Hex.Hex | Bytes.Bytes
+    /** Signature of the payload. */
+    signature: Hex.Hex | Bytes.Bytes
+  }
+
+  type ErrorType =
+    | Bytes.from.ErrorType
+    | InvalidContextSizeError
+    | Errors.GlobalErrorType
+}
+
+/** Thrown when a context string exceeds the 255-byte FIPS 204 limit. */
+export class InvalidContextSizeError extends Errors.BaseError {
+  override readonly name = 'MlDsa87.InvalidContextSizeError'
+
+  constructor(options: InvalidContextSizeError.Options) {
+    super(`Context must be at most 255 bytes. Received ${options.size} bytes.`)
+  }
+}
+
+export declare namespace InvalidContextSizeError {
+  /** Options for {@link ox#MlDsa87.InvalidContextSizeError}. */
+  type Options = {
+    /** Received context size. */
+    size: number
+  }
+}
+
+/** Thrown when a WebAuthn PRF output is not 32 bytes. */
+export class InvalidPrfSizeError extends Errors.BaseError {
+  override readonly name = 'MlDsa87.InvalidPrfSizeError'
+
+  constructor(options: InvalidPrfSizeError.Options) {
+    super(
+      `PRF output must be exactly 32 bytes. Received ${options.size} bytes.`,
+    )
+  }
+}
+
+export declare namespace InvalidPrfSizeError {
+  /** Options for {@link ox#MlDsa87.InvalidPrfSizeError}. */
+  type Options = {
+    /** Received PRF output size. */
+    size: number
+  }
+}
+
+/** Thrown when a seed contains fewer than 32 bytes. */
+export class InvalidSeedSizeError extends Errors.BaseError {
+  override readonly name = 'MlDsa87.InvalidSeedSizeError'
+
+  constructor(options: InvalidSeedSizeError.Options) {
+    super(
+      `Seed must contain at least 32 bytes. Received ${options.size} bytes.`,
+    )
+  }
+}
+
+export declare namespace InvalidSeedSizeError {
+  /** Options for {@link ox#MlDsa87.InvalidSeedSizeError}. */
+  type Options = {
+    /** Received seed size. */
+    size: number
+  }
+}
+
+function toContextBytes(
+  context: Hex.Hex | Bytes.Bytes | undefined,
+): Bytes.Bytes | undefined {
+  if (context === undefined) return undefined
+  const bytes = Bytes.from(context)
+  if (bytes.length > 255)
+    throw new InvalidContextSizeError({ size: bytes.length })
+  return bytes
+}
+
+const fromPrfDomain = /*#__PURE__*/ Bytes.fromString('ox.mldsa87.fromPrf.v1')
+const fromSeedDomain = /*#__PURE__*/ Bytes.fromString('ox.mldsa87.fromSeed.v1')

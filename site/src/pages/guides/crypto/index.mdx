@@ -11,7 +11,7 @@ import { Card, Cards } from 'vocs'
 The signing curves, hashes, and ciphers Ethereum (and its ecosystem) runs on — audited
 implementations, tree-shakable. Modules such as [`Secp256k1`](/api/Secp256k1),
 [`P256`](/api/P256), and [`Hash`](/api/Hash) expose stateless functions that accept and return
-`Hex` or `Bytes`. Heavy algorithms (BLS12-381, ML-DSA, some hashes) can be backed by pluggable
+`Hex` or `Bytes`. Heavy algorithms (BLS12-381, ML-DSA, SLH-DSA, some hashes) can be backed by pluggable
 [engines](/guides/runtime/engines) such as WASM or native Node.js crypto.
 
 ```ts twoslash
@@ -61,16 +61,16 @@ const signer = Secp256k1.recoverAddress({ payload, signature })
     to="/guides/crypto/hashing"
   />
   <Card
-    icon="lucide:shield-check"
-    title="Post-Quantum Signatures (ML-DSA)"
-    description="Generate keys, sign, and verify with ML-DSA-44 (FIPS 204)."
-    to="/guides/crypto/ml-dsa"
-  />
-  <Card
     icon="lucide:lock"
     title="Work with AES-GCM"
     description="Derive keys from passwords and encrypt arbitrary data."
     to="/guides/crypto/encryption"
+  />
+  <Card
+    icon="lucide:shield-check"
+    title="Work with ML-DSA"
+    description="Generate keys, sign, and verify with lattice-based ML-DSA (FIPS 204)."
+    to="/guides/crypto/ml-dsa"
   />
   <Card
     icon="lucide:fingerprint"
@@ -83,6 +83,12 @@ const signer = Secp256k1.recoverAddress({ payload, signature })
     title="Work with Secp256k1"
     description="Sign, verify, and recover on Ethereum's primary curve."
     to="/guides/crypto/secp256k1"
+  />
+  <Card
+    icon="lucide:shield-check"
+    title="Work with SLH-DSA"
+    description="Generate keys, sign, and verify with hash-based SLH-DSA (FIPS 205)."
+    to="/guides/crypto/slh-dsa"
   />
   <Card
     icon="lucide:globe"

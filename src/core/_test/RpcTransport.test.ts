@@ -350,6 +350,35 @@ describe('fromHttp', () => {
 
     await server.close()
   })
+
+  test('behavior: response id does not match the request id', async () => {
+    const respond = (response: unknown) =>
+      RpcTransport.fromHttp('https://example.com', {
+        fetchFn: async () => new Response(JSON.stringify(response)),
+      })
+
+    await expect(() =>
+      respond({ id: 1, jsonrpc: '2.0', result: '0x1' }).request({
+        method: 'eth_blockNumber',
+      }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(`
+      [RpcTransport.ResponseIdMismatchError: JSON-RPC response \`id\` does not match the request \`id\`.
+
+      Request id: 0
+      Response id: 1]
+    `)
+
+    // JSON-RPC 2.0 §5: `id` is null when the server could not detect it.
+    await expect(() =>
+      respond({
+        error: { code: -32700, message: 'Parse error' },
+        id: null,
+        jsonrpc: '2.0',
+      }).request({ method: 'eth_blockNumber' }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      `[RpcResponse.ParseError: Parse error]`,
+    )
+  })
 })
 
 test('exports', () => {
@@ -358,6 +387,7 @@ test('exports', () => {
       "fromHttp",
       "HttpError",
       "MalformedResponseError",
+      "ResponseIdMismatchError",
     ]
   `)
 })

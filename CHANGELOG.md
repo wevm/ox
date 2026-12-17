@@ -1,5 +1,124 @@
 # ox
 
+## 1.10.5
+
+### Patch Changes
+
+- [#811](https://github.com/wevm/ox/pull/811) [`4f5d70e`](https://github.com/wevm/ox/commit/4f5d70ed5cbf1017eb55b7d9729c06a0dc025868) Thanks [@brendanjryan](https://github.com/brendanjryan)! - Added `SignatureEnvelope.isLowS` and `SignatureEnvelope.toLowS` for Tempo signatures.
+
+- [#825](https://github.com/wevm/ox/pull/825) [`b76cea5`](https://github.com/wevm/ox/commit/b76cea5069ec0a8b185ab2b59f08e241e1c8a490) Thanks [@jxom](https://github.com/jxom)! - Allowed direct SLH-DSA-SHAKE-128s (`0x06`, `slhDsa128`) signatures in `AuthorizationTempo` and its `ox/zod/tempo` schemas, so Tempo `authorizationList` entries signed by a [TIP-1190](https://tips.sh/1190) key now sign, serialize, convert to and from RPC, and verify.
+
+- [#838](https://github.com/wevm/ox/pull/838) [`4188878`](https://github.com/wevm/ox/commit/4188878a26af90590bebd51620c1445ab27ebceb) Thanks [@jxom](https://github.com/jxom)! - Changed `SignatureEnvelope.deriveSlhDsa128Address` to the [TIP-1190](https://tips.sh/1190) derivation the Tempo node now uses, `last20(keccak256(0x06 || keccak256("slh-dsa-shake-128s:address:v1") || pk))`, so every SLH-DSA-SHAKE-128s (`0x06`) address changes.
+
+## 1.10.4
+
+### Patch Changes
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Hardened the experimental `LeanSphincs` engines, which now wipe secret WOTS chain values from the stack, read each seed, payload and signing-key profile once even when another thread writes them, reject non-integer heights in the `ox/node` binding, and keep no shared dispatch state across worker threads.
+
+- [#804](https://github.com/wevm/ox/pull/804) [`676284c`](https://github.com/wevm/ox/commit/676284cabb9364ed770176dd7d670792527e1604) Thanks [@jxom](https://github.com/jxom)! - Removed the experimental `LeanSphincs` slot from `Engine.install` and `Engine.engine` in `ox/wasm`, since it alone needs WASM SIMD, so install it with `LeanSphincs.engine()` instead.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.validateMessage` to return `false` when the message `uri` or a resource is not an RFC 3986 URI, or when `issuedAt` is not a valid date.
+
+- [#800](https://github.com/wevm/ox/pull/800) [`3022494`](https://github.com/wevm/ox/commit/30224941f40bafe41f74069eb35b5cceaa5fe60c) Thanks [@jxom](https://github.com/jxom)! - Fixed `TypedData.assert`, `TypedData.validate`, and the `TypedData` hashing functions to strip array suffixes from a type in time linear in the length of the type.
+
+## 1.10.3
+
+### Patch Changes
+
+- [#797](https://github.com/wevm/ox/pull/797) [`4edcdfa`](https://github.com/wevm/ox/commit/4edcdfa7c431bcc26de9ac480de6d432e4b5cd53) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Aligned EIP-8141 frame transactions with bogota-devnet-2: `Frame.modes.assert` (`3`) adds the EIP-7906 `ASSERT` mode, which must form a trailing suffix and cannot join or follow an atomic batch, and `TxEnvelopeEip8141` always uses the EIP-8250 encoding, so omitted `nonceKeys` encode and decode as `[]` and the seven-field encoding is rejected.
+
+  ```diff
+   const envelope = TxEnvelopeEip8141.from({ chainId, frames, sender })
+  -TxEnvelopeEip8141.serialize(envelope) // [chainId, nonce, sender, …]
+  +TxEnvelopeEip8141.serialize(envelope) // [chainId, [], nonce, sender, …]
+  ```
+
+- [#759](https://github.com/wevm/ox/pull/759) [`b018c11`](https://github.com/wevm/ox/commit/b018c112db84a1f0c15a10e770adb55abda59f50) Thanks [@jxom](https://github.com/jxom)! - Added experimental `LeanSphincs`, the leanSPHINCS post-quantum signature scheme of ethereum/lean-sphincs, with a WASM SIMD engine in `ox/wasm` and a native engine in `ox/node`, checked against its Lean specification and not yet for production use.
+
+## 1.10.2
+
+### Patch Changes
+
+- [#775](https://github.com/wevm/ox/pull/775) [`f1f2d6d`](https://github.com/wevm/ox/commit/f1f2d6db8b0519df1ab78240f2e25f440d7af941) Thanks [@jxom](https://github.com/jxom)! - Added TIP-1190 SLH-DSA-SHAKE-128s (`0x06`) support across `ox/tempo` and `ox/zod/tempo` (signature envelopes that sign each role's 32-byte digest with pure-mode FIPS 205, `configV0` owners, `KeyAuthorization` `slhDsa128` keys sent as `slhDsa128s` over RPC, and `slhDsa128` account simulations).
+
+## 1.10.1
+
+### Patch Changes
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added `MlDsa65` and `MlDsa87` modules for the ML-DSA-65 and ML-DSA-87 parameter sets of FIPS 204, backed by `@noble/post-quantum`.
+
+- [#786](https://github.com/wevm/ox/pull/786) [`9a3b33b`](https://github.com/wevm/ox/commit/9a3b33b81fae94db734e6ec52f2023880b17f2ad) Thanks [@jxom](https://github.com/jxom)! - Added WASM `MlDsa65` and `MlDsa87` engines to `ox/wasm`, backed by mldsa-native, which `Engine.install` from `ox/wasm` now installs.
+
+- [#791](https://github.com/wevm/ox/pull/791) [`e024383`](https://github.com/wevm/ox/commit/e0243834ed244f773b24c594796d1c70e4517258) Thanks [@jxom](https://github.com/jxom)! - Updated `@noble/ciphers`, `@noble/curves` and `@noble/hashes` to 2.5.0 and `@noble/post-quantum` to 0.8.0, and raised the minimum `typescript` peer version to 5.7, which those releases require. `MlDsa44.verify`, `MlDsa65.verify` and `MlDsa87.verify` keep returning `false` for wrong-length signatures, which `@noble/post-quantum` 0.8 now throws on. The WebAuthn PRF input types (`PrfExtension`, `PrfValues`) no longer accept explicit `undefined` on optional properties, so they stay assignable to the DOM's `CredentialCreationOptions` and `CredentialRequestOptions` under `exactOptionalPropertyTypes`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `FastSlhDsa` to `ox/node`, whose `engine()` and `install()` back all four SLH-DSA slots with the optional [fastslhdsa](https://github.com/gakonst/fastslhdsa) peer dependency, with a `threads` option (a count or `'auto'`) for multi-threaded signing.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `node:crypto` implementations of the `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engine slots to `ox/node`, which always sign with fresh randomness and verify pure SLH-DSA in OpenSSL, and which `Engine.install` from `ox/node` installs on Node.js 24.8 and later.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `createSigner` to the SLH-DSA modules: a signer holds one private key, or the seed `fromSeed` derives it from, for repeated signing. With `FastSlhDsa` from `ox/node` installed, a signer checks the key against `PK.root` and builds its multi-threaded signer once instead of on every signature, and a signer from a seed skips the separate check because key generation computes `PK.root` itself.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` modules, backed by `@noble/post-quantum`.
+
+- [#781](https://github.com/wevm/ox/pull/781) [`d7cc71a`](https://github.com/wevm/ox/commit/d7cc71a75ddff5cc4f5b8e0904ecfacca716bc6d) Thanks [@jxom](https://github.com/jxom)! - Added WASM `SlhDsaSha2_128s`, `SlhDsaShake128s`, `SlhDsaSha2_256s`, and `SlhDsaShake256s` engines to `ox/wasm`, backed by slhdsa-c, which `Engine.install` from `ox/wasm` now installs. Payloads over 1 MiB run on Ox's default implementation, since WASM memory never shrinks once grown.
+
+## 1.10.0
+
+### Minor Changes
+
+- [#756](https://github.com/wevm/ox/pull/756) [`0a959b9`](https://github.com/wevm/ox/commit/0a959b9fe6ede66a06208431bba552ab1ad23b2f) Thanks [@jxom](https://github.com/jxom)! - **Breaking:** Updated EIP-8141 frame transactions and EIP-8250 keyed nonces to the current specifications: `TxEnvelopeEip8141` replaces `maxFeePerGas` and `maxFeePerBlobGas` with a total `maxFee` budget (encoded as `fees = [maxFee, maxPriorityFeePerGas]`, and as `maxFee` in RPC, `TransactionRequest`, `Transaction`, and the `ox/zod` schemas), `getSignPayload` commits to the byte length of canonical-payload signatures instead of eliding them, the expiry verifier moved to `0x81413f0cF12e9b6a49B1D0439E081c577D57FfFf`, `nonceKeys: []` selects the legacy nonce (zero is an ordinary key), non-empty keys accept a single-use sequence of `2^64 - 1`, and intrinsic gas prices keyed nonce access and canonical-payload signature bytes as the specifications do.
+
+  ```diff
+   TxEnvelopeEip8141.from({
+     chainId,
+     frames,
+  -  maxFeePerGas: Value.fromGwei('10'),
+  +  maxFee: Value.fromEther('0.01'),
+     maxPriorityFeePerGas: Value.fromGwei('1'),
+  -  nonceKeys: [0n],
+  +  nonceKeys: [],
+     sender,
+   })
+  ```
+
+### Patch Changes
+
+- [#768](https://github.com/wevm/ox/pull/768) [`a1c202f`](https://github.com/wevm/ox/commit/a1c202f9caef4ce277586bd25724bc5989820a0a) Thanks [@jxom](https://github.com/jxom)! - Fixed `Registration.create` (and `WebAuthnP256.createCredential`) failing when `getPublicKey()` returns `null` or an SPKI layout other than the fixed P-256 one, as seen in Safari on iOS, by reading the public key from the attestation object's authenticator data, and stopped wrapping `Registration.CreateFailedError` in itself.
+
+## 1.9.3
+
+### Patch Changes
+
+- [#749](https://github.com/wevm/ox/pull/749) [`734fbef`](https://github.com/wevm/ox/commit/734fbef6b2f63b1da8ed85e79283c795d8ffa9ef) Thanks [@tcoratger](https://github.com/tcoratger)! - Fixed `TxEnvelopeEip4844.deserialize` and `TxEnvelopeEip7702.deserialize` to throw `TransactionEnvelope.MissingToError` when `to` is empty, since blob and set-code transactions cannot create a contract.
+
+## 1.9.2
+
+### Patch Changes
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiParameters.decode` rejecting its own encoding of zero-width array elements or tuple components (such as `uint256[0][]` or `(string[0], uint256[0])`) that end at the end of the data.
+
+- [#742](https://github.com/wevm/ox/pull/742) [`0910d5d`](https://github.com/wevm/ox/commit/0910d5d71508dccf26f6500638cc13838497b495) Thanks [@jxom](https://github.com/jxom)! - Added a `userVerification` option to `Authentication.verify` (default `'required'`). `metadata.userVerificationRequired` no longer decides whether the UV flag is checked.
+
+  ```diff
+  Authentication.verify({
+    challenge,
+    metadata,
+    publicKey,
+    signature,
+  + userVerification: 'preferred', // to accept assertions without user verification
+  })
+  ```
+
+- [#743](https://github.com/wevm/ox/pull/743) [`323933b`](https://github.com/wevm/ox/commit/323933be3a149f491ba3b5f7f9dd9211e78d3c5d) Thanks [@jxom](https://github.com/jxom)! - Fixed `Execute.decodeData` and `Execute.decodeBatchOfBatchesData` to read `opData` only when the first head word is at least `0x40`, as `ERC7821.sol` does.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - Fixed `SignatureErc8010.unwrap` throwing a native `SyntaxError` instead of `SignatureErc8010.InvalidWrappedSignatureError` for a wrapped signature shorter than its length word and magic bytes.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - `RpcTransport.fromHttp` rejected a JSON-RPC response whose `id` did not match the request `id` (except `id: null` on an error response) with `RpcTransport.ResponseIdMismatchError`, instead of resolving with another request's result.
+
+- [#737](https://github.com/wevm/ox/pull/737) [`92004e3`](https://github.com/wevm/ox/commit/92004e36e02251542099c0dd59ad65d4105eb486) Thanks [@jxom](https://github.com/jxom)! - `TxEnvelope*.deserialize` rejected integer fields with a leading zero byte, `uint256` fields longer than 32 bytes (`uint64` for the EIP-7702 and authorization `nonce`), integer fields given as RLP lists, and access-list entries that are not `[address, storageKeys]` pairs, as the execution specs do, instead of decoding them to a transaction whose serialization and hash differ from the input.
+
+- [#741](https://github.com/wevm/ox/pull/741) [`a7cf2ab`](https://github.com/wevm/ox/commit/a7cf2ab07a3fa12ad303502ddb3c6169a0636b9a) Thanks [@jxom](https://github.com/jxom)! - Fixed `WebCryptoP256.verify` to left-pad `r` and `s` shorter than 32 bytes, as `P256.verify` does.
+
 ## 1.9.1
 
 ### Patch Changes

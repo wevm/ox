@@ -22,7 +22,7 @@ export type Frame<bigintType = bigint> = {
    */
   flags?: Flags | undefined
   /**
-   * Execution context: default, verify, or sender.
+   * Execution context: default, verify, sender, or assert.
    * @default 0
    */
   mode?: Mode | undefined
@@ -58,8 +58,8 @@ export type Rpc = {
   value: Hex.Hex
 }
 
-/** Frame execution modes. */
-export const modes = { default: 0, sender: 2, verify: 1 } as const
+/** Frame execution modes. `assert` is the EIP-7906 trailing assertion mode. */
+export const modes = { assert: 3, default: 0, sender: 2, verify: 1 } as const
 
 /** A numeric or named frame execution mode. */
 export type Mode = number | keyof typeof modes
@@ -119,16 +119,18 @@ export function assert(frame: Frame): void {
     value = 0n,
   } = frame
   const mode = typeof modeValue === 'string' ? modes[modeValue] : modeValue
-  if (!Number.isInteger(mode) || mode < 0 || mode > 2)
-    throw new InvalidError('mode must be a supported name or 0, 1, or 2.')
+  if (!Number.isInteger(mode) || mode < 0 || mode > 3)
+    throw new InvalidError('mode must be a supported name or 0, 1, 2, or 3.')
   const flags_ = typeof flagsValue === 'string' ? flags[flagsValue] : flagsValue
   if (!Number.isInteger(flags_) || flags_ < 0 || flags_ > 7)
     throw new InvalidError(
       'flags must be a supported name or an integer from 0 to 7.',
     )
   if (flags_ & flags.atomicBatch) {
-    if (mode === modes.verify)
-      throw new InvalidError('VERIFY frames cannot belong to an atomic batch.')
+    if (mode === modes.verify || mode === modes.assert)
+      throw new InvalidError(
+        'VERIFY and ASSERT frames cannot belong to an atomic batch.',
+      )
     if (flags_ & flags.approveExecutionAndPayment)
       throw new InvalidError(
         'Atomic batch frames cannot approve execution or payment.',

@@ -68,13 +68,14 @@ export type Type = typeof type
  * @param envelope - The transaction envelope to assert.
  */
 export function assert(envelope: PartialBy<TxEnvelopeEip2930, 'type'>) {
-  const { chainId, gasPrice, to } = envelope
+  const { chainId, gasPrice, to, value } = envelope
   if (
     typeof chainId !== 'undefined' &&
     (!Number.isSafeInteger(chainId) || chainId <= 0)
   )
     throw new TransactionEnvelope.InvalidChainIdError({ chainId })
   if (to) Address.assert(to, { strict: false })
+  Tx.assertValue(value)
   if (gasPrice && BigInt(gasPrice) > 2n ** 256n - 1n)
     throw new TransactionEnvelope.GasPriceTooHighError({ gasPrice })
 }
@@ -82,6 +83,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip2930, 'type'>) {
 export declare namespace assert {
   type ErrorType =
     | Address.assert.ErrorType
+    | Hex.IntegerOutOfRangeError
     | TransactionEnvelope.InvalidChainIdError
     | TransactionEnvelope.GasPriceTooHighError
     | Errors.GlobalErrorType
@@ -127,7 +129,11 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip2930 {
     s,
   ] = transactionArray as readonly Bytes.Bytes[]
 
-  if (!(transactionArray.length === 8 || transactionArray.length === 11))
+  if (
+    !(transactionArray.length === 8 || transactionArray.length === 11) ||
+    // Fields are byte strings, except the lists the envelope defines.
+    !Tx.hasFieldShapes(transactionArray, { 7: 'accessList' })
+  )
     throw new TransactionEnvelope.InvalidSerializedError({
       attributes: {
         chainId,
@@ -160,8 +166,8 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip2930 {
   if (gas_ !== undefined) transaction.gas = gas_
   const data_ = Tx.bytesToHexOrUndefined(data)
   if (data_) transaction.data = data_
-  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce)
-  const value_ = Tx.bytesToBigIntOrUndefined(value)
+  if (nonce !== undefined) transaction.nonce = Tx.bytesToBigIntOrZero(nonce, 32)
+  const value_ = Tx.bytesToBigIntOrUndefined(value, 32)
   if (value_ !== undefined) transaction.value = value_
   const gasPrice_ = Tx.bytesToBigIntOrUndefined(gasPrice)
   if (gasPrice_ !== undefined) transaction.gasPrice = gasPrice_
@@ -173,9 +179,9 @@ export function deserialize(serialized: Serialized): TxEnvelopeEip2930 {
   const signature =
     r && s && yParity
       ? Signature.fromTuple([
-          Tx.bytesToHex(yParity),
-          Tx.bytesToHex(r),
-          Tx.bytesToHex(s),
+          Tx.scalarToHex(yParity),
+          Tx.scalarToHex(r),
+          Tx.scalarToHex(s),
         ])
       : undefined
   if (signature)

@@ -142,6 +142,14 @@ describe('unwrap', () => {
     expect(to).toBeUndefined()
     expect(unwrapped).toEqual(args)
   })
+
+  test('error: magic bytes without a length word', () => {
+    expect(() =>
+      SignatureErc8010.unwrap(SignatureErc8010.magicBytes),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[SignatureErc8010.InvalidWrappedSignatureError: Value \`0x8010801080108010801080108010801080108010801080108010801080108010\` is an invalid ERC-8010 wrapped signature.]`,
+    )
+  })
 })
 
 describe('validate', () => {

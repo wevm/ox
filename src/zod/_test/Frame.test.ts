@@ -31,7 +31,7 @@ describe('Frame', () => {
     })
   })
   test('rejects invalid mode and budget', () => {
-    expect(z.safeParse(z.Frame.Decoded, { mode: 3 }).success).toBe(false)
+    expect(z.safeParse(z.Frame.Decoded, { mode: 4 }).success).toBe(false)
     expect(z.safeParse(z.Frame.Decoded, { executionGas: -1n }).success).toBe(
       false,
     )
@@ -46,7 +46,7 @@ describe('Frame', () => {
 
 describe('FrameToRpc validation', () => {
   test.each([
-    { mode: 3 },
+    { mode: 4 },
     { flags: 8 },
     { executionGas: 2n ** 64n },
     { stateGas: -1 },

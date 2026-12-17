@@ -179,6 +179,16 @@ export function fromHttp<
           })
         }
 
+        // JSON-RPC 2.0 §5: the response `id` must equal the request `id`, or be
+        // `null` on an error the server could not tie to a request.
+        const id = (data as { id?: unknown } | null)?.id
+        if (
+          id !== undefined &&
+          id !== body_.id &&
+          !(id === null && 'error' in (data as object))
+        )
+          throw new ResponseIdMismatchError({ id, requestId: body_.id })
+
         return data as never
       },
     },
@@ -195,6 +205,7 @@ export declare namespace fromHttp {
   type ErrorType =
     | promise.withTimeout.ErrorType
     | HttpError
+    | ResponseIdMismatchError
     | Errors.GlobalErrorType
 }
 
@@ -233,6 +244,20 @@ export class MalformedResponseError extends Errors.BaseError {
   constructor({ response }: { response: string }) {
     super('HTTP Response could not be parsed as JSON.', {
       metaMessages: [`Response: ${response}`],
+    })
+  }
+}
+
+/** Thrown when a JSON-RPC response's `id` does not match its request's `id`. */
+export class ResponseIdMismatchError extends Errors.BaseError {
+  override readonly name = 'RpcTransport.ResponseIdMismatchError'
+
+  constructor({ id, requestId }: { id: unknown; requestId: number }) {
+    super('JSON-RPC response `id` does not match the request `id`.', {
+      metaMessages: [
+        `Request id: ${requestId}`,
+        `Response id: ${JSON.stringify(id)}`,
+      ],
     })
   }
 }

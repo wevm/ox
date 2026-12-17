@@ -204,7 +204,7 @@ export declare namespace unwrap {
  * `rlp([keychain_signature, signed_key_authorization]) ‖ magic`.
  *
  * The signature must be a V2 keychain signature whose inner signature is
- * secp256k1, P256, or WebAuthn.
+ * secp256k1, P256, WebAuthn, or SLH-DSA-128s.
  *
  * @example
  * ```ts twoslash
@@ -329,8 +329,13 @@ function assertKeychain(
         return undefined
       }
     })()
-    if (type !== 'secp256k1' && type !== 'p256' && type !== 'webAuthn')
-      return `expected a secp256k1, p256, or webAuthn inner signature, got \`${type}\``
+    if (
+      type !== 'secp256k1' &&
+      type !== 'p256' &&
+      type !== 'webAuthn' &&
+      type !== 'slhDsa128'
+    )
+      return `expected a secp256k1, p256, webAuthn, or slhDsa128 inner signature, got \`${type}\``
     return undefined
   })()
   if (!reason) return

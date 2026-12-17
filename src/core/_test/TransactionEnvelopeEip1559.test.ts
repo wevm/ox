@@ -176,12 +176,12 @@ describe('deserialize', () => {
     test('default', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
       ]).slice(2)}` as const
@@ -194,7 +194,6 @@ describe('deserialize', () => {
           "nonce": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
         }
       `)
     })
@@ -202,12 +201,12 @@ describe('deserialize', () => {
     test('empty sig', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // r
@@ -225,7 +224,6 @@ describe('deserialize', () => {
           "s": "0x0000000000000000000000000000000000000000000000000000000000000000",
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -234,12 +232,12 @@ describe('deserialize', () => {
     test('low sig coords', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // r
@@ -257,7 +255,6 @@ describe('deserialize', () => {
           "s": "0x00000000000000000000000000000000000000000000000000000000000001a4",
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -282,12 +279,12 @@ describe('deserialize', () => {
         TxEnvelopeEip1559.deserialize(
           `0x02${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [
               [
@@ -309,12 +306,12 @@ describe('deserialize', () => {
         TxEnvelopeEip1559.deserialize(
           `0x02${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [['0x123456', ['0x0']]], // accessList
           ]).slice(2)}`,

@@ -147,6 +147,14 @@ describe('fromRpc', () => {
     expect(request.keyType).toMatchInlineSnapshot(`"configurable"`)
   })
 
+  test('behavior: slhDsa128s key type decodes as slhDsa128', () => {
+    const request = TransactionRequest.fromRpc({
+      keyType: 'slhDsa128s',
+      type: '0x76',
+    })
+    expect(request.keyType).toBe('slhDsa128')
+  })
+
   test('behavior: account simulation', () => {
     const request = TransactionRequest.fromRpc({
       from: '0xaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
@@ -301,6 +309,13 @@ describe('toRpc', () => {
       keyType: 'configurable',
     })
     expect(request.keyType).toMatchInlineSnapshot(`"configurableAccount"`)
+  })
+
+  test('behavior: slhDsa128 key type encodes as slhDsa128s', () => {
+    const request = TransactionRequest.toRpc({
+      keyType: 'slhDsa128',
+    })
+    expect(request.keyType).toBe('slhDsa128s')
   })
 
   test('behavior: account simulation', () => {

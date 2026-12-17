@@ -68,7 +68,13 @@ export function decodeData(data: Hex.Hex): decodeData.ReturnType {
       mode: m,
       supported: ['default', 'opData'],
     })
-  return Calls.decode(executionData, { opData: name === 'opData' })
+  // Like ERC7821.sol, opData is present only when the first head word (the
+  // offset to `calls`) leaves room for a second head word: `>= 0x40`.
+  const withOpData =
+    name === 'opData' &&
+    Hex.size(executionData) >= 32 &&
+    Hex.toBigInt(Hex.slice(executionData, 0, 32)) >= 64n
+  return Calls.decode(executionData, { opData: withOpData })
 }
 
 export declare namespace decodeData {
@@ -116,9 +122,9 @@ export function decodeBatchOfBatchesData(
     // param). For a single dynamic param tuple `(Call[] calls)` the head
     // is one word, so the offset is 0x20. For a two dynamic param tuple
     // `(Call[] calls, bytes opData)` the head is two words, so the offset
-    // is 0x40.
+    // is at least 0x40. Like ERC7821.sol, any offset `>= 0x40` carries opData.
     const firstHead = Hex.toBigInt(Hex.slice(encodedBatch, 0, 32))
-    const withOpData = firstHead === 64n
+    const withOpData = firstHead >= 64n
 
     const decoded = Calls.decode(encodedBatch, { opData: withOpData })
     if (withOpData && decoded.opData)

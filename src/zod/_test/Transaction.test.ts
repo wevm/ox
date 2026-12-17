@@ -134,7 +134,7 @@ describe('Transaction', () => {
         ...decoded,
         blockNumber: '0x1',
         gas: '0x5208',
-        maxFeePerGas: '0x5',
+        maxFeePerGas: '0x5' as const,
       }),
     ).toEqual(expected)
   })

@@ -59,6 +59,14 @@ describe('toBytes', () => {
       Bytes.fromString('hello wo�d'),
     )
   })
+
+  test('behavior: long run of padding', { timeout: 5_000 }, () => {
+    expect(() =>
+      Base64.toBytes(`${'='.repeat(200_000)}a`),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Base64.InvalidLengthError: Invalid Base64 input length \`200001\`.]`,
+    )
+  })
 })
 
 describe('toHex', () => {
