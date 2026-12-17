@@ -30,6 +30,25 @@ const anchoredSuffixRegex =
 const siweDateTimeRegex =
   /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])[Tt]([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:[Zz]|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
+// Writes an EIP-4361 `date-time`. `Date#toISOString` writes a year outside
+// `0000`-`9999` as `±YYYYYY`, which `parseMessage` cannot read back, and throws
+// a `RangeError` for an Invalid Date.
+function toSiweDateTime(field: string, date: Date): string {
+  const value = Number.isNaN(date.getTime())
+    ? 'Invalid Date'
+    : date.toISOString()
+  // `YYYY-MM-DDTHH:mm:ss.sssZ`
+  if (value.length === 24) return value
+  throw new InvalidMessageFieldError({
+    field,
+    metaMessages: [
+      '- Date must be a valid date between the years 0000 and 9999.',
+      '',
+      `Provided value: ${value}`,
+    ],
+  })
+}
+
 function parseSiweDateTime(value: string): Date {
   const match = value.match(siweDateTimeRegex)
   if (!match) return new Date(Number.NaN)
@@ -177,7 +196,9 @@ export function createMessage(value: Message): string {
   // Validate fields
   {
     // Required fields
-    if (chainId !== Math.floor(chainId))
+    // `Chain ID` is a run of digits (EIP-4361), so a negative, infinite or
+    // unsafe integer would give a message that parses back as another chain.
+    if (!Number.isSafeInteger(chainId) || chainId < 0)
       throw new InvalidMessageFieldError({
         field: 'chainId',
         metaMessages: [
@@ -256,11 +277,13 @@ export function createMessage(value: Message): string {
           `Provided value: ${statement}`,
         ],
       })
-    if (requestId && /[\n\r]/.test(requestId))
+    // `parseMessage` reads `Request ID` with `.`, which stops at U+2028 and
+    // U+2029, so a message with them would parse back as `{}`.
+    if (requestId && /[\n\r\u2028\u2029]/.test(requestId))
       throw new InvalidMessageFieldError({
         field: 'requestId',
         metaMessages: [
-          "- Request ID must not include '\\n' or '\\r'.",
+          "- Request ID must not include a line break ('\\n', '\\r', '\\u2028' or '\\u2029').",
           '',
           `Provided value: ${requestId}`,
         ],
@@ -274,17 +297,19 @@ export function createMessage(value: Message): string {
     return domain
   })()
   const statement = (() => {
-    if (!value.statement) return ''
+    // An empty statement is a statement line (EIP-4361 `statement` is `*(...)`).
+    if (value.statement === undefined) return ''
     return `${value.statement}\n`
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
 
-  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${issuedAt.toISOString()}`
+  let suffix = `URI: ${uri}\nVersion: ${version}\nChain ID: ${chainId}\nNonce: ${nonce}\nIssued At: ${toSiweDateTime('issuedAt', issuedAt)}`
 
   if (expirationTime)
-    suffix += `\nExpiration Time: ${expirationTime.toISOString()}`
-  if (notBefore) suffix += `\nNot Before: ${notBefore.toISOString()}`
-  if (requestId) suffix += `\nRequest ID: ${requestId}`
+    suffix += `\nExpiration Time: ${toSiweDateTime('expirationTime', expirationTime)}`
+  if (notBefore)
+    suffix += `\nNot Before: ${toSiweDateTime('notBefore', notBefore)}`
+  if (requestId !== undefined) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'
     for (const resource of resources) {
@@ -485,19 +510,28 @@ export function parseMessage(message: string): ExactPartial<Message> {
     version: '1'
   }
   const resources = resources_?.split('\n- ').slice(1)
+  // A `Chain ID` above `Number.MAX_SAFE_INTEGER` would round to another
+  // number, so it is omitted rather than returned as a chain the message does
+  // not name.
+  const chainIdNumber = Number(chainId)
   return {
     ...prefix,
     ...suffix,
-    ...(chainId ? { chainId: Number(chainId) } : {}),
+    ...(chainId && Number.isSafeInteger(chainIdNumber)
+      ? { chainId: chainIdNumber }
+      : {}),
     ...(expirationTime
       ? { expirationTime: parseSiweDateTime(expirationTime) }
       : {}),
     ...(issuedAt ? { issuedAt: parseSiweDateTime(issuedAt) } : {}),
     ...(notBefore ? { notBefore: parseSiweDateTime(notBefore) } : {}),
-    ...(requestId ? { requestId } : {}),
+    // EIP-4361 allows an empty `statement` and an empty `request-id`, which are
+    // different messages from omitting them. A group that did not match is
+    // `undefined`; a group that matched empty is `''`.
+    ...(requestId !== undefined ? { requestId } : {}),
     ...(resources ? { resources } : {}),
     ...(scheme ? { scheme } : {}),
-    ...(statement ? { statement } : {}),
+    ...(statement !== undefined ? { statement } : {}),
   }
 }
 
@@ -528,12 +562,25 @@ export function parseMessage(message: string): ExactPartial<Message> {
  * @returns Whether the message is valid.
  */
 export function validateMessage(value: validateMessage.Value): boolean {
-  const { address, domain, message, nonce, scheme, time = new Date() } = value
+  const {
+    address,
+    chainId,
+    domain,
+    message,
+    nonce,
+    scheme,
+    time = new Date(),
+  } = value
 
-  if (domain && message.domain !== domain) return false
-  if (nonce && message.nonce !== nonce) return false
+  // `0` is a valid chain ID and `''` never matches a real field, so compare
+  // against `undefined`: an empty expected value fails rather than skips the
+  // check.
+  if (chainId !== undefined && message.chainId !== chainId) return false
+  if (domain !== undefined && message.domain !== domain) return false
+  if (nonce !== undefined && message.nonce !== nonce) return false
   // EIP-4361: if `scheme` is not specified, HTTPS is assumed by default.
-  if (scheme && (message.scheme ?? 'https') !== scheme) return false
+  if (scheme !== undefined && (message.scheme ?? 'https') !== scheme)
+    return false
 
   // EIP-4361 requires `nonce = 8*( ALPHA / DIGIT )` and `version = "1"`.
   if (message.nonce !== undefined && !nonceRegex.test(message.nonce))
@@ -558,7 +605,8 @@ export function validateMessage(value: validateMessage.Value): boolean {
 
   try {
     if (!message.address) return false
-    if (address && !Address.isEqual(message.address, address)) return false
+    if (address !== undefined && !Address.isEqual(message.address, address))
+      return false
   } catch {
     return false
   }
@@ -572,6 +620,10 @@ export declare namespace validateMessage {
      * Ethereum address to check against.
      */
     address?: Address.Address | undefined
+    /**
+     * [EIP-155](https://eips.ethereum.org/EIPS/eip-155) Chain ID to check against.
+     */
+    chainId?: number | undefined
     /**
      * [RFC 3986](https://www.rfc-editor.org/rfc/rfc3986) authority to check against.
      */

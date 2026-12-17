@@ -5,6 +5,7 @@ import * as ox_TransactionRequest from '../core/TransactionRequest.js'
 import * as AccountSimulation from './AccountSimulation.js'
 import * as AuthorizationTempo from './AuthorizationTempo.js'
 import * as KeyAuthorization from './KeyAuthorization.js'
+import * as NonceKey from './NonceKey.js'
 import type * as SignatureEnvelope from './SignatureEnvelope.js'
 import * as TempoAddress from './TempoAddress.js'
 import * as TokenId from './TokenId.js'
@@ -292,7 +293,10 @@ export function toRpc(request: TransactionRequest): Rpc {
       return Hex.fromNumber(request.nonceKey)
     return undefined
   })()
-  if (nonceKey) request_rpc.nonceKey = nonceKey
+  if (nonceKey) {
+    NonceKey.assert(Hex.toBigInt(nonceKey))
+    request_rpc.nonceKey = nonceKey
+  }
 
   if (tempo) request_rpc.type = Transaction.toRpcType.tempo
 
@@ -304,5 +308,6 @@ export declare namespace toRpc {
     | AuthorizationTempo.toRpcList.ErrorType
     | AccountSimulation.toRpc.ErrorType
     | Hex.fromNumber.ErrorType
+    | NonceKey.assert.ErrorType
     | Errors.GlobalErrorType
 }

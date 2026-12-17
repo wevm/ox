@@ -658,7 +658,8 @@ export function fromAbi<
   if (name === 'Error') return solidityError as never
   if (name === 'Panic') return solidityPanic as never
   if (Hex.validate(name, { strict: false })) {
-    const selector = Hex.slice(name, 0, 4)
+    // Hex is case-insensitive. Selectors are lowercase.
+    const selector = Hex.slice(name, 0, 4).toLowerCase()
     if (selector === solidityErrorSelector) return solidityError as never
     if (selector === solidityPanicSelector) return solidityPanic as never
   }

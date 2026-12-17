@@ -341,11 +341,13 @@ export function fromAbi<
     {}) as unknown as fromAbi.Options
 
   const isSelector = Hex.validate(name, { strict: false })
+  // Hex is case-insensitive. Selectors are lowercase.
+  const hash = isSelector ? (name.toLowerCase() as Hex.Hex) : undefined
   const matches = (abiItem: AbiItem) => {
-    if (isSelector) {
+    if (hash) {
       if (abiItem.type === 'function' || abiItem.type === 'error')
-        return getSelector(abiItem) === Hex.slice(name, 0, 4)
-      if (abiItem.type === 'event') return getSignatureHash(abiItem) === name
+        return getSelector(abiItem) === Hex.slice(hash, 0, 4)
+      if (abiItem.type === 'event') return getSignatureHash(abiItem) === hash
       return false
     }
     return 'name' in abiItem && abiItem.name === name

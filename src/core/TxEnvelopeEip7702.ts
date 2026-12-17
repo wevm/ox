@@ -4,6 +4,7 @@ import * as Authorization from './Authorization.js'
 import type * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
+import * as Tx from './internal/tx.js'
 import type {
   Assign,
   Compute,
@@ -136,7 +137,11 @@ export function deserialize(
     s,
   ] = transactionArray as readonly Hex.Hex[]
 
-  if (!(transactionArray.length === 10 || transactionArray.length === 13))
+  if (
+    !(transactionArray.length === 10 || transactionArray.length === 13) ||
+    // Fields are byte strings, except the lists the envelope defines.
+    !Tx.hasFieldShapes(transactionArray, { 8: 'accessList', 9: 'list' })
+  )
     throw new TransactionEnvelope.InvalidSerializedError({
       attributes: {
         chainId,
@@ -164,6 +169,17 @@ export function deserialize(
   // A set-code transaction cannot create a contract, so `to` is never empty.
   if (to === '0x') throw new TransactionEnvelope.MissingToError({ type })
 
+  // Integer fields are canonical, and `nonce` and `value` are fixed-width.
+  Tx.assertScalar(chainId)
+  Tx.assertScalar(nonce, 8)
+  Tx.assertScalar(maxPriorityFeePerGas)
+  Tx.assertScalar(maxFeePerGas)
+  Tx.assertScalar(gas)
+  Tx.assertScalar(value, 32)
+  Tx.assertScalar(yParity)
+  Tx.assertScalar(r)
+  Tx.assertScalar(s)
+
   let transaction = {
     chainId: Number(chainId),
     type,
@@ -188,11 +204,23 @@ export function deserialize(
     transaction.accessList = AccessList.fromTupleList(accessList as never)
   if (authorizationList !== '0x') {
     // A transaction holds signed authorizations only.
-    for (const tuple of authorizationList as never as readonly unknown[])
-      if (!Array.isArray(tuple) || tuple.length !== 6)
+    for (const tuple of authorizationList as never as readonly unknown[]) {
+      if (
+        !Array.isArray(tuple) ||
+        tuple.length !== 6 ||
+        tuple.some((item) => typeof item !== 'string')
+      )
         throw new Authorization.InvalidError(
           'Expected [chainId, address, nonce, yParity, r, s].',
         )
+      // Integer fields are canonical, and `nonce` is a `uint64`.
+      const [chainId, , nonce, yParity, r, s] = tuple as readonly Hex.Hex[]
+      Tx.assertScalar(chainId)
+      Tx.assertScalar(nonce, 8)
+      Tx.assertScalar(yParity)
+      Tx.assertScalar(r)
+      Tx.assertScalar(s)
+    }
     transaction.authorizationList = Authorization.fromTupleList(
       authorizationList as never,
     )

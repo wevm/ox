@@ -51,9 +51,9 @@ export * as AccountSimulation from './AccountSimulation.js'
 /**
  * Utilities for Tempo-flavoured EIP-7702 authorizations.
  *
- * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, and WebAuthn),
- * enabling passkey-based account delegation. Authorizations delegate an account to a specified
- * implementation contract.
+ * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, WebAuthn, and
+ * SLH-DSA-SHAKE-128s), enabling passkey-based and post-quantum account delegation. Authorizations
+ * delegate an account to a specified implementation contract.
  *
  * [Tempo Authorization Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#tempo-authorization-list)
  *
@@ -170,6 +170,28 @@ export * as EarnShares from './EarnShares.js'
  * @category Reference
  */
 export * as KeyAuthorization from './KeyAuthorization.js'
+/**
+ * Nonce key utilities for Tempo's 2D nonce system.
+ *
+ * Derives deterministic nonce keys that stay clear of the subblock prefix (`0x5b`) Tempo
+ * reserves, and checks keys against it.
+ *
+ * [Tempo Transaction Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction)
+ *
+ * @example
+ * ```ts twoslash
+ * import { Hex } from 'ox'
+ * import { NonceKey } from 'ox/tempo'
+ *
+ * const nonceKey = NonceKey.from(
+ *   Hex.fromString('promo-claim:campaign-1:user-1')
+ * )
+ * NonceKey.assert(nonceKey)
+ * ```
+ *
+ * @category Reference
+ */
+export * as NonceKey from './NonceKey.js'
 /**
  * Utilities for constructing period durations (in seconds) for recurring spending limits.
  *

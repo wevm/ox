@@ -490,13 +490,17 @@ export function normalizeSignature(signature: string): string {
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
 
-  return result
+  // `tuple(...)` is the same type as `(...)`, which signatures and selectors use.
+  return result.replace(tupleKeywordRegex, '$1')
 }
 
 /** @internal */
 export declare namespace normalizeSignature {
   export type ErrorType = Errors.BaseError | Errors.GlobalErrorType
 }
+
+/** A `tuple` keyword before a parenthesized parameter list. */
+const tupleKeywordRegex = /([(,])tuple(?=\()/g
 
 /**
  * `(u)int<M>` regex: (un)signed integer type of `M` bits, `0 < M <= 256`,

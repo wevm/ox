@@ -1,5 +1,13 @@
 # ox
 
+## 0.16.7
+
+### Patch Changes
+
+- [#820](https://github.com/wevm/ox/pull/820) [`f3612bf`](https://github.com/wevm/ox/commit/f3612bf73ec73323f1c5557177905637c59af3f0) Thanks [@jxom](https://github.com/jxom)! - Allowed direct SLH-DSA-SHAKE-128s (`0x06`) signers in Tempo `AuthorizationTempo` entries (TIP-1190), so `AuthorizationTempo.from`, `toTuple`, `fromTuple`, `toRpc`, `fromRpc`, and transactions carrying such an authorization no longer throw `SignatureEnvelope.InvalidApprovalError`.
+
+- [#839](https://github.com/wevm/ox/pull/839) [`584231e`](https://github.com/wevm/ox/commit/584231eeb2e401d7a76e051add877dbf3d4edcd9) Thanks [@jxom](https://github.com/jxom)! - Changed `SignatureEnvelope.deriveSlhDsa128Address` to the [TIP-1190](https://tips.sh/1190) derivation the Tempo node now uses, `last20(keccak256(0x06 || keccak256("slh-dsa-shake-128s:address:v1") || pk))`, so every SLH-DSA-SHAKE-128s (`0x06`) address changes.
+
 ## 0.16.6
 
 ### Patch Changes
