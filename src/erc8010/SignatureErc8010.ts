@@ -137,6 +137,14 @@ export function unwrap(wrapped: Wrapped): Unwrapped {
 
   const [auth, to, data] = AbiParameters.decode(suffixParameters, suffix)
 
+  // A `chainId` above `Number.MAX_SAFE_INTEGER` would round to another chain.
+  if (auth.chainId > BigInt(Number.MAX_SAFE_INTEGER))
+    throw new Hex.IntegerOutOfRangeError({
+      max: `${Number.MAX_SAFE_INTEGER}`,
+      min: '0',
+      value: `${auth.chainId}`,
+    })
+
   const authorization = Authorization.from({
     address: auth.delegation,
     chainId: Number(auth.chainId),
@@ -154,7 +162,10 @@ export function unwrap(wrapped: Wrapped): Unwrapped {
 }
 
 export declare namespace unwrap {
-  type ErrorType = assert.ErrorType | Errors.GlobalErrorType
+  type ErrorType =
+    | assert.ErrorType
+    | Hex.IntegerOutOfRangeError
+    | Errors.GlobalErrorType
 }
 
 /**

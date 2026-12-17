@@ -142,6 +142,34 @@ describe('unwrap', () => {
     expect(to).toBeUndefined()
     expect(unwrapped).toEqual(args)
   })
+
+  test('behavior: chainId of Number.MAX_SAFE_INTEGER', () => {
+    const args = {
+      authorization: { ...authorization, chainId: Number.MAX_SAFE_INTEGER },
+      data: '0xdeadbeef',
+      signature,
+    } as const
+
+    const wrapped = SignatureErc8010.wrap(args)
+    const { to: _, ...unwrapped } = SignatureErc8010.unwrap(wrapped)
+    expect(unwrapped).toEqual(args)
+  })
+
+  test('error: chainId above Number.MAX_SAFE_INTEGER', () => {
+    // 2^53 is the smallest chain ID that is not a safe integer.
+    const wrapped = SignatureErc8010.wrap({
+      authorization: { ...authorization, chainId: (2n ** 53n) as never },
+      data: '0xdeadbeef',
+      signature,
+      to: accounts[0].address,
+    })
+
+    expect(() =>
+      SignatureErc8010.unwrap(wrapped),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`9007199254740992\` is not in safe unsigned integer range (\`0\` to \`9007199254740991\`)]`,
+    )
+  })
 })
 
 describe('validate', () => {
