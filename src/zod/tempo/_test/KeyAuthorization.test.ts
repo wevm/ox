@@ -158,6 +158,30 @@ describe('KeyAuthorization', () => {
     ).toBe(false)
   })
 
+  test('mlDsa65 key type and signature round trip', () => {
+    const mlRpc = {
+      ...rpc,
+      keyType: 'mlDsa65',
+      signature: {
+        publicKey: `0x${'11'.repeat(1952)}`,
+        signature: `0x${'22'.repeat(3309)}`,
+        type: 'mlDsa65',
+      },
+    } as const
+    const decoded = z.decode(z_KeyAuthorization.KeyAuthorization, mlRpc)
+    expect([decoded.type, decoded.signature.type]).toMatchInlineSnapshot(`
+      [
+        "mlDsa65",
+        "mlDsa65",
+      ]
+    `)
+    expect(decoded).toEqual(core_KeyAuthorization.fromRpc(mlRpc))
+    const encoded = z.encode(z_KeyAuthorization.KeyAuthorization, decoded)
+    expect(encoded).toEqual(core_KeyAuthorization.toRpc(decoded))
+    expect(encoded.keyType).toMatchInlineSnapshot(`"mlDsa65"`)
+    expect(encoded.signature).toMatchObject({ type: 'mlDsa65' })
+  })
+
   test('KeyAuthorizationToRpc accepts numberish encode inputs', () => {
     const decoded = z.decode(z_KeyAuthorization.KeyAuthorization, rpc)
     const strict = z.encode(z_KeyAuthorization.KeyAuthorization, decoded)

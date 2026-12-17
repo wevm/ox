@@ -605,6 +605,7 @@ test('exports', () => {
     [
       "maxOwnerSignatureBytes",
       "slhDsa128SignatureBytes",
+      "mlDsa65SignatureBytes",
       "maxSlhDsaTxWireBytes",
       "maxVerifierConfigSignatureBytes",
       "maxOwners",

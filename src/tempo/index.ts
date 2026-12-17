@@ -56,8 +56,8 @@ export * as AccountSimulation from './AccountSimulation.js'
 /**
  * Utilities for Tempo-flavoured EIP-7702 authorizations.
  *
- * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, WebAuthn, and
- * SLH-DSA-SHAKE-128s), enabling passkey-based and post-quantum account delegation. Authorizations delegate an account to a specified
+ * Tempo extends EIP-7702 to support more signature types (secp256k1, P256, WebAuthn,
+ * SLH-DSA-SHAKE-128s, and ML-DSA-65), enabling passkey-based and post-quantum account delegation. Authorizations delegate an account to a specified
  * implementation contract.
  *
  * [Tempo Authorization Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#tempo-authorization-list)
@@ -293,10 +293,13 @@ export * as ReceivePolicyReceipt from './ReceivePolicyReceipt.js'
 export * as RpcSchemaTempo from './RpcSchemaTempo.js'
 
 /**
- * Signature envelope utilities for secp256k1, P256, WebAuthn, and keychain signatures.
+ * Signature envelope utilities for secp256k1, P256, WebAuthn, post-quantum, keychain, and
+ * configurable account signatures.
  *
  * Tempo transactions support multiple signature types: secp256k1 (65 bytes), P256 for passkeys
- * (type `0x01`), WebAuthn (type `0x02`), and Keychain for access keys (type `0x03`).
+ * (type `0x01`), WebAuthn (type `0x02`), Keychain for access keys (types `0x03` and `0x04`),
+ * configurable accounts (type `0x05`), SLH-DSA-SHAKE-128s (type `0x06`), and ML-DSA-65
+ * (type `0x0a`).
  *
  * [Signature Types Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#signature-types)
  *
