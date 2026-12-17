@@ -906,6 +906,11 @@
       "types": "./dist/tempo/KeyAuthorization.d.ts",
       "default": "./dist/tempo/KeyAuthorization.js"
     },
+    "./tempo/NonceKey": {
+      "src": "./src/tempo/NonceKey.ts",
+      "types": "./dist/tempo/NonceKey.d.ts",
+      "default": "./dist/tempo/NonceKey.js"
+    },
     "./tempo/Period": {
       "src": "./src/tempo/Period.ts",
       "types": "./dist/tempo/Period.d.ts",
