@@ -12,6 +12,7 @@ import type {
   UnionPartialBy,
 } from '../core/internal/types.js'
 import * as Json from '../core/Json.js'
+import * as ox_MlDsa65 from '../core/MlDsa65.js'
 import * as ox_P256 from '../core/P256.js'
 import type * as PublicKey from '../core/PublicKey.js'
 import * as Rlp from '../core/Rlp.js'
@@ -30,10 +31,15 @@ const serializedKeychainType = '0x03'
 const serializedKeychainV2Type = '0x04'
 const serializedConfigurableType = '0x05'
 const serializedSlhDsa128Type = '0x06'
+const serializedMlDsa65Type = '0x0a'
 
 /** `keccak256('slh-dsa-shake-128s:address:v1')`, TIP-1190 `DOMAIN_TAG[0x06]`. */
 const slhDsa128AddressDomainTag =
   '0xc58c257afeedc0f6377c8315c11091d58a20f65dfb39aa93e34c077a0cf5ad6d'
+
+/** `keccak256('ml-dsa-65:address:v1')`, TIP-1190 `DOMAIN_TAG[0x0a]`. */
+const mlDsa65AddressDomainTag =
+  '0x16cb736a1b109893560f3122b5f4c6282910866d5448fe3f068bacf105c6d615'
 
 /**
  * Maximum WebAuthn signature size in bytes, excluding the type identifier
@@ -128,7 +134,7 @@ export type GetType<
                   publicKey: Hex.Hex
                   signature: Hex.Hex
                 }
-              ? 'slhDsa128'
+              ? 'mlDsa65' | 'slhDsa128'
               : envelope extends {
                     userAddress: Address.Address
                   }
@@ -165,6 +171,11 @@ export type GetType<
  * - **configurable** (type `0x05`): Configurable account signature carrying the account address,
  *   its complete current configuration, and primitive owner approvals over the version-bound digest.
  *
+ * - **slhDsa128** (type `0x06`, 7,889 bytes, TIP-1190): SLH-DSA-SHAKE-128s signature with its
+ *   public key.
+ *
+ * - **mlDsa65** (type `0x0a`, 5,262 bytes, TIP-1193): ML-DSA-65 signature with its public key.
+ *
  * [Signature Types Specification](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#signature-types)
  */
 export type SignatureEnvelope<bigintType = bigint, numberType = number> =
@@ -173,6 +184,7 @@ export type SignatureEnvelope<bigintType = bigint, numberType = number> =
       | P256<bigintType, numberType>
       | WebAuthn<bigintType, numberType>
       | SlhDsa128
+      | MlDsa65
       | Keychain<bigintType, numberType>,
       SignatureEnvelopeKey
     >
@@ -183,7 +195,12 @@ export type SignatureEnvelope<bigintType = bigint, numberType = number> =
  */
 export type SignatureEnvelopeRpc =
   | EnvelopeOneOf<
-      Secp256k1Rpc | P256Rpc | WebAuthnRpc | SlhDsa128Rpc | KeychainRpc,
+      | Secp256k1Rpc
+      | P256Rpc
+      | WebAuthnRpc
+      | SlhDsa128Rpc
+      | MlDsa65Rpc
+      | KeychainRpc,
       SignatureEnvelopeRpcKey
     >
   | ConfigurableRpc
@@ -194,11 +211,12 @@ export type Primitive<bigintType = bigint, numberType = number> = OneOf<
   | P256<bigintType, numberType>
   | WebAuthn<bigintType, numberType>
   | SlhDsa128
+  | MlDsa65
 >
 
 /** RPC-formatted primitive signature envelope. */
 export type PrimitiveRpc = OneOf<
-  Secp256k1Rpc | P256Rpc | WebAuthnRpc | SlhDsa128Rpc
+  Secp256k1Rpc | P256Rpc | WebAuthnRpc | SlhDsa128Rpc | MlDsa65Rpc
 >
 
 /**
@@ -324,11 +342,37 @@ export type SlhDsa128Rpc = {
   type: 'slhDsa128s'
 }
 
+/**
+ * ML-DSA-65 signature envelope (type `0x0a`, 5,262 bytes, TIP-1193).
+ * Signs the same 32-byte role digest as a classical signature, with pure-mode
+ * FIPS 204 and an empty context.
+ */
+export type MlDsa65 = {
+  /** Raw 1,952-byte FIPS 204 public key (`pkEncode(rho, t1)`). */
+  publicKey: Hex.Hex
+  /** Raw 3,309-byte pure-mode FIPS 204 ML-DSA-65 signature. */
+  signature: Hex.Hex
+  type: 'mlDsa65'
+}
+
+/** RPC-formatted ML-DSA-65 signature envelope. */
+export type MlDsa65Rpc = {
+  publicKey: Hex.Hex
+  signature: Hex.Hex
+  type: 'mlDsa65'
+}
+
 /** Hex-encoded serialized signature envelope. */
 export type Serialized = Hex.Hex
 
 /** List of supported signature types. */
-export const types = ['secp256k1', 'p256', 'webAuthn', 'slhDsa128'] as const
+export const types = [
+  'secp256k1',
+  'p256',
+  'webAuthn',
+  'slhDsa128',
+  'mlDsa65',
+] as const
 
 /** Union type of supported signature types. */
 export type Type = (typeof types)[number]
@@ -435,6 +479,30 @@ export function assert(envelope: PartialBy<SignatureEnvelope, 'type'>): void {
     return
   }
 
+  if (type === 'mlDsa65') {
+    const ml = envelope as MlDsa65
+    const missing: string[] = []
+    if (typeof ml.publicKey !== 'string') missing.push('publicKey')
+    if (typeof ml.signature !== 'string') missing.push('signature')
+    if (missing.length > 0)
+      throw new MissingPropertiesError({ envelope, missing, type: 'mlDsa65' })
+    if (
+      !Hex.validate(ml.publicKey) ||
+      Hex.size(ml.publicKey) !== ox_MlDsa65.publicKeySize
+    )
+      throw new InvalidApprovalError({
+        reason: `ML-DSA-65 public key must be ${ox_MlDsa65.publicKeySize} bytes`,
+      })
+    if (
+      !Hex.validate(ml.signature) ||
+      Hex.size(ml.signature) !== ox_MlDsa65.signatureSize
+    )
+      throw new InvalidApprovalError({
+        reason: `ML-DSA-65 signature must be ${ox_MlDsa65.signatureSize} bytes`,
+      })
+    return
+  }
+
   if (type === 'configurable') {
     const configurable = envelope as Configurable
     assertConfigurable(configurable)
@@ -461,15 +529,18 @@ function assertKeychainInner(keychain: Keychain): void {
     throw new InvalidApprovalError({
       reason: 'keychain signatures cannot wrap a keychain signature',
     })
-  if (
-    keychain.version === 'v1' &&
-    (type === 'configurable' || type === 'slhDsa128')
-  )
+  if (keychain.version !== 'v1') return
+  if (type === 'configurable')
     throw new InvalidApprovalError({
-      reason:
-        type === 'slhDsa128'
-          ? 'SLH-DSA-128s access keys require keychain V2'
-          : 'configurable access keys require keychain V2',
+      reason: 'configurable access keys require keychain V2',
+    })
+  if (type === 'slhDsa128')
+    throw new InvalidApprovalError({
+      reason: 'SLH-DSA-128s access keys require keychain V2',
+    })
+  if (type === 'mlDsa65')
+    throw new InvalidApprovalError({
+      reason: 'ML-DSA-65 access keys require keychain V2',
     })
 }
 
@@ -523,6 +594,11 @@ function assertConfigurable(envelope: Configurable): void {
         throw new InvalidApprovalError({
           reason: `SLH-DSA-128s owner signature must be ${AccountConfig.slhDsa128SignatureBytes} bytes`,
         })
+    } else if (type === 'mlDsa65') {
+      if (innerSize !== AccountConfig.mlDsa65SignatureBytes)
+        throw new InvalidApprovalError({
+          reason: `ML-DSA-65 owner signature must be ${AccountConfig.mlDsa65SignatureBytes} bytes`,
+        })
     } else if (innerSize > AccountConfig.maxOwnerSignatureBytes)
       throw new InvalidApprovalError({
         reason: `configurable owner signature exceeds ${AccountConfig.maxOwnerSignatureBytes} bytes`,
@@ -535,6 +611,7 @@ function assertConfigurable(envelope: Configurable): void {
  *
  * - **secp256k1**: Recovers the address from the payload via `ecrecover`.
  * - **p256** / **webAuthn**: Derives the address from the embedded public key.
+ * - **slhDsa128** / **mlDsa65**: Derives the Tempo address of the embedded public key.
  * - **keychain**: Extracts from the inner signature (or returns `userAddress` if `user` is `true`).
  *
  * @example
@@ -568,6 +645,8 @@ export function extractAddress(
   if (signature.type === 'configurable') return signature.account
   if (signature.type === 'slhDsa128')
     return deriveSlhDsa128Address(signature.publicKey)
+  if (signature.type === 'mlDsa65')
+    return deriveMlDsa65Address(signature.publicKey)
   return Address.fromPublicKey(extractPublicKey(options))
 }
 
@@ -622,6 +701,41 @@ export function deriveSlhDsa128Address(
 }
 
 /**
+ * Derives the 20-byte Tempo address of an ML-DSA-65 (`0x0a`) public key (TIP-1193):
+ * `last20(keccak256(0x0a || DOMAIN_TAG || pk))`, where
+ * `DOMAIN_TAG = keccak256("ml-dsa-65:address:v1")`.
+ *
+ * @example
+ * ```ts twoslash
+ * import { MlDsa65 } from 'ox'
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const { publicKey } = MlDsa65.createKeyPair()
+ * const address = SignatureEnvelope.deriveMlDsa65Address(publicKey)
+ * ```
+ *
+ * @param publicKey - The raw 1,952-byte ML-DSA-65 public key.
+ * @returns The Tempo address of the public key.
+ */
+export function deriveMlDsa65Address(
+  publicKey: Hex.Hex | Bytes.Bytes,
+): Address.Address {
+  const bytes = Bytes.from(publicKey)
+  if (bytes.length !== ox_MlDsa65.publicKeySize)
+    throw new InvalidApprovalError({
+      reason: `ML-DSA-65 public key must be ${ox_MlDsa65.publicKeySize} bytes`,
+    })
+  const digest = Hash.keccak256(
+    Hex.concat(
+      serializedMlDsa65Type,
+      mlDsa65AddressDomainTag,
+      Hex.fromBytes(bytes),
+    ),
+  )
+  return Hex.slice(digest, 12)
+}
+
+/**
  * Extracts the public key of the signer from a {@link ox#SignatureEnvelope.SignatureEnvelope}.
  *
  * - **secp256k1**: Recovers the public key from the payload via `ecrecover`.
@@ -663,6 +777,7 @@ export function extractPublicKey(
     case 'keychain':
       return extractPublicKey({ payload, signature: signature.inner })
     case 'slhDsa128':
+    case 'mlDsa65':
     case 'configurable':
       // A configurable signature aggregates multiple owner approvals and has no
       // single public key; recover the configurable account via `extractAddress`.
@@ -695,6 +810,9 @@ export declare namespace extractPublicKey {
  * - Type `0x02` + variable: WebAuthn signature (webauthnData, r, s, pubKeyX, pubKeyY)
  * - Type `0x03` + 20 bytes + inner: Keychain V1 signature (userAddress + inner signature)
  * - Type `0x04` + 20 bytes + inner: Keychain V2 signature (userAddress + inner signature)
+ * - Type `0x05` + RLP: Configurable account signature (account, config, owner approvals)
+ * - Type `0x06` + 7,888 bytes: SLH-DSA-SHAKE-128s signature (publicKey, signature)
+ * - Type `0x0a` + 5,261 bytes: ML-DSA-65 signature (publicKey, signature)
  *
  * [Signature Types](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#signature-types)
  *
@@ -881,6 +999,12 @@ function deserialize_(value: Serialized): SignatureEnvelope {
               reason: 'invalid SLH-DSA-128s owner signature length',
               serialized,
             })
+        } else if (innerType === serializedMlDsa65Type) {
+          if (innerSize !== AccountConfig.mlDsa65SignatureBytes)
+            throw new InvalidSerializedError({
+              reason: 'invalid ML-DSA-65 owner signature length',
+              serialized,
+            })
         } else if (innerSize > AccountConfig.maxOwnerSignatureBytes) {
           throw new InvalidSerializedError({
             reason: 'invalid configurable owner signature',
@@ -918,8 +1042,22 @@ function deserialize_(value: Serialized): SignatureEnvelope {
     } satisfies SlhDsa128
   }
 
+  if (typeId === serializedMlDsa65Type) {
+    const expected = ox_MlDsa65.publicKeySize + ox_MlDsa65.signatureSize
+    if (dataSize !== expected)
+      throw new InvalidSerializedError({
+        reason: `Invalid ML-DSA-65 signature envelope size: expected ${expected} bytes, got ${dataSize} bytes`,
+        serialized,
+      })
+    return {
+      publicKey: Hex.slice(data, 0, ox_MlDsa65.publicKeySize),
+      signature: Hex.slice(data, ox_MlDsa65.publicKeySize),
+      type: 'mlDsa65',
+    } satisfies MlDsa65
+  }
+
   throw new InvalidSerializedError({
-    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), ${serializedConfigurableType} (Configurable), or ${serializedSlhDsa128Type} (SLH-DSA-128s)`,
+    reason: `Unknown signature type identifier: ${typeId}. Expected ${serializedP256Type} (P256), ${serializedWebAuthnType} (WebAuthn), ${serializedKeychainType} (Keychain V1), ${serializedKeychainV2Type} (Keychain V2), ${serializedConfigurableType} (Configurable), ${serializedSlhDsa128Type} (SLH-DSA-128s), or ${serializedMlDsa65Type} (ML-DSA-65)`,
     serialized,
   })
 }
@@ -1116,6 +1254,8 @@ export function from<const value extends from.Value>(
                   return { keyId: Address.fromPublicKey(inner.publicKey) }
                 if (inner.type === 'slhDsa128')
                   return { keyId: deriveSlhDsa128Address(inner.publicKey) }
+                if (inner.type === 'mlDsa65')
+                  return { keyId: deriveMlDsa65Address(inner.publicKey) }
                 if (inner.type === 'secp256k1' && options?.payload)
                   return {
                     keyId: Address.fromPublicKey(
@@ -1160,16 +1300,18 @@ export declare namespace from {
         ? Extract<SignatureEnvelope, { type: 'configurable' }>
         : value extends SlhDsa128
           ? Extract<SignatureEnvelope, { type: 'slhDsa128' }>
-          : IsNarrowable<value, SignatureEnvelope> extends true
-            ? SignatureEnvelope
-            : Assign<
-                value,
-                {
-                  readonly type: GetType<value>
-                } & (GetType<value> extends 'keychain'
-                  ? { keyId?: Address.Address | undefined }
-                  : {})
-              >
+          : value extends MlDsa65
+            ? Extract<SignatureEnvelope, { type: 'mlDsa65' }>
+            : IsNarrowable<value, SignatureEnvelope> extends true
+              ? SignatureEnvelope
+              : Assign<
+                  value,
+                  {
+                    readonly type: GetType<value>
+                  } & (GetType<value> extends 'keychain'
+                    ? { keyId?: Address.Address | undefined }
+                    : {})
+                >
 }
 
 /**
@@ -1265,6 +1407,16 @@ export function fromRpc(envelope: SignatureEnvelopeRpc): SignatureEnvelope {
     return result
   }
 
+  if (envelope.type === 'mlDsa65') {
+    const result = {
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+      type: 'mlDsa65',
+    } satisfies MlDsa65
+    assert(result)
+    return result
+  }
+
   if (
     envelope.type === 'keychain' ||
     ('userAddress' in envelope && 'signature' in envelope)
@@ -1318,7 +1470,7 @@ export declare namespace fromRpc {
  * ```
  *
  * @param envelope - The signature envelope to inspect.
- * @returns The signature type ('secp256k1', 'p256', or 'webAuthn').
+ * @returns The signature type.
  * @throws `CoercionError` if the envelope type cannot be determined.
  */
 export function getType<
@@ -1365,7 +1517,7 @@ export function getType<
   )
     return 'webAuthn' as never
 
-  // Detect SLH-DSA signature
+  // Detect SLH-DSA and ML-DSA signatures by their sizes
   if (
     'signature' in envelope &&
     'publicKey' in envelope &&
@@ -1378,6 +1530,11 @@ export function getType<
     const signatureSize = Hex.size(envelope.signature)
     if (publicKeySize === 32 && signatureSize === 7856)
       return 'slhDsa128' as never
+    if (
+      publicKeySize === ox_MlDsa65.publicKeySize &&
+      signatureSize === ox_MlDsa65.signatureSize
+    )
+      return 'mlDsa65' as never
   }
 
   // Detect Keychain signature
@@ -1403,6 +1560,8 @@ export function getType<
  * - Keychain V1: `0x03` + userAddress (20) + inner signature (recursive)
  * - Keychain V2: `0x04` + userAddress (20) + inner signature (recursive)
  * - Configurable: `0x05` + RLP `[account, config, signatures]`
+ * - SLH-DSA-SHAKE-128s: `0x06` + publicKey (32) + signature (7,856) = 7,889 bytes
+ * - ML-DSA-65: `0x0a` + publicKey (1,952) + signature (3,309) = 5,262 bytes
  *
  * [Signature Types](https://docs.tempo.xyz/protocol/transactions/spec-tempo-transaction#signature-types)
  *
@@ -1475,6 +1634,17 @@ export function serialize(
       serializedSlhDsa128Type,
       slh.publicKey,
       slh.signature,
+      options.magic ? magicBytes : '0x',
+    )
+  }
+
+  if (type === 'mlDsa65') {
+    const ml = envelope as MlDsa65
+    assert(ml)
+    return Hex.concat(
+      serializedMlDsa65Type,
+      ml.publicKey,
+      ml.signature,
       options.magic ? magicBytes : '0x',
     )
   }
@@ -1662,6 +1832,15 @@ export function toRpc<const envelope extends toRpc.Input>(
     } as never
   }
 
+  if (type === 'mlDsa65') {
+    const ml = envelope as MlDsa65
+    return {
+      publicKey: ml.publicKey,
+      signature: ml.signature,
+      type: 'mlDsa65',
+    } as never
+  }
+
   throw new CoercionError({ envelope })
 }
 
@@ -1683,7 +1862,9 @@ export declare namespace toRpc {
               ? ConfigurableRpc
               : GetType<envelope> extends 'slhDsa128'
                 ? SlhDsa128Rpc
-                : SignatureEnvelopeRpc
+                : GetType<envelope> extends 'mlDsa65'
+                  ? MlDsa65Rpc
+                  : SignatureEnvelopeRpc
 
   type ErrorType =
     | assert.ErrorType
@@ -1730,7 +1911,7 @@ export declare namespace validate {
 /**
  * Verifies a signature envelope against a digest/payload.
  *
- * Supports `secp256k1`, `p256`, and `webAuthn` signature types.
+ * Supports `secp256k1`, `p256`, `webAuthn`, `slhDsa128`, and `mlDsa65` signature types.
  *
  * :::warning
  * `keychain` signatures are not supported and will throw an error.
@@ -1850,6 +2031,24 @@ export function verify(
     if (!Address.isEqual(envelopeAddress, expectedAddress)) return false
     // TIP-1190: pure-mode FIPS 205 with an empty context over the role digest.
     return ox_SlhDsaShake128s.verify({
+      payload,
+      publicKey: envelope.publicKey,
+      signature: envelope.signature,
+    })
+  }
+
+  if (envelope.type === 'mlDsa65') {
+    const expectedAddress = (() => {
+      if (parameters.address) return parameters.address
+      if (typeof parameters.publicKey === 'string')
+        return deriveMlDsa65Address(parameters.publicKey)
+      return undefined
+    })()
+    if (!expectedAddress) return false
+    const envelopeAddress = deriveMlDsa65Address(envelope.publicKey)
+    if (!Address.isEqual(envelopeAddress, expectedAddress)) return false
+    // TIP-1193: pure-mode FIPS 204 with an empty context over the role digest.
+    return ox_MlDsa65.verify({
       payload,
       publicKey: envelope.publicKey,
       signature: envelope.signature,
