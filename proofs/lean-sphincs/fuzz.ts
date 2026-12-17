@@ -72,7 +72,7 @@ for (let i = 0; i < cases; i++) {
     const expected = await request(`keygen ${hex(seed)} ${b}`)
     for (const [name, engine] of Object.entries(engines)) {
       const key = engine.getSigningKey(seed, { b })
-      const publicKey = hex(key.subarray(32, 50)) + hex(key.subarray(82, 100))
+      const publicKey = hex(key.subarray(32, 52)) + hex(key.subarray(84, 104))
       if (publicKey !== expected) {
         failures++
         console.log(`FAIL keygen ${name} seed=${hex(seed)} b=${b}`)
