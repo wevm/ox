@@ -68,13 +68,14 @@ export type Type = typeof type
  * @param envelope - The transaction envelope to assert.
  */
 export function assert(envelope: PartialBy<TxEnvelopeEip2930, 'type'>) {
-  const { chainId, gasPrice, to } = envelope
+  const { chainId, gasPrice, to, value } = envelope
   if (
     typeof chainId !== 'undefined' &&
     (!Number.isSafeInteger(chainId) || chainId <= 0)
   )
     throw new TransactionEnvelope.InvalidChainIdError({ chainId })
   if (to) Address.assert(to, { strict: false })
+  Tx.assertValue(value)
   if (gasPrice && BigInt(gasPrice) > 2n ** 256n - 1n)
     throw new TransactionEnvelope.GasPriceTooHighError({ gasPrice })
 }
@@ -82,6 +83,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip2930, 'type'>) {
 export declare namespace assert {
   type ErrorType =
     | Address.assert.ErrorType
+    | Hex.IntegerOutOfRangeError
     | TransactionEnvelope.InvalidChainIdError
     | TransactionEnvelope.GasPriceTooHighError
     | Errors.GlobalErrorType

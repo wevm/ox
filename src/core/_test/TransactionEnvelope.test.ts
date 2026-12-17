@@ -388,6 +388,31 @@ describe('serialize', () => {
     expect(TransactionEnvelope.serialize(eip8141)).toBe(serialized8141)
   })
 
+  test('behavior: rejects a value above 2^256 - 1', () => {
+    // `deserialize` rejects a 33-byte `value`, so `serialize` must not write one.
+    const errors = [legacy, eip2930, eip1559, eip4844, eip7702].map(
+      (envelope) => {
+        try {
+          return TransactionEnvelope.serialize({
+            ...envelope,
+            value: 2n ** 256n,
+          } as never)
+        } catch (error) {
+          return `${envelope.type}: ${(error as Error).name}`
+        }
+      },
+    )
+    expect(errors).toMatchInlineSnapshot(`
+      [
+        "legacy: Hex.IntegerOutOfRangeError",
+        "eip2930: Hex.IntegerOutOfRangeError",
+        "eip1559: Hex.IntegerOutOfRangeError",
+        "eip4844: Hex.IntegerOutOfRangeError",
+        "eip7702: Hex.IntegerOutOfRangeError",
+      ]
+    `)
+  })
+
   test('behavior: routes to the matching concrete serializer', () => {
     expect(TransactionEnvelope.serialize(eip1559)).toBe(
       TxEnvelopeEip1559.serialize(eip1559),
