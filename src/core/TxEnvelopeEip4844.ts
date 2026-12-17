@@ -3,6 +3,7 @@ import * as Blobs from './Blobs.js'
 import type * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
+import * as Tx from './internal/tx.js'
 import type {
   Assign,
   Compute,
@@ -160,7 +161,11 @@ export function deserialize(
   ] = transactionArray
   const [blobs, commitments, proofs] = wrapperArray
 
-  if (!(transactionArray.length === 11 || transactionArray.length === 14))
+  if (
+    !(transactionArray.length === 11 || transactionArray.length === 14) ||
+    // Fields are byte strings, except the lists the envelope defines.
+    !Tx.hasFieldShapes(transactionArray, { 8: 'accessList', 10: 'bytesList' })
+  )
     throw new TransactionEnvelope.InvalidSerializedError({
       attributes: {
         chainId,
@@ -186,6 +191,19 @@ export function deserialize(
 
   // A blob transaction cannot create a contract, so `to` is never empty.
   if (to === '0x') throw new TransactionEnvelope.MissingToError({ type })
+
+  // Integer fields are canonical, and `nonce`, `value` and `maxFeePerBlobGas`
+  // are fixed-width.
+  Tx.assertScalar(chainId as Hex.Hex)
+  Tx.assertScalar(nonce as Hex.Hex, 32)
+  Tx.assertScalar(maxPriorityFeePerGas as Hex.Hex)
+  Tx.assertScalar(maxFeePerGas as Hex.Hex)
+  Tx.assertScalar(gas as Hex.Hex)
+  Tx.assertScalar(value as Hex.Hex, 32)
+  Tx.assertScalar(maxFeePerBlobGas as Hex.Hex, 32)
+  Tx.assertScalar(yParity as Hex.Hex | undefined)
+  Tx.assertScalar(r as Hex.Hex | undefined)
+  Tx.assertScalar(s as Hex.Hex | undefined)
 
   let transaction = {
     blobVersionedHashes: blobVersionedHashes as Hex.Hex[],

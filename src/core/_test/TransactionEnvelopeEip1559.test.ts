@@ -186,12 +186,12 @@ describe('deserialize', () => {
     test('default', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
       ]).slice(2)}` as const
@@ -204,7 +204,6 @@ describe('deserialize', () => {
           "nonce": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
         }
       `)
     })
@@ -212,12 +211,12 @@ describe('deserialize', () => {
     test('empty sig', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // r
@@ -235,7 +234,6 @@ describe('deserialize', () => {
           "s": 0n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -244,12 +242,12 @@ describe('deserialize', () => {
     test('low sig coords', () => {
       const serialized = `0x02${Rlp.fromHex([
         Hex.fromNumber(1), // chainId
-        Hex.fromNumber(0), // nonce
+        '0x', // nonce
         Hex.fromNumber(1), // maxPriorityFeePerGas
         Hex.fromNumber(1), // maxFeePerGas
         Hex.fromNumber(1), // gas
         '0x0000000000000000000000000000000000000000', // to
-        Hex.fromNumber(0), // value
+        '0x', // value
         '0x', // data
         '0x', // accessList
         '0x', // r
@@ -267,7 +265,6 @@ describe('deserialize', () => {
           "s": 420n,
           "to": "0x0000000000000000000000000000000000000000",
           "type": "eip1559",
-          "value": 0n,
           "yParity": 0,
         }
       `)
@@ -275,6 +272,55 @@ describe('deserialize', () => {
   })
 
   describe('errors', () => {
+    test('non-canonical fields', () => {
+      // Each case changes one field of a valid signed transaction.
+      const serialized = TxEnvelopeEip1559.serialize(
+        TxEnvelopeEip1559.from({
+          chainId: 1,
+          gas: 21000n,
+          maxFeePerGas: 2n,
+          to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+        }),
+        {
+          signature: { r: 1n, s: 2n, yParity: 0 },
+        },
+      )
+      const fields = Rlp.toHex(Hex.slice(serialized, 1)) as readonly unknown[]
+      const deserialize = (index: number, field: unknown) => {
+        const fields_ = [...fields]
+        fields_[index] = field
+        try {
+          TxEnvelopeEip1559.deserialize(
+            Hex.concat('0x02', Rlp.fromHex(fields_ as never)) as never,
+          )
+          return 'parsed'
+        } catch (error) {
+          return (error as Error).name
+        }
+      }
+      expect({
+        accessListEntry: deserialize(8, [
+          ['0x70997970c51812dc3a010c7d01b50e0d17dc79c8', [], '0x01'],
+        ]),
+        leadingZeroGas: deserialize(4, '0x005208'),
+        leadingZeroS: deserialize(11, '0x0002'),
+        listNonce: deserialize(1, ['0x01']),
+        listTo: deserialize(5, []),
+        wideNonce: deserialize(1, `0x01${'00'.repeat(32)}`),
+        wideValue: deserialize(6, `0x01${'00'.repeat(32)}`),
+      }).toMatchInlineSnapshot(`
+        {
+          "accessListEntry": "TransactionEnvelope.InvalidSerializedError",
+          "leadingZeroGas": "Rlp.NonCanonicalError",
+          "leadingZeroS": "Rlp.NonCanonicalError",
+          "listNonce": "TransactionEnvelope.InvalidSerializedError",
+          "listTo": "TransactionEnvelope.InvalidSerializedError",
+          "wideNonce": "Bytes.SizeOverflowError",
+          "wideValue": "Bytes.SizeOverflowError",
+        }
+      `)
+    })
+
     test('tip above empty fee cap', () => {
       const serialized = TxEnvelopeEip1559.serialize({
         chainId: 1,
@@ -292,12 +338,12 @@ describe('deserialize', () => {
         TxEnvelopeEip1559.deserialize(
           `0x02${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [
               [
@@ -319,12 +365,12 @@ describe('deserialize', () => {
         TxEnvelopeEip1559.deserialize(
           `0x02${Rlp.fromHex([
             Hex.fromNumber(1), // chainId
-            Hex.fromNumber(0), // nonce
+            '0x', // nonce
             Hex.fromNumber(1), // maxPriorityFeePerGas
             Hex.fromNumber(1), // maxFeePerGas
             Hex.fromNumber(1), // gas
             '0x0000000000000000000000000000000000000000', // to
-            Hex.fromNumber(0), // value
+            '0x', // value
             '0x', // data
             [['0x123456', ['0x0']]], // accessList
           ]).slice(2)}`,
@@ -502,6 +548,23 @@ describe('hash', () => {
 })
 
 describe('serialize', () => {
+  test('behavior: value above 2^256 - 1', () => {
+    // `deserialize` rejects a 33-byte `value`, so `serialize` must not write one.
+    expect(() =>
+      TxEnvelopeEip1559.serialize(
+        TxEnvelopeEip1559.from({
+          chainId: 1,
+          gas: 21000n,
+          maxFeePerGas: 2n,
+          to: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+          value: 2n ** 256n,
+        }),
+      ),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`115792089237316195423570985008687907853269984665640564039457584007913129639936\` is not in safe 256-bit unsigned integer range (\`0\` to \`115792089237316195423570985008687907853269984665640564039457584007913129639935\`)]`,
+    )
+  })
+
   const transaction = TxEnvelopeEip1559.from({
     chainId: 1,
     nonce: 785n,
