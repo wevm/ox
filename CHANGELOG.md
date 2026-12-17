@@ -1,5 +1,15 @@
 # ox
 
+## 1.10.5
+
+### Patch Changes
+
+- [#811](https://github.com/wevm/ox/pull/811) [`4f5d70e`](https://github.com/wevm/ox/commit/4f5d70ed5cbf1017eb55b7d9729c06a0dc025868) Thanks [@brendanjryan](https://github.com/brendanjryan)! - Added `SignatureEnvelope.isLowS` and `SignatureEnvelope.toLowS` for Tempo signatures.
+
+- [#825](https://github.com/wevm/ox/pull/825) [`b76cea5`](https://github.com/wevm/ox/commit/b76cea5069ec0a8b185ab2b59f08e241e1c8a490) Thanks [@jxom](https://github.com/jxom)! - Allowed direct SLH-DSA-SHAKE-128s (`0x06`, `slhDsa128`) signatures in `AuthorizationTempo` and its `ox/zod/tempo` schemas, so Tempo `authorizationList` entries signed by a [TIP-1190](https://tips.sh/1190) key now sign, serialize, convert to and from RPC, and verify.
+
+- [#838](https://github.com/wevm/ox/pull/838) [`4188878`](https://github.com/wevm/ox/commit/4188878a26af90590bebd51620c1445ab27ebceb) Thanks [@jxom](https://github.com/jxom)! - Changed `SignatureEnvelope.deriveSlhDsa128Address` to the [TIP-1190](https://tips.sh/1190) derivation the Tempo node now uses, `last20(keccak256(0x06 || keccak256("slh-dsa-shake-128s:address:v1") || pk))`, so every SLH-DSA-SHAKE-128s (`0x06`) address changes.
+
 ## 1.10.4
 
 ### Patch Changes

@@ -1,7 +1,7 @@
 import * as Address from '../core/Address.js'
-import { shake256 } from '@noble/hashes/sha3.js'
 import * as Bytes from '../core/Bytes.js'
 import * as Errors from '../core/Errors.js'
+import * as Hash from '../core/Hash.js'
 import * as Hex from '../core/Hex.js'
 import type {
   Assign,
@@ -31,7 +31,9 @@ const serializedKeychainV2Type = '0x04'
 const serializedConfigurableType = '0x05'
 const serializedSlhDsa128Type = '0x06'
 
-const slhDsa128AddressDomain = 'tempo:slh-dsa:shake-128s:address:v1'
+/** `keccak256('slh-dsa-shake-128s:address:v1')`, TIP-1190 `DOMAIN_TAG[0x06]`. */
+const slhDsa128AddressDomainTag =
+  '0xc58c257afeedc0f6377c8315c11091d58a20f65dfb39aa93e34c077a0cf5ad6d'
 
 /**
  * Maximum WebAuthn signature size in bytes, excluding the type identifier
@@ -559,7 +561,8 @@ export declare namespace extractAddress {
 
 /**
  * Derives the 20-byte Tempo address of an SLH-DSA-SHAKE-128s (`0x06`) public key (TIP-1190):
- * `last20(SHAKE256("tempo:slh-dsa:shake-128s:address:v1" || pk, 256))`.
+ * `last20(keccak256(0x06 || DOMAIN_TAG || pk))`, where
+ * `DOMAIN_TAG = keccak256("slh-dsa-shake-128s:address:v1")`.
  *
  * @example
  * ```ts twoslash
@@ -579,10 +582,12 @@ export function deriveSlhDsa128Address(
     throw new InvalidApprovalError({
       reason: `SLH-DSA-128s public key must be ${ox_SlhDsaShake128s.publicKeySize} bytes`,
     })
-  const digest = Hex.fromBytes(
-    shake256(Bytes.concat(Bytes.fromString(slhDsa128AddressDomain), bytes), {
-      dkLen: 32,
-    }),
+  const digest = Hash.keccak256(
+    Hex.concat(
+      serializedSlhDsa128Type,
+      slhDsa128AddressDomainTag,
+      Hex.fromBytes(bytes),
+    ),
   )
   return Hex.slice(digest, 12)
 }
@@ -2018,4 +2023,92 @@ export class InvalidApprovalError extends Errors.BaseError {
  */
 export class VerificationError extends Errors.BaseError {
   override readonly name = 'SignatureEnvelope.VerificationError'
+}
+
+const secp256k1Order =
+  0xfffffffffffffffffffffffffffffffebaaedce6af48a03bbfd25e8cd0364141n
+const p256Order =
+  0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551n
+
+/** Checks the low-s bound on all ECDSA signatures in an envelope. This does not verify the signatures.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
+ * SignatureEnvelope.isLowS(envelope)
+ * ```
+ */
+export function isLowS(envelope: SignatureEnvelope): boolean {
+  switch (envelope.type) {
+    case 'keychain':
+      return isLowS(envelope.inner)
+    case 'configurable':
+      return envelope.signatures.every(isLowS)
+    case 'slhDsa128':
+      return true
+    case 'secp256k1':
+      return BigInt(envelope.signature.s) <= secp256k1Order / 2n
+    default:
+      return BigInt(envelope.signature.s) <= p256Order / 2n
+  }
+}
+
+/** Normalizes ECDSA signatures without mutating the envelope. Flips secp256k1 recovery parity to preserve the signer.
+ *
+ * @example
+ * ```ts twoslash
+ * import { SignatureEnvelope } from 'ox/tempo'
+ *
+ * const envelope = SignatureEnvelope.from({
+ *   r: '0x01',
+ *   s: '0x02',
+ *   yParity: 0
+ * })
+ * SignatureEnvelope.toLowS(envelope)
+ * ```
+ */
+export function toLowS<envelope extends SignatureEnvelope>(
+  envelope: envelope,
+): Extract<SignatureEnvelope, { type: envelope['type'] }>
+/** @internal */
+export function toLowS(envelope: SignatureEnvelope): SignatureEnvelope {
+  if (isLowS(envelope)) return envelope
+  switch (envelope.type) {
+    case 'keychain':
+      return { ...envelope, inner: toLowS(envelope.inner) }
+    case 'configurable':
+      return {
+        ...envelope,
+        signatures: envelope.signatures.map((approval) => toLowS(approval)),
+      }
+    case 'slhDsa128':
+      return envelope
+    case 'secp256k1': {
+      const { r, s, yParity } = envelope.signature
+      return {
+        ...envelope,
+        signature: {
+          r,
+          s: Hex.fromNumber(secp256k1Order - BigInt(s), { size: 32 }),
+          yParity: yParity === 0 ? 1 : 0,
+        },
+      }
+    }
+    default:
+      return {
+        ...envelope,
+        signature: {
+          ...envelope.signature,
+          s: Hex.fromNumber(p256Order - BigInt(envelope.signature.s), {
+            size: 32,
+          }),
+        },
+      }
+  }
 }

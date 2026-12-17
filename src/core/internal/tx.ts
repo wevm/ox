@@ -1,6 +1,7 @@
 import * as Bytes from '../Bytes.js'
 import * as Hex from '../Hex.js'
 import * as Rlp from '../Rlp.js'
+import * as Solidity from '../Solidity.js'
 import type { RecursiveArray } from './types.js'
 
 const hexes = /*#__PURE__*/ Array.from({ length: 256 }, (_v, i) =>
@@ -170,6 +171,24 @@ export function assertScalar(value: Bytes.Bytes, size?: number): void {
       givenSize: value.length,
       maxSize: size,
     })
+}
+
+/**
+ * Asserts that a transaction `value` fits in 256 bits. The execution specs
+ * type it as `U256`, and `deserialize` rejects a wider one, so a larger value
+ * would serialize to bytes that no node, nor Ox itself, decodes.
+ *
+ * @internal
+ */
+export function assertValue(value: bigint | number | undefined): void {
+  if (value === undefined || BigInt(value) <= Solidity.maxUint256) return
+  throw new Hex.IntegerOutOfRangeError({
+    max: `${Solidity.maxUint256}`,
+    min: '0',
+    signed: false,
+    size: 32,
+    value: `${value}`,
+  })
 }
 
 /**

@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'vp/test'
 import * as core_AuthorizationTempo from '../../../tempo/AuthorizationTempo.js'
-import * as core_SignatureEnvelope from '../../../tempo/SignatureEnvelope.js'
 import * as z_AuthorizationTempo from '../AuthorizationTempo.js'
 import * as z from 'zod/mini'
 
@@ -73,38 +72,26 @@ describe('AuthorizationTempo', () => {
     ).toBe(false)
   })
 
-  test('rejects SLH-DSA signatures in EIP-7702 authorizations', () => {
-    const slh128Sig = {
-      publicKey: ('0x' + '11'.repeat(32)) as `0x${string}`,
-      signature: ('0x' + '22'.repeat(7856)) as `0x${string}`,
-      type: 'slhDsa128' as const,
-    }
-    for (const signature of [slh128Sig]) {
-      const rpcAuth = {
-        address: signedRpc.address,
-        chainId: signedRpc.chainId,
-        nonce: signedRpc.nonce,
-        signature: core_SignatureEnvelope.toRpc(signature),
-      }
-      const domainAuth = {
-        address: signedRpc.address,
-        chainId: 1,
-        nonce: 42n,
-        signature,
-      }
-      expect(z.safeDecode(z_AuthorizationTempo.Signed, rpcAuth).success).toBe(
-        false,
-      )
-      expect(
-        z.safeEncode(z_AuthorizationTempo.Signed, domainAuth).success,
-      ).toBe(false)
-      expect(
-        z.safeEncode(z_AuthorizationTempo.SignedToRpc, domainAuth).success,
-      ).toBe(false)
-      expect(z.safeParse(z_AuthorizationTempo.Rpc, rpcAuth).success).toBe(false)
-      expect(z.safeParse(z_AuthorizationTempo.Domain, domainAuth).success).toBe(
-        false,
-      )
-    }
+  test('accepts direct SLH-DSA-SHAKE-128s (0x06) signatures', () => {
+    const domainAuth = core_AuthorizationTempo.from(
+      { address: signedRpc.address, chainId: 1, nonce: 42n },
+      {
+        signature: {
+          publicKey: `0x${'11'.repeat(32)}`,
+          signature: `0x${'22'.repeat(7856)}`,
+          type: 'slhDsa128',
+        },
+      },
+    )
+    const rpcAuth = core_AuthorizationTempo.toRpc(domainAuth)
+    expect(rpcAuth.signature).toMatchObject({ type: 'slhDsa128s' })
+
+    expect(z.decode(z_AuthorizationTempo.Signed, rpcAuth)).toEqual(domainAuth)
+    expect(z.encode(z_AuthorizationTempo.Signed, domainAuth)).toEqual(rpcAuth)
+    expect(z.encode(z_AuthorizationTempo.SignedToRpc, domainAuth)).toEqual(
+      rpcAuth,
+    )
+    expect(z.parse(z_AuthorizationTempo.Rpc, rpcAuth)).toEqual(rpcAuth)
+    expect(z.parse(z_AuthorizationTempo.Domain, domainAuth)).toEqual(domainAuth)
   })
 })

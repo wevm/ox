@@ -8,6 +8,7 @@ import {
   AuthorizationTempo,
   KeyAuthorization,
   SignatureEnvelope,
+  TransactionRequest,
   TxEnvelopeTempo,
 } from 'ox/tempo'
 import { describe, expect, test } from 'vp/test'
@@ -30,6 +31,7 @@ const sigs128 = JSON.parse(
     'utf8',
   ),
 ) as {
+  authorization: Hex.Hex
   hash: Hex.Hex
   message: Hex.Hex
   operation: Hex.Hex
@@ -46,6 +48,14 @@ describe('TIP-1190 key derivation', () => {
     expect(() =>
       SignatureEnvelope.deriveSlhDsa128Address(new Uint8Array(31)),
     ).toThrow(SignatureEnvelope.InvalidApprovalError)
+  })
+
+  test('derives the Tempo node address for a fixed public key', () => {
+    expect(
+      SignatureEnvelope.deriveSlhDsa128Address(
+        '0xfcdc25dc1081eece8e47c100eadf4c3abe2dbecf9358d546512c8a8f26e42fce',
+      ),
+    ).toMatchInlineSnapshot(`"0x8a97b83bc947e876b9ced1cc03ff115cf8246be5"`)
   })
 })
 
@@ -212,14 +222,6 @@ describe('TIP-1190 SignatureEnvelope 0x06', () => {
       version: 'v2',
     })
     expect(SignatureEnvelope.deserialize(kc128).type).toBe('keychain')
-
-    // 0x06 rejected in AuthorizationTempo
-    expect(() =>
-      AuthorizationTempo.from(
-        { address: ecdsaAddr, chainId: 1, nonce: 0n },
-        { signature: env128 },
-      ),
-    ).toThrow(SignatureEnvelope.InvalidApprovalError)
   })
 })
 
@@ -308,37 +310,77 @@ describe('TIP-1190 edge cases and regressions', () => {
     expect(feePayerCfg.startsWith('0x78')).toBe(true)
   })
 
-  test('AuthorizationTempo rejects slhDsa128 across all entrypoints', () => {
-    const env128 = SignatureEnvelope.from({
-      publicKey: pk128,
-      signature: dummySig128,
-      type: 'slhDsa128',
+  test('AuthorizationTempo signs, round trips, and verifies a direct 0x06 signer', () => {
+    const authorization = AuthorizationTempo.from({
+      address: '0xbe95c3f554e9fc85ec51be69a3d807a0d55bcf2c',
+      chainId: 4217,
+      nonce: 7n,
     })
-    for (const sig of [env128]) {
-      const signed = {
-        address: ecdsaAddr,
-        chainId: 1,
-        nonce: 0n,
-        signature: sig,
-      } as any
-      expect(() => AuthorizationTempo.from(signed)).toThrow(
-        SignatureEnvelope.InvalidApprovalError,
-      )
-      expect(() => AuthorizationTempo.toRpc(signed)).toThrow(
-        SignatureEnvelope.InvalidApprovalError,
-      )
-      expect(() => AuthorizationTempo.toTuple(signed)).toThrow(
-        SignatureEnvelope.InvalidApprovalError,
-      )
-      expect(() =>
-        AuthorizationTempo.fromRpc({
-          address: ecdsaAddr,
-          chainId: '0x1',
-          nonce: '0x0',
-          signature: SignatureEnvelope.toRpc(sig),
-        } as any),
-      ).toThrow(SignatureEnvelope.InvalidApprovalError)
-    }
+    const payload = AuthorizationTempo.getSignPayload(authorization)
+    expect(payload).toMatchInlineSnapshot(
+      `"0xf22ee05758ee79868d4973fcf68a50a055184a324955c6064b8cb8ff18ae86c5"`,
+    )
+
+    // `sigs128.authorization` is `SlhDsaShake128s.sign({ payload, privateKey: sk128 })`:
+    // pure-mode FIPS 205 with an empty context over the authorization digest.
+    const signed = AuthorizationTempo.from(authorization, {
+      signature: {
+        publicKey: pk128,
+        signature: sigs128.authorization,
+        type: 'slhDsa128',
+      },
+    })
+
+    const tuple = AuthorizationTempo.toTuple(signed)
+    expect(Hex.slice(tuple[3], 0, 1)).toBe('0x06')
+    expect(Hex.size(tuple[3])).toBe(AccountConfig.slhDsa128SignatureBytes)
+    expect(AuthorizationTempo.fromTuple(tuple)).toEqual(signed)
+
+    const rpc = AuthorizationTempo.toRpc(signed)
+    expect(rpc.signature).toMatchObject({ type: 'slhDsa128s' })
+    expect(AuthorizationTempo.fromRpc(rpc)).toEqual(signed)
+    expect(AuthorizationTempo.from(rpc)).toEqual(signed)
+
+    const request = TransactionRequest.toRpc({
+      authorizationList: [signed],
+      calls: [{ to: ecdsaAddr }],
+      chainId: 4217,
+    })
+    expect(TransactionRequest.fromRpc(request).authorizationList).toEqual([
+      signed,
+    ])
+
+    const envelope = TxEnvelopeTempo.from({
+      authorizationList: [signed],
+      calls: [{ to: ecdsaAddr }],
+      chainId: 4217,
+      nonce: 1n,
+    })
+    const decoded = TxEnvelopeTempo.deserialize(
+      TxEnvelopeTempo.serialize(envelope),
+    )
+    expect(decoded.authorizationList).toEqual([signed])
+
+    const [entry] = decoded.authorizationList!
+    const signature = entry!.signature
+    expect(SignatureEnvelope.extractAddress({ payload, signature })).toBe(
+      addr128,
+    )
+    expect([
+      SignatureEnvelope.verify(signature, { address: addr128, payload }),
+      SignatureEnvelope.verify(signature, { address: ecdsaAddr, payload }),
+      SignatureEnvelope.verify(signature, {
+        address: addr128,
+        payload: AuthorizationTempo.getSignPayload({
+          ...authorization,
+          nonce: 8n,
+        }),
+      }),
+      SignatureEnvelope.verify(
+        { ...signature, signature: sigs128.message } as never,
+        { address: addr128, payload },
+      ),
+    ]).toEqual([true, false, false, false])
   })
 
   test('AccountOperation verifies SLH-DSA approvals over the operation hash', async () => {
