@@ -360,6 +360,17 @@ export function fromAbi<
               type: ambiguousTypes[1]!,
             },
           )
+        // Several tuples can match one object. Prefer the one it fits exactly.
+        const values = args as readonly unknown[]
+        if (
+          matchedAbiItem.inputs.every((input, index) =>
+            internal.fitsKeys(values[index], input),
+          ) &&
+          !abiItem.inputs.every((input, index) =>
+            internal.fitsKeys(values[index], input),
+          )
+        )
+          continue
       }
 
       matchedAbiItem = abiItem
