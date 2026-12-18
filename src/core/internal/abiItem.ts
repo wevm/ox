@@ -600,7 +600,10 @@ export function isArgOfType(
     case 'string':
       return argType === 'string'
     default: {
-      if (abiParameterType === 'tuple' && 'components' in abiParameter)
+      if (abiParameterType === 'tuple' && 'components' in abiParameter) {
+        // An array has one entry per component. A longer one fits a wider tuple.
+        if (Array.isArray(arg) && arg.length !== abiParameter.components.length)
+          return false
         return Object.values(abiParameter.components).every(
           (component, index) => {
             return (
@@ -612,6 +615,7 @@ export function isArgOfType(
             )
           },
         )
+      }
 
       const integerMatch = integerTypeRegex.exec(abiParameterType)
       if (integerMatch) {
@@ -750,6 +754,41 @@ export function getAmbiguousTypes(
   }
 
   return
+}
+
+/**
+ * True when no object in `arg`, at any depth, has keys its tuple does not name.
+ *
+ * @internal
+ */
+export function fitsKeys(
+  arg: unknown,
+  abiParameter: AbiParameters.Parameter,
+): boolean {
+  if (typeof arg !== 'object' || arg === null) return true
+  const arrayComponents = getArrayComponents(abiParameter.type)
+  if (arrayComponents)
+    return (arg as readonly unknown[]).every((item) =>
+      fitsKeys(item, {
+        ...abiParameter,
+        type: arrayComponents[1],
+      } as AbiParameters.Parameter),
+    )
+  if (!('components' in abiParameter)) return true
+  const { components } = abiParameter
+  if (
+    !Array.isArray(arg) &&
+    Object.keys(arg).some(
+      (key) => !components.some((component) => component.name === key),
+    )
+  )
+    return false
+  return components.every((component, index) =>
+    fitsKeys(
+      getComponentValue(arg, component, index),
+      component as AbiParameters.Parameter,
+    ),
+  )
 }
 
 // Reads a tuple component's value by index from arrays and by name from objects, like `AbiParameters.encode`.

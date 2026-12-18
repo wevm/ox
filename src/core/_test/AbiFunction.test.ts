@@ -364,6 +364,34 @@ describe('encodeData', () => {
       '0x7841536500000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000004deadbeef00000000000000000000000000000000000000000000000000000000',
     )
   })
+
+  test('behavior: overloads: tuple array wider than a field prefix', () => {
+    const wideFirst = Abi.from([
+      'function f((uint256, uint256, uint256) x)',
+      'function f((uint256, uint256) x)',
+    ])
+    const shortFirst = Abi.from([
+      'function f((uint256, uint256) x)',
+      'function f((uint256, uint256, uint256) x)',
+    ])
+    const selector = AbiFunction.getSelector(
+      'function f((uint256, uint256, uint256) x)',
+    )
+
+    // A wider array fits only the tuple with the same number of components.
+    // The narrower overload is declared later in `wideFirst`, which is the
+    // order a prefix match would keep.
+    expect(
+      AbiFunction.encodeData(wideFirst, 'f', [[1n, 2n, 3n]]).startsWith(
+        selector,
+      ),
+    ).toBe(true)
+    expect(
+      AbiFunction.encodeData(shortFirst, 'f', [[1n, 2n, 3n]]).startsWith(
+        selector,
+      ),
+    ).toBe(true)
+  })
 })
 
 describe('encodeResult', () => {
