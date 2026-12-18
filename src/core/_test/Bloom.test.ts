@@ -46,6 +46,15 @@ describe('contains', () => {
     )
   })
 
+  test('error: rejects 256-byte bloom with non-hex characters', () => {
+    expect(() =>
+      Bloom.contains(
+        `0x${'zz'.repeat(256)}`,
+        '0xef2d6d194084c2de36e0dabfce45d046b37d1106',
+      ),
+    ).toThrowError(Bloom.InvalidBloomError)
+  })
+
   test('error: rejects non-hex bloom', () => {
     expect(() =>
       Bloom.contains(
@@ -76,6 +85,15 @@ describe('validate', () => {
         '0x00000000000000000000008000000000000000000000000000000000000000000000000000080000000000000000000000000000000000000000000000044000200000000000000000002000000000000000000000040000000000000000000000000000020000000000000000000800000000000800000000000800000000000000000000000000000000000000000000000000000000004000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000808002000000000400000000000000000000000060000000000000000000000000000000000000000000000100000000000002000000',
       ),
     ).toBeTruthy()
+  })
+
+  test('rejects non-hex characters', () => {
+    expect(Bloom.validate(`0x${'zz'.repeat(256)}`)).toBeFalsy()
+    expect(Bloom.validate(`0x${'0'.repeat(510)}g0`)).toBeFalsy()
+  })
+
+  test('rejects odd-length hex', () => {
+    expect(Bloom.validate(`0x${'0'.repeat(511)}`)).toBeFalsy()
   })
 })
 
