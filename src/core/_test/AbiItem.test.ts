@@ -231,6 +231,60 @@ describe('fromAbi', () => {
     `)
   })
 
+  test('behavior: uppercase selector', () => {
+    const abi = Abi.from([
+      'function transfer(address to, uint256 amount)',
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    ])
+    expect([
+      AbiItem.fromAbi(abi, '0xA9059CBB', { prepare: false }),
+      AbiItem.fromAbi(
+        abi,
+        '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+        { prepare: false },
+      ),
+    ]).toMatchInlineSnapshot(`
+      [
+        {
+          "inputs": [
+            {
+              "name": "to",
+              "type": "address",
+            },
+            {
+              "name": "amount",
+              "type": "uint256",
+            },
+          ],
+          "name": "transfer",
+          "outputs": [],
+          "stateMutability": "nonpayable",
+          "type": "function",
+        },
+        {
+          "inputs": [
+            {
+              "indexed": true,
+              "name": "from",
+              "type": "address",
+            },
+            {
+              "indexed": true,
+              "name": "to",
+              "type": "address",
+            },
+            {
+              "name": "value",
+              "type": "uint256",
+            },
+          ],
+          "name": "Transfer",
+          "type": "event",
+        },
+      ]
+    `)
+  })
+
   test('behavior: prepare = false', () => {
     expect(
       AbiItem.fromAbi(wagmiContractConfig.abi, 'balanceOf', {

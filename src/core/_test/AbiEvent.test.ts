@@ -436,6 +436,27 @@ describe('decode', () => {
     `)
   })
 
+  test('behavior: uppercase selector topic', () => {
+    const transfer = AbiEvent.from(
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    )
+    const decoded = AbiEvent.decode(transfer, {
+      data: '0x0000000000000000000000000000000000000000000000000000000000000001',
+      topics: [
+        '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+        '0x000000000000000000000000A5CC3C03994DB5B0D9A5EEDD10CABAB0813678AC',
+        '0x000000000000000000000000A5CC3C03994DB5B0D9A5EEDD10CABAB0813678AC',
+      ],
+    })
+    expect(decoded).toMatchInlineSnapshot(`
+      {
+        "from": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+        "to": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+        "value": 1n,
+      }
+    `)
+  })
+
   test('behavior: unnamed', () => {
     const transfer = AbiEvent.from(
       'event Transfer(address indexed, address indexed, uint256)',
@@ -1322,6 +1343,50 @@ describe('decodeLog', () => {
     `)
   })
 
+  test('behavior: uppercase selector topic', () => {
+    const transfer = AbiEvent.from(
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    )
+    const decoded = AbiEvent.decodeLog([transfer], {
+      data: '0x0000000000000000000000000000000000000000000000000000000000000001',
+      topics: [
+        '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+        '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+        '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+      ],
+    })
+    expect(decoded).toMatchInlineSnapshot(`
+      {
+        "args": {
+          "from": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+          "to": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+          "value": 1n,
+        },
+        "event": {
+          "hash": "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef",
+          "inputs": [
+            {
+              "indexed": true,
+              "name": "from",
+              "type": "address",
+            },
+            {
+              "indexed": true,
+              "name": "to",
+              "type": "address",
+            },
+            {
+              "name": "value",
+              "type": "uint256",
+            },
+          ],
+          "name": "Transfer",
+          "type": "event",
+        },
+      }
+    `)
+  })
+
   test('behavior: decodes an anonymous event when every event is anonymous', () => {
     const abi = Abi.from([
       {
@@ -1527,6 +1592,41 @@ describe('extractLogs', () => {
     ).toMatchInlineSnapshot(`
       [
         "Ping",
+      ]
+    `)
+  })
+
+  test('behavior: uppercase selector topic', () => {
+    const abi = Abi.from([
+      'event Transfer(address indexed from, address indexed to, uint256 value)',
+    ])
+    expect(
+      AbiEvent.extractLogs(abi, [
+        {
+          data: '0x0000000000000000000000000000000000000000000000000000000000000001',
+          topics: [
+            '0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF',
+            '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+            '0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac',
+          ],
+        },
+      ]),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "args": {
+            "from": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+            "to": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+            "value": 1n,
+          },
+          "data": "0x0000000000000000000000000000000000000000000000000000000000000001",
+          "eventName": "Transfer",
+          "topics": [
+            "0xDDF252AD1BE2C89B69C2B068FC378DAA952BA7F163C4A11628F55A4DF523B3EF",
+            "0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+            "0x000000000000000000000000a5cc3c03994db5b0d9a5eedd10cabab0813678ac",
+          ],
+        },
       ]
     `)
   })
