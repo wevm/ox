@@ -92,3 +92,37 @@ describe('toTupleList', () => {
     ])
   })
 })
+
+describe('invalid 32-byte storage key validation', () => {
+  const address = '0x1234512345123451234512345123451234512345'
+  const oddLengthKey =
+    '0x000000000000000000000000000000000000000000000000000000000000000'
+  const nonHexKey = `0x${'z'.repeat(64)}`
+  const missingPrefixKey = 'a'.repeat(66)
+
+  test('fromTupleList rejects odd-length, non-hex, and unprefixed keys', () => {
+    expect(() =>
+      AccessList.fromTupleList([[address, [oddLengthKey]]]),
+    ).toThrow()
+    expect(() =>
+      AccessList.fromTupleList([[address, [nonHexKey]]]),
+    ).toThrow()
+    expect(() =>
+      AccessList.fromTupleList([[address, [missingPrefixKey as any]]]),
+    ).toThrow()
+  })
+
+  test('toTupleList rejects odd-length, non-hex, and unprefixed keys', () => {
+    expect(() =>
+      AccessList.toTupleList([{ address, storageKeys: [oddLengthKey] }]),
+    ).toThrow()
+    expect(() =>
+      AccessList.toTupleList([{ address, storageKeys: [nonHexKey] }]),
+    ).toThrow()
+    expect(() =>
+      AccessList.toTupleList([
+        { address, storageKeys: [missingPrefixKey as any] },
+      ]),
+    ).toThrow()
+  })
+})
