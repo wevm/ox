@@ -1,5 +1,15 @@
 # ox
 
+## 1.10.8
+
+### Patch Changes
+
+- [#861](https://github.com/wevm/ox/pull/861) [`2d509d9`](https://github.com/wevm/ox/commit/2d509d9ef5e6dcdb9d3e1d63ed2150a2af80f483) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiConstructor.decode` to match deployment bytecode regardless of hexadecimal letter casing, and to throw `AbiParameters.ZeroDataError` instead of returning `undefined` when an ABI's constructor has inputs but `data` carries no arguments.
+
+- [#857](https://github.com/wevm/ox/pull/857) [`bee8b21`](https://github.com/wevm/ox/commit/bee8b21bf2662a5068b2fb9eca00fef7fbeba813) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiItem.getSignature` (and `AbiItem.getSelector`, `AbiFunction.getSelector`, `AbiEvent.getSelector`) treating tabs, line breaks, and other whitespace as part of the signature, which produced wrong selectors.
+
+- [#855](https://github.com/wevm/ox/pull/855) [`1b535a0`](https://github.com/wevm/ox/commit/1b535a083f21351e553d14dddbb81f07b754082b) Thanks [@jxom](https://github.com/jxom)! - Fixed `Hex.slice` and `Bytes.slice` with `strict: true` skipping the end offset check when `start` is omitted, so an `end` past the value's size now throws `SliceOffsetOutOfBoundsError` instead of returning the value.
+
 ## 1.10.7
 
 ### Patch Changes
