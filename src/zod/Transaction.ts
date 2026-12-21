@@ -3,13 +3,14 @@ import * as z_AccessList from './AccessList.js'
 import * as z_Address from './Address.js'
 import * as z_Authorization from './Authorization.js'
 import * as z_Frame from './Frame.js'
-import * as z_FrameSignature from './FrameSignature.js'
+import * as z_FrameProof from './FrameProof.js'
 import {
   chainId,
   chainIdToRpc,
   nonceKeys,
   nonceKeysToRpc,
   validNonce,
+  withProofs,
 } from './internal/Frame.js'
 import * as z_Hex from './Hex.js'
 import * as z_Number from './Number.js'
@@ -148,52 +149,58 @@ export const PendingEip7702 = z.object(
 const Eip8141Type = type('0x6', 'eip8141')
 
 /** EIP-8141 transaction schema. */
-export const Eip8141 = /* @__PURE__ */ z
-  .object({
-    .../* @__PURE__ */ eip8141Fields(
-      z_Uint.Uint,
-      chainId,
-      z_Frame.Frame,
-      nonceKeys,
-    ),
-    blockHash: z_Hex.Hex,
-    blockNumber: z_Uint.Uint,
-    blockTimestamp: /* @__PURE__ */ z.optional(z_Uint.Uint),
-    transactionIndex: z_Number.Number,
-  })
-  .check(z.refine(validNonce, 'Invalid keyed nonce'))
+export const Eip8141 = /* @__PURE__ */ withProofs(
+  /* @__PURE__ */ z
+    .object({
+      .../* @__PURE__ */ eip8141Fields(
+        z_Uint.Uint,
+        chainId,
+        z.union([z_FrameProof.FrameProof, z_Frame.Frame]),
+        nonceKeys,
+      ),
+      blockHash: z_Hex.Hex,
+      blockNumber: z_Uint.Uint,
+      blockTimestamp: /* @__PURE__ */ z.optional(z_Uint.Uint),
+      transactionIndex: z_Number.Number,
+    })
+    .check(z.refine(validNonce, 'Invalid keyed nonce')),
+)
 
 /** Encode-only EIP-8141 transaction schema accepting numberish values. */
-export const Eip8141ToRpc = /* @__PURE__ */ z
-  .object({
-    .../* @__PURE__ */ eip8141Fields(
-      z_Uint.UintToRpc,
-      chainIdToRpc,
-      z_Frame.FrameToRpc,
-      nonceKeysToRpc,
-    ),
-    blockHash: z_Hex.Hex,
-    blockNumber: z_Uint.UintToRpc,
-    blockTimestamp: /* @__PURE__ */ z.optional(z_Uint.UintToRpc),
-    transactionIndex: z_Number.NumberToRpc,
-  })
-  .check(z.refine(validNonce, 'Invalid keyed nonce'))
+export const Eip8141ToRpc = /* @__PURE__ */ withProofs(
+  /* @__PURE__ */ z
+    .object({
+      .../* @__PURE__ */ eip8141Fields(
+        z_Uint.UintToRpc,
+        chainIdToRpc,
+        z.union([z_FrameProof.FrameProofToRpc, z_Frame.FrameToRpc]),
+        nonceKeysToRpc,
+      ),
+      blockHash: z_Hex.Hex,
+      blockNumber: z_Uint.UintToRpc,
+      blockTimestamp: /* @__PURE__ */ z.optional(z_Uint.UintToRpc),
+      transactionIndex: z_Number.NumberToRpc,
+    })
+    .check(z.refine(validNonce, 'Invalid keyed nonce')),
+)
 
 /** Pending EIP-8141 transaction schema. */
-export const PendingEip8141 = /* @__PURE__ */ z
-  .object({
-    .../* @__PURE__ */ eip8141Fields(
-      z_Uint.Uint,
-      chainId,
-      z_Frame.Frame,
-      nonceKeys,
-    ),
-    blockHash: /* @__PURE__ */ z.null(),
-    blockNumber: /* @__PURE__ */ z.null(),
-    blockTimestamp: /* @__PURE__ */ z.optional(/* @__PURE__ */ z.null()),
-    transactionIndex: /* @__PURE__ */ z.null(),
-  })
-  .check(z.refine(validNonce, 'Invalid keyed nonce'))
+export const PendingEip8141 = /* @__PURE__ */ withProofs(
+  /* @__PURE__ */ z
+    .object({
+      .../* @__PURE__ */ eip8141Fields(
+        z_Uint.Uint,
+        chainId,
+        z.union([z_FrameProof.FrameProof, z_Frame.Frame]),
+        nonceKeys,
+      ),
+      blockHash: /* @__PURE__ */ z.null(),
+      blockNumber: /* @__PURE__ */ z.null(),
+      blockTimestamp: /* @__PURE__ */ z.optional(/* @__PURE__ */ z.null()),
+      transactionIndex: /* @__PURE__ */ z.null(),
+    })
+    .check(z.refine(validNonce, 'Invalid keyed nonce')),
+)
 
 // @__NO_SIDE_EFFECTS__
 function eip8141Fields<
@@ -216,7 +223,6 @@ function eip8141Fields<
     maxPriorityFeePerGas: uint,
     nonce: uint,
     nonceKeys: z.optional(keys),
-    signatures: z.readonly(z.array(z_FrameSignature.FrameSignature)),
     to: z.optional(z.nullable(z_Address.Address)),
     type: Eip8141Type,
     value: z.optional(uint),
