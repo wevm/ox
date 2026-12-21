@@ -151,6 +151,42 @@ describe('decode', () => {
     `)
   })
 
+  test('behavior: mixed-case bytecode', () => {
+    const abiConstructor = AbiConstructor.from('constructor(uint256)')
+    const args =
+      '000000000000000000000000000000000000000000000000000000000000002a'
+
+    expect(
+      AbiConstructor.decode(abiConstructor, {
+        bytecode: '0x60AB',
+        data: `0x60ab${args}`,
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        42n,
+      ]
+    `)
+    expect(
+      AbiConstructor.decode([abiConstructor], {
+        bytecode: '0X60ab' as `0x${string}`,
+        data: `0x60AB${args}`,
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        42n,
+      ]
+    `)
+  })
+
+  test('behavior: mixed-case bytecode without args', () => {
+    expect(
+      AbiConstructor.decode([], {
+        bytecode: '0x60AB',
+        data: '0X60ab' as `0x${string}`,
+      }),
+    ).toMatchInlineSnapshot(`undefined`)
+  })
+
   test('error: bytecode does not match data prefix', () => {
     const abiConstructor = AbiConstructor.from('constructor(address, uint256)')
     expect(() =>
@@ -164,6 +200,41 @@ describe('decode', () => {
       Bytecode: 0x6080604052deadbe...
       Data:     0xcafebabe00000000...]
     `)
+  })
+
+  test('error: mixed-case bytecode does not match data prefix', () => {
+    const abiConstructor = AbiConstructor.from('constructor(uint256)')
+    expect(() =>
+      AbiConstructor.decode(abiConstructor, {
+        bytecode: '0x60AB',
+        data: '0x60ac000000000000000000000000000000000000000000000000000000000000002a',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiConstructor.BytecodeMismatchError: Provided \`data\` does not start with the provided \`bytecode\`.
+
+      Bytecode: 0x60AB
+      Data:     0x60ac000000000000...]
+    `)
+  })
+
+  test('error: constructor with inputs and data without args', () => {
+    const abiConstructor = AbiConstructor.from('constructor(uint256)')
+    expect(() =>
+      AbiConstructor.decode([abiConstructor], {
+        bytecode: '0x60ab',
+        data: '0x60ab',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ZeroDataError: Cannot decode zero data ("0x") with ABI parameters.]`,
+    )
+    expect(() =>
+      AbiConstructor.decode([abiConstructor], {
+        bytecode: '0x60AB',
+        data: '0x60ab',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ZeroDataError: Cannot decode zero data ("0x") with ABI parameters.]`,
+    )
   })
 
   test('error: no constructor with encoded args', () => {
