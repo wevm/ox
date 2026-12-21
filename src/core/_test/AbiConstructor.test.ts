@@ -103,6 +103,17 @@ describe('decode', () => {
     ).toMatchInlineSnapshot(`undefined`)
   })
 
+  test('error: missing args', () => {
+    expect(() =>
+      AbiConstructor.decode([AbiConstructor.from('constructor(uint256)')], {
+        bytecode: '0x60AB',
+        data: '0x60ab',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ZeroDataError: Cannot decode zero data ("0x") with ABI parameters.]`,
+    )
+  })
+
   test('error: bytecode mismatch', () => {
     expect(() =>
       AbiConstructor.decode(AbiConstructor.from('constructor(uint256)'), {

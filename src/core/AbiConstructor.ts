@@ -86,8 +86,14 @@ export function decode(
 
   const abiConstructor = (() => {
     if (!Array.isArray(parameters[0])) return parameters[0] as AbiConstructor
-    if (matches && data.length === bytecode.length) return undefined
-    return fromAbi(parameters[0])
+    const abi = parameters[0] as Abi.Abi
+    if (
+      matches &&
+      data.length === bytecode.length &&
+      !abi.some((item) => item.type === 'constructor')
+    )
+      return undefined
+    return fromAbi(abi)
   })()
 
   if (!abiConstructor || abiConstructor.inputs?.length === 0) return undefined
