@@ -170,7 +170,7 @@ describe('fromHttp', () => {
     await expect(() =>
       transport.request({ method: 'eth_accounts' }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
-      '[Promise.TimeoutError: Operation timed out.]',
+      '[AbortError: This operation was aborted]',
     )
   })
 
@@ -285,6 +285,52 @@ describe('fromHttp', () => {
       transport.request({ method: 'eth_accounts' }),
     ).rejects.toThrowErrorMatchingInlineSnapshot(
       '[Promise.TimeoutError: Operation timed out.]',
+    )
+
+    await server.close()
+  })
+
+  test('behavior: caller abort rejects with AbortError while timeout is pending', async () => {
+    const server = await createHttpServer(async (_, res) => {
+      await setTimeout(200)
+      res.end(JSON.stringify({ id: 0, jsonrpc: '2.0', result: 'wagmi' }))
+    })
+
+    const controller = new AbortController()
+    const transport = RpcTransport.fromHttp(server.url, {
+      fetchOptions: {
+        signal: controller.signal,
+      },
+      timeout: 5000,
+    })
+
+    const request = transport.request({ method: 'eth_accounts' })
+    controller.abort()
+    await expect(request).rejects.toThrowErrorMatchingInlineSnapshot(
+      '[AbortError: This operation was aborted]',
+    )
+
+    await server.close()
+  })
+
+  test('behavior: already-aborted caller signal rejects with AbortError', async () => {
+    const server = await createHttpServer((_, res) => {
+      res.end(JSON.stringify({ id: 0, jsonrpc: '2.0', result: 'wagmi' }))
+    })
+
+    const controller = new AbortController()
+    controller.abort()
+    const transport = RpcTransport.fromHttp(server.url, {
+      fetchOptions: {
+        signal: controller.signal,
+      },
+      timeout: 5000,
+    })
+
+    await expect(() =>
+      transport.request({ method: 'eth_accounts' }),
+    ).rejects.toThrowErrorMatchingInlineSnapshot(
+      '[AbortError: This operation was aborted]',
     )
 
     await server.close()

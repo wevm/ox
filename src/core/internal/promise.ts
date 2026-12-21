@@ -28,8 +28,7 @@ export function withTimeout<data>(
       } catch (err) {
         // A timeout has rejected already.
         if (timedOut) return
-        if ((err as Error)?.name === 'AbortError') reject(error())
-        else reject(err)
+        reject(err)
       } finally {
         clearTimeout(timeoutId)
       }
