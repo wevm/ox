@@ -289,11 +289,13 @@ export function fromAbi<
   // function/error 4-byte selector once and short-circuit via `find`
   // instead of building a full `filter` result we'd discard.
   if (isSelector) {
-    const selector = Hex.slice(name as Hex.Hex, 0, 4)
+    // Hex is case-insensitive. Selectors are lowercase.
+    const hash = (name as string).toLowerCase() as Hex.Hex
+    const selector = Hex.slice(hash, 0, 4)
     const abiItem = (abi as Abi.Abi).find((abiItem) => {
       if (abiItem.type === 'function' || abiItem.type === 'error')
         return getSelector(abiItem) === selector
-      if (abiItem.type === 'event') return getSignatureHash(abiItem) === name
+      if (abiItem.type === 'event') return getSignatureHash(abiItem) === hash
       return false
     })
     if (!abiItem) throw new NotFoundError({ name: name as string })
