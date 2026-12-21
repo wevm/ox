@@ -2,7 +2,7 @@ import * as abitype from 'abitype'
 import type * as Abi from './Abi.js'
 import * as AbiItem from './AbiItem.js'
 import * as AbiParameters from './AbiParameters.js'
-import type * as Errors from './Errors.js'
+import * as Errors from './Errors.js'
 import * as Hex from './Hex.js'
 import type * as internal from './internal/abiConstructor.js'
 import type * as AbiParameters_internal from './internal/abiParameters.js'
@@ -79,21 +79,28 @@ export function decode(
     | [abi: Abi.Abi | readonly unknown[], options: decode.Options]
     | [abiConstructor: AbiConstructor, options: decode.Options]
 ): decode.ReturnType {
-  const [abiConstructor, options] = (() => {
-    if (Array.isArray(parameters[0])) {
-      const [abi, options] = parameters as [
-        Abi.Abi | readonly unknown[],
-        decode.Options,
-      ]
-      return [fromAbi(abi), options] as [AbiConstructor, decode.Options]
-    }
-    return parameters as [AbiConstructor, decode.Options]
-  })()
+  const [abiOrConstructor, { bytecode, data }] = parameters
+  const isAbi = Array.isArray(abiOrConstructor)
 
-  const { bytecode } = options
+  if (
+    isAbi &&
+    data.length === bytecode.length &&
+    (data === bytecode || data.toLowerCase() === bytecode.toLowerCase()) &&
+    !(abiOrConstructor as Abi.Abi).some((item) => item.type === 'constructor')
+  )
+    return undefined
+
+  const abiConstructor = isAbi
+    ? fromAbi(abiOrConstructor)
+    : (abiOrConstructor as AbiConstructor)
   if (abiConstructor.inputs?.length === 0) return undefined
-  const data = options.data.replace(bytecode, '0x') as Hex.Hex
-  return AbiParameters.decode(abiConstructor.inputs, data)
+  const prefix = data.slice(0, bytecode.length)
+  if (prefix !== bytecode && prefix.toLowerCase() !== bytecode.toLowerCase())
+    throw new BytecodeMismatchError({ bytecode, data })
+  return AbiParameters.decode(
+    abiConstructor.inputs,
+    `0x${data.slice(bytecode.length)}`,
+  )
 }
 
 export declare namespace decode {
@@ -112,7 +119,7 @@ export declare namespace decode {
         ? never
         : undefined)
 
-  type ErrorType = Errors.GlobalErrorType
+  type ErrorType = BytecodeMismatchError | Errors.GlobalErrorType
 }
 
 /**
@@ -475,4 +482,30 @@ export declare namespace fromAbi {
   >
 
   type ErrorType = AbiItem.NotFoundError | Errors.GlobalErrorType
+}
+
+/**
+ * Throws when the provided `data` does not begin with the provided `bytecode`.
+ *
+ * @example
+ * ```ts twoslash
+ * import { AbiConstructor } from 'ox'
+ *
+ * AbiConstructor.decode(
+ *   AbiConstructor.from('constructor(address)'),
+ *   { bytecode: '0x6080...', data: '0xdeadbeef' }
+ * )
+ * // @error: AbiConstructor.BytecodeMismatchError: Provided `data` does not start with the provided `bytecode`.
+ * ```
+ */
+export class BytecodeMismatchError extends Errors.BaseError {
+  override readonly name = 'AbiConstructor.BytecodeMismatchError'
+  constructor({ bytecode, data }: { bytecode: Hex.Hex; data: Hex.Hex }) {
+    super('Provided `data` does not start with the provided `bytecode`.', {
+      metaMessages: [
+        `Bytecode: ${bytecode.slice(0, 18)}${bytecode.length > 18 ? '...' : ''}`,
+        `Data:     ${data.slice(0, 18)}${data.length > 18 ? '...' : ''}`,
+      ],
+    })
+  }
 }
