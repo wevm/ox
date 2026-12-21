@@ -369,7 +369,7 @@ export function toRpc(
   if (transaction.calls)
     rpc.calls = transaction.calls.map((call) => ({
       to: call.to,
-      value: call.value ? Quantity.fromNumberish(call.value) : undefined,
+      value: Quantity.fromNumberishOptional(call.value),
       data: call.data,
     }))
   if (transaction.feeToken) rpc.feeToken = transaction.feeToken
