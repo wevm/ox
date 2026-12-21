@@ -1443,6 +1443,26 @@ describe('slice', () => {
     ).toThrowErrorMatchingInlineSnapshot(
       '[Bytes.SliceOffsetOutOfBoundsError: Slice ending at offset `15` is out-of-bounds (size: `5`).]',
     )
+    expect(() =>
+      Bytes.slice(new Uint8Array([1, 2]), undefined, 3, { strict: true }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[Bytes.SliceOffsetOutOfBoundsError: Slice ending at offset `3` is out-of-bounds (size: `2`).]',
+    )
+    expect(
+      Bytes.slice(new Uint8Array([1, 2]), undefined, 2, { strict: true }),
+    ).toMatchInlineSnapshot(`
+      Uint8Array [
+        1,
+        2,
+      ]
+    `)
+    expect(
+      Bytes.slice(new Uint8Array([1, 2]), undefined, -1, { strict: true }),
+    ).toMatchInlineSnapshot(`
+      Uint8Array [
+        1,
+      ]
+    `)
   })
 })
 
