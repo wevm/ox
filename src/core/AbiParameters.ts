@@ -302,9 +302,26 @@ function encodePackedValue(
   if (intMatch) {
     const [_type, baseType, bits = '256'] = intMatch
     const size = Number.parseInt(bits, 10) / 8
+    const signed = baseType === 'int'
+    // Array elements are padded to 32 bytes, so check the declared width here.
+    // `Hex.fromNumber` at that width throws the same error as a standalone value.
+    if (isArray && size < 32) {
+      const width = size * 8
+      // Wrapping a `bigint` is about twice as fast as comparing it to a `number` bound.
+      if (typeof value === 'bigint') {
+        const wrapped = signed
+          ? BigInt.asIntN(width, value)
+          : BigInt.asUintN(width, value)
+        if (wrapped !== value) Hex.fromNumber(value, { size, signed })
+      } else {
+        const max = 2 ** (signed ? width - 1 : width)
+        if ((value as number) >= max || (value as number) < (signed ? -max : 0))
+          Hex.fromNumber(value as number, { size, signed })
+      }
+    }
     return Hex.fromNumber(value as number, {
       size: isArray ? 32 : size,
-      signed: baseType === 'int',
+      signed,
     })
   }
 
