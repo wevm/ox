@@ -269,6 +269,57 @@ describe('encodePacked', () => {
       '[AbiParameters.InvalidTypeError: Type `function` is not a valid ABI Type.]',
     )
   })
+
+  test('error: fixed-array length mismatch', () => {
+    expect(() =>
+      // @ts-expect-error
+      AbiParameters.encodePacked(['uint8[2]'], [[1]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ArrayLengthMismatchError: Array length mismatch for type \`uint8[2]\`. Expected: \`2\`. Given: \`1\`.]`,
+    )
+    expect(() =>
+      // @ts-expect-error
+      AbiParameters.encodePacked(['uint256[2]'], [[1n, 2n, 3n]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ArrayLengthMismatchError: Array length mismatch for type \`uint256[2]\`. Expected: \`2\`. Given: \`3\`.]`,
+    )
+    expect(() =>
+      AbiParameters.encodePacked(['uint8[0]'], [[1]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ArrayLengthMismatchError: Array length mismatch for type \`uint8[0]\`. Expected: \`0\`. Given: \`1\`.]`,
+    )
+    expect(() =>
+      // @ts-expect-error
+      AbiParameters.encodePacked(['uint8[2][]'], [[[1, 2], [3]]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ArrayLengthMismatchError: Array length mismatch for type \`uint8[2]\`. Expected: \`2\`. Given: \`1\`.]`,
+    )
+    expect(() =>
+      // @ts-expect-error
+      AbiParameters.encodePacked(['uint8[][2]'], [[[1]]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ArrayLengthMismatchError: Array length mismatch for type \`uint8[][2]\`. Expected: \`2\`. Given: \`1\`.]`,
+    )
+  })
+
+  test('fixed-size and dynamic arrays', () => {
+    expect(
+      AbiParameters.encodePacked(
+        ['uint8[2][]', 'uint8[][2]', 'uint8[0]', 'uint8[]'],
+        [
+          [
+            [1, 2],
+            [3, 4],
+          ],
+          [[5], []],
+          [],
+          [],
+        ],
+      ),
+    ).toMatchInlineSnapshot(
+      `"0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002000000000000000000000000000000000000000000000000000000000000000300000000000000000000000000000000000000000000000000000000000000040000000000000000000000000000000000000000000000000000000000000005"`,
+    )
+  })
 })
 
 describe('from', () => {
