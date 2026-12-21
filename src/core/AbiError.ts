@@ -224,11 +224,7 @@ export function decode(
   // Hex is case-insensitive. Selectors are lowercase.
   const selector = Hex.slice(data, 0, 4).toLowerCase() as Hex.Hex
   const item = [abiError, ...(overloads ?? [])].find(
-    (item) =>
-      getSelector(item) === selector ||
-      // `solidityPanic` declares `uint8` so that the code decodes as a number.
-      // Solidity encodes it as `Panic(uint256)`.
-      (item === solidityPanic && selector === solidityPanicSelector),
+    (item) => getSelector(item) === selector,
   )
   if (!item)
     throw new SelectorMismatchError({
@@ -793,8 +789,8 @@ export const panicReasons = {
 
 // `solidityError` and `solidityPanic` are literals rather than `from(...)`
 // calls, which would bundle the human-readable ABI parser into every bundle that
-// decodes or encodes an error. `hash` is the signature hash `from` prepares;
-// the declared types leave it out, as `from`'s return type does.
+// decodes or encodes an error. `hash` is the signature hash (see the Panic
+// note below); the declared types leave it out, as `from`'s return type does.
 const solidityErrorItem = {
   hash: '0x08c379a0afcc32b1a39302f7cb8073359698411ab5fd6e3edb2c02c0b5fba8aa',
   inputs: [{ name: 'message', type: 'string' }],
@@ -812,8 +808,10 @@ export const solidityError: {
 
 export const solidityErrorSelector = '0x08c379a0'
 
+// `solidityPanic` declares `uint8` so that the code decodes as a number.
+// Solidity encodes it as `Panic(uint256)`, so `hash` is that signature's hash.
 const solidityPanicItem = {
-  hash: '0x25fba4f52ccf6f699393995e0f649c9072d088cffa43609495ffad9216c5b1dc',
+  hash: '0x4e487b71539e0164c9d29506cc725e49342bcac15e0927282bf30fedfe1c7268',
   inputs: [{ name: 'reason', type: 'uint8' }],
   name: 'Panic',
   type: 'error',

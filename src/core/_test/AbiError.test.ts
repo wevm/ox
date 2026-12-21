@@ -133,6 +133,14 @@ describe('decode', () => {
     ).toMatchInlineSnapshot(`17`)
   })
 
+  test('behavior: solidity `Panic` (copy)', () => {
+    const data =
+      '0x4e487b710000000000000000000000000000000000000000000000000000000000000011'
+    expect(
+      AbiError.decode({ ...AbiError.solidityPanic }, data),
+    ).toMatchInlineSnapshot(`17`)
+  })
+
   test('behavior: uppercase data', () => {
     const error = AbiError.from('error Unauthorized(address account)')
     expect(
@@ -298,7 +306,7 @@ describe('decode', () => {
       expect(result).toMatchInlineSnapshot(`
       [
         {
-          "hash": "0x25fba4f52ccf6f699393995e0f649c9072d088cffa43609495ffad9216c5b1dc",
+          "hash": "0x4e487b71539e0164c9d29506cc725e49342bcac15e0927282bf30fedfe1c7268",
           "inputs": [
             {
               "name": "reason",
@@ -337,7 +345,7 @@ describe('decode', () => {
       expect(result).toMatchInlineSnapshot(`
       [
         {
-          "hash": "0x25fba4f52ccf6f699393995e0f649c9072d088cffa43609495ffad9216c5b1dc",
+          "hash": "0x4e487b71539e0164c9d29506cc725e49342bcac15e0927282bf30fedfe1c7268",
           "inputs": [
             {
               "name": "reason",
@@ -650,6 +658,12 @@ describe('encode', () => {
     expect(encoded1).toEqual(encoded2)
     expect(encoded2).toMatchInlineSnapshot(`"0xb085b9a5"`)
   })
+
+  test('behavior: solidity `Panic`', () => {
+    expect(AbiError.encode(AbiError.solidityPanic, [17])).toMatchInlineSnapshot(
+      `"0x4e487b710000000000000000000000000000000000000000000000000000000000000011"`,
+    )
+  })
 })
 
 describe('format', () => {
@@ -863,7 +877,7 @@ describe('fromAbi', () => {
     const item = AbiError.fromAbi(abi, 'Panic')
     expect(item).toMatchInlineSnapshot(`
     {
-      "hash": "0x25fba4f52ccf6f699393995e0f649c9072d088cffa43609495ffad9216c5b1dc",
+      "hash": "0x4e487b71539e0164c9d29506cc725e49342bcac15e0927282bf30fedfe1c7268",
       "inputs": [
         {
           "name": "reason",
@@ -881,7 +895,7 @@ describe('fromAbi', () => {
     const item = AbiError.fromAbi(abi, AbiError.solidityPanicSelector)
     expect(item).toMatchInlineSnapshot(`
     {
-      "hash": "0x25fba4f52ccf6f699393995e0f649c9072d088cffa43609495ffad9216c5b1dc",
+      "hash": "0x4e487b71539e0164c9d29506cc725e49342bcac15e0927282bf30fedfe1c7268",
       "inputs": [
         {
           "name": "reason",
@@ -1296,6 +1310,15 @@ describe('getSelector', () => {
     expect(
       AbiError.getSelector(AbiError.from('error BadSignatureV(uint8 v)')),
     ).toEqual('0x1f003d0a')
+  })
+
+  test('behavior: solidity `Panic`', () => {
+    expect(AbiError.getSelector(AbiError.solidityPanic)).toEqual(
+      AbiError.solidityPanicSelector,
+    )
+    expect(AbiError.getSelector('error Panic(uint256)')).toEqual(
+      AbiError.solidityPanicSelector,
+    )
   })
 })
 
