@@ -81,6 +81,42 @@ describe('decode', () => {
     }
   })
 
+  test('behavior: mixed-case bytecode with args', () => {
+    expect(
+      AbiConstructor.decode(AbiConstructor.from('constructor(uint256)'), {
+        bytecode: '0x60AB',
+        data: '0x60ab000000000000000000000000000000000000000000000000000000000000002a',
+      }),
+    ).toMatchInlineSnapshot(`
+      [
+        42n,
+      ]
+    `)
+  })
+
+  test('behavior: mixed-case bytecode without args', () => {
+    expect(
+      AbiConstructor.decode([], {
+        bytecode: '0x60AB',
+        data: '0x60ab',
+      }),
+    ).toMatchInlineSnapshot(`undefined`)
+  })
+
+  test('error: bytecode mismatch', () => {
+    expect(() =>
+      AbiConstructor.decode(AbiConstructor.from('constructor(uint256)'), {
+        bytecode: '0x60ab',
+        data: '0x60ac000000000000000000000000000000000000000000000000000000000000002a',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiConstructor.BytecodeMismatchError: Provided \`data\` does not start with the provided \`bytecode\`.
+
+      Bytecode: 0x60ab
+      Data:     0x60ac000000000000...]
+    `)
+  })
+
   test('behavior: network', async () => {
     const abiConstructor = AbiConstructor.fromAbi(Constructor.abi)
 
@@ -314,6 +350,7 @@ test('exports', () => {
       "format",
       "from",
       "fromAbi",
+      "BytecodeMismatchError",
     ]
   `)
 })
