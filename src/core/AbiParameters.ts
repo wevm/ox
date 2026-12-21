@@ -255,6 +255,7 @@ export function encodePacked<
 
 export declare namespace encodePacked {
   export type ErrorType =
+    | ArrayLengthMismatchError
     | Hex.concat.ErrorType
     | Hex.InvalidLengthError
     | LengthMismatchError
@@ -320,7 +321,16 @@ function encodePackedValue(
 
   const arrayMatch = (type as string).match(Solidity.arrayRegex)
   if (arrayMatch && Array.isArray(value)) {
-    const [_type, childType] = arrayMatch
+    const [_type, childType, lengthMatch] = arrayMatch
+    if (lengthMatch) {
+      const declaredLength = Number.parseInt(lengthMatch, 10)
+      if (value.length !== declaredLength)
+        throw new ArrayLengthMismatchError({
+          expectedLength: declaredLength,
+          givenLength: value.length,
+          type: type as string,
+        })
+    }
     const data: Hex.Hex[] = []
     for (let i = 0; i < value.length; i++) {
       data.push(encodePackedValue(childType, value[i], true))
