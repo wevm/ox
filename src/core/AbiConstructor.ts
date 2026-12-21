@@ -108,7 +108,10 @@ export function decode(
         (data.length === bytecode.length &&
           data.toLowerCase() === bytecode.toLowerCase())
       )
-        return [undefined, options]
+        return [
+          (abi as Abi.Abi).find((item) => item.type === 'constructor'),
+          options,
+        ] as [AbiConstructor | undefined, decode.Options]
       return [fromAbi(abi), options] as [AbiConstructor, decode.Options]
     }
     return parameters as [AbiConstructor, decode.Options]

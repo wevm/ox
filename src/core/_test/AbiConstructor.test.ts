@@ -217,6 +217,26 @@ describe('decode', () => {
     `)
   })
 
+  test('error: constructor with inputs and data without args', () => {
+    const abiConstructor = AbiConstructor.from('constructor(uint256)')
+    expect(() =>
+      AbiConstructor.decode([abiConstructor], {
+        bytecode: '0x60ab',
+        data: '0x60ab',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ZeroDataError: Cannot decode zero data ("0x") with ABI parameters.]`,
+    )
+    expect(() =>
+      AbiConstructor.decode([abiConstructor], {
+        bytecode: '0x60AB',
+        data: '0x60ab',
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.ZeroDataError: Cannot decode zero data ("0x") with ABI parameters.]`,
+    )
+  })
+
   test('error: no constructor with encoded args', () => {
     expect(() =>
       AbiConstructor.decode([], {
