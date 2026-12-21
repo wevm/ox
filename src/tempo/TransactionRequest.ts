@@ -8,6 +8,7 @@ import * as ox_TransactionRequest from '../core/TransactionRequest.js'
 import * as AccountSimulation from './AccountSimulation.js'
 import * as AuthorizationTempo from './AuthorizationTempo.js'
 import * as KeyAuthorization from './KeyAuthorization.js'
+import * as NonceKey from './NonceKey.js'
 import * as SignatureEnvelope from './SignatureEnvelope.js'
 import * as Transaction from './Transaction.js'
 import * as TxEnvelopeTempo from './TxEnvelopeTempo.js'
@@ -329,7 +330,10 @@ export function toRpc(request: toRpc.Input): Rpc {
       return Quantity.fromNumberish(request.nonceKey)
     return undefined
   })()
-  if (nonceKey) request_rpc.nonceKey = nonceKey
+  if (nonceKey) {
+    NonceKey.assert(Hex.toBigInt(nonceKey))
+    request_rpc.nonceKey = nonceKey
+  }
 
   if (tempo) {
     request_rpc.type = Transaction.toRpcType.tempo
@@ -353,6 +357,7 @@ export declare namespace toRpc {
     | AuthorizationTempo.toRpcList.ErrorType
     | Hex.fromNumber.ErrorType
     | AccountSimulation.toRpc.ErrorType
+    | NonceKey.assert.ErrorType
     | Errors.GlobalErrorType
 }
 
@@ -407,6 +412,7 @@ export function toEnvelope(
     if (typeof request.nonceKey === 'bigint') return request.nonceKey
     return undefined
   })()
+  if (typeof nonceKey !== 'undefined') NonceKey.assert(nonceKey)
 
   type Input = TxEnvelopeTempo.Input
   const input: Input = {
@@ -466,6 +472,7 @@ export declare namespace toEnvelope {
     | TxEnvelopeTempo.from.ErrorType
     | Hex.random.ErrorType
     | Hex.toBigInt.ErrorType
+    | NonceKey.assert.ErrorType
     | Errors.GlobalErrorType
 }
 
