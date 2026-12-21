@@ -79,25 +79,24 @@ export function decode(
     | [abi: Abi.Abi | readonly unknown[], options: decode.Options]
     | [abiConstructor: AbiConstructor, options: decode.Options]
 ): decode.ReturnType {
-  const { bytecode, data } = parameters[1]
+  const [abiOrConstructor, { bytecode, data }] = parameters
+  const isAbi = Array.isArray(abiOrConstructor)
+
+  if (
+    isAbi &&
+    data.length === bytecode.length &&
+    (data === bytecode || data.toLowerCase() === bytecode.toLowerCase()) &&
+    !(abiOrConstructor as Abi.Abi).some((item) => item.type === 'constructor')
+  )
+    return undefined
+
+  const abiConstructor = isAbi
+    ? fromAbi(abiOrConstructor)
+    : (abiOrConstructor as AbiConstructor)
+  if (abiConstructor.inputs?.length === 0) return undefined
   const prefix = data.slice(0, bytecode.length)
-  const matches =
-    prefix === bytecode || prefix.toLowerCase() === bytecode.toLowerCase()
-
-  const abiConstructor = (() => {
-    if (!Array.isArray(parameters[0])) return parameters[0] as AbiConstructor
-    const abi = parameters[0] as Abi.Abi
-    if (
-      matches &&
-      data.length === bytecode.length &&
-      !abi.some((item) => item.type === 'constructor')
-    )
-      return undefined
-    return fromAbi(abi)
-  })()
-
-  if (!abiConstructor || abiConstructor.inputs?.length === 0) return undefined
-  if (!matches) throw new BytecodeMismatchError({ bytecode, data })
+  if (prefix !== bytecode && prefix.toLowerCase() !== bytecode.toLowerCase())
+    throw new BytecodeMismatchError({ bytecode, data })
   return AbiParameters.decode(
     abiConstructor.inputs,
     `0x${data.slice(bytecode.length)}`,
