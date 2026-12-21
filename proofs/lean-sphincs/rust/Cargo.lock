@@ -5,7 +5,6 @@ version = 4
 [[package]]
 name = "leansphincs"
 version = "0.1.0"
-source = "git+https://github.com/symbolicsoft/leansphincs-rs?rev=4668945#466894536bf9032231f72fb170184fa564bf1796"
 dependencies = [
  "zeroize",
 ]

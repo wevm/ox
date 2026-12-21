@@ -502,7 +502,7 @@ export type Widen<type> =
 /** @internal */
 export function normalizeSignature(signature: string): string {
   let active = true
-  let current = ''
+  let last = ''
   let level = 0
   let result = ''
   let valid = false
@@ -520,9 +520,15 @@ export function normalizeSignature(signature: string): string {
     // If we aren't active, we don't want to mutate the result.
     if (!active) continue
 
+    // Match the whitespace that human-readable ABI parsing accepts (`\s`).
+    // Check the common space first to keep the regex off the hot path.
+    const code = char.charCodeAt(0)
+    const whitespace =
+      code === 32 || ((code < 33 || code > 126) && whitespaceRegex.test(char))
+
     // If level === 0, we are at the definition level.
     if (level === 0) {
-      if (char === ' ' && ['event', 'function', 'error', ''].includes(result))
+      if (whitespace && ['event', 'function', 'error', ''].includes(result))
         result = ''
       else {
         result += char
@@ -537,19 +543,19 @@ export function normalizeSignature(signature: string): string {
       continue
     }
 
-    // Ignore spaces
-    if (char === ' ') {
-      // A space directly after a `(` or `,` separator is leading whitespace.
+    // Ignore whitespace
+    if (whitespace) {
+      // Whitespace directly after a `(` or `,` separator is leading whitespace.
       // Otherwise, it ends the type, so we want to deactivate.
-      if (!current.endsWith(',') && !current.endsWith('(')) {
-        current = ''
+      if (last !== ',' && last !== '(') {
+        last = ''
         active = false
       }
       continue
     }
 
     result += char
-    current += char
+    last = char
   }
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
@@ -563,6 +569,9 @@ export function normalizeSignature(signature: string): string {
 export declare namespace normalizeSignature {
   export type ErrorType = Errors.BaseError | Errors.GlobalErrorType
 }
+
+/** A whitespace character, as human-readable ABI parsing accepts it. */
+const whitespaceRegex = /\s/
 
 /** A `tuple` keyword before a parenthesized parameter list. */
 const tupleKeywordRegex = /([(,])tuple(?=\()/g

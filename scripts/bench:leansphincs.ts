@@ -72,7 +72,7 @@ function measure(run: () => unknown) {
 }
 
 const seed = Uint8Array.from({ length: 32 }, (_, i) => i)
-const payload = Uint8Array.from({ length: 36 }, (_, i) => i)
+const payload = Uint8Array.from({ length: 40 }, (_, i) => i)
 
 type Slot = typeof internal
 
@@ -80,8 +80,8 @@ type Slot = typeof internal
 function ox(name: string, build: string, slot: Slot): Column {
   const signingKey = slot.getSigningKey(seed, { b: 10 })
   const publicKey = new Uint8Array([
-    ...signingKey.subarray(32, 50),
-    ...signingKey.subarray(82, 100),
+    ...signingKey.subarray(32, 52),
+    ...signingKey.subarray(84, 104),
   ])
   const signature = slot.sign(payload, signingKey)
   if (!slot.verify(signature, payload, publicKey))

@@ -355,3 +355,65 @@ describe('SLH-DSA envelopes', () => {
     }
   })
 })
+
+describe('ML-DSA-65 envelopes', () => {
+  const mlDsa65Rpc = {
+    publicKey: ('0x' + '11'.repeat(1952)) as `0x${string}`,
+    signature: ('0x' + '22'.repeat(3309)) as `0x${string}`,
+    type: 'mlDsa65',
+  } as const
+
+  test('round-trips valid mlDsa65 envelopes, directly and as keychain V2 access keys', () => {
+    const keychainRpc = {
+      signature: mlDsa65Rpc,
+      type: 'keychain',
+      userAddress: '0x1111111111111111111111111111111111111111',
+      version: 'v2',
+    } as const
+    for (const rpc of [mlDsa65Rpc, keychainRpc]) {
+      const decoded = z.decode(z_SignatureEnvelope.SignatureEnvelope, rpc)
+      expect(decoded).toEqual(core_SignatureEnvelope.fromRpc(rpc))
+      expect(z.encode(z_SignatureEnvelope.SignatureEnvelope, decoded)).toEqual(
+        rpc,
+      )
+    }
+  })
+
+  test('returns validation failure on wrong byte lengths and keychain V1 without throwing', () => {
+    const badSignature = { ...mlDsa65Rpc, signature: '0x1234' }
+    const badPublicKey = { ...mlDsa65Rpc, publicKey: '0x' + '11'.repeat(32) }
+    const keychainV1 = {
+      signature: mlDsa65Rpc,
+      type: 'keychain',
+      userAddress: '0x1111111111111111111111111111111111111111',
+      version: 'v1',
+    }
+    expect(
+      [badSignature, badPublicKey, keychainV1].map(
+        (bad) =>
+          z.safeDecode(z_SignatureEnvelope.SignatureEnvelope, bad as never)
+            .success,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        false,
+        false,
+        false,
+      ]
+    `)
+    expect(
+      [badSignature, badPublicKey].map(
+        (bad) =>
+          z.safeEncode(z_SignatureEnvelope.SignatureEnvelope, {
+            ...bad,
+            type: 'mlDsa65',
+          } as never).success,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        false,
+        false,
+      ]
+    `)
+  })
+})

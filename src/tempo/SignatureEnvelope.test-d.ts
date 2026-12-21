@@ -39,7 +39,7 @@ test('requires config and primitive approvals', () => {
   expectTypeOf(rpc).toEqualTypeOf<Hex.Hex>()
 })
 
-test('preserves SLH-DSA envelope and RPC types', () => {
+test('preserves post-quantum envelope and RPC types', () => {
   const slh128 = SignatureEnvelope.from({
     publicKey: '0x01',
     signature: '0x02',
@@ -53,6 +53,24 @@ test('preserves SLH-DSA envelope and RPC types', () => {
   expectTypeOf<
     SignatureEnvelope.GetType<typeof slh128>
   >().toEqualTypeOf<'slhDsa128'>()
+
+  const ml65 = SignatureEnvelope.from({
+    publicKey: '0x01',
+    signature: '0x02',
+    type: 'mlDsa65',
+  })
+
+  expectTypeOf(ml65).toMatchTypeOf<SignatureEnvelope.MlDsa65>()
+  expectTypeOf(
+    SignatureEnvelope.toRpc(ml65),
+  ).toEqualTypeOf<SignatureEnvelope.MlDsa65Rpc>()
+  expectTypeOf<
+    SignatureEnvelope.GetType<typeof ml65>
+  >().toEqualTypeOf<'mlDsa65'>()
+  // Without a type, the shape is either post-quantum envelope; sizes decide at runtime.
+  expectTypeOf<
+    SignatureEnvelope.GetType<{ publicKey: '0x01'; signature: '0x02' }>
+  >().toEqualTypeOf<'mlDsa65' | 'slhDsa128'>()
 })
 
 test('normalization preserves the envelope kind', () => {

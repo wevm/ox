@@ -19,8 +19,8 @@ static double env(const char *name, double fallback) {
     return value ? atof(value) : fallback;
 }
 
-static uint8_t seed[32], message[36], signing_key[37091], key_output[37091];
-static uint8_t public_key[36], signature[5646], output[5646];
+static uint8_t seed[32], message[40], signing_key[41245], key_output[41245];
+static uint8_t public_key[40], signature[6772], output[6772];
 static volatile int sink;
 
 static void run_keygen(void) { sink = ox_leansphincs_keygen(seed, 10, key_output); }
@@ -51,11 +51,11 @@ static double measure(void (*run)(void)) {
 
 int main(void) {
     for (int i = 0; i < 32; i++) seed[i] = (uint8_t)i;
-    for (int i = 0; i < 36; i++) message[i] = (uint8_t)i;
+    for (int i = 0; i < 40; i++) message[i] = (uint8_t)i;
     ox_leansphincs_keygen(seed, 10, signing_key);
-    for (int i = 0; i < 18; i++) {
+    for (int i = 0; i < 20; i++) {
         public_key[i] = signing_key[32 + i];
-        public_key[18 + i] = signing_key[82 + i];
+        public_key[20 + i] = signing_key[84 + i];
     }
     if (ox_leansphincs_sign(signing_key, sizeof signing_key, message,
                             signature) != 1 ||
