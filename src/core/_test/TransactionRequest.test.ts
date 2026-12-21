@@ -1,4 +1,4 @@
-import { Frame, FrameSignature, TransactionRequest, Value } from 'ox'
+import { Frame, TransactionRequest, Value } from 'ox'
 import { describe, expect, test } from 'vitest'
 import { anvilMainnet } from '../../../test/prool.js'
 
@@ -232,16 +232,12 @@ describe('frame transactions', () => {
           Frame.from({ executionGas: 50_000n, mode: 'verify', stateGas }),
         ],
         from: '0x1111111111111111111111111111111111111111',
-        signatures: [FrameSignature.from('0xaabb')],
         type: 'eip8141',
       } satisfies TransactionRequest.TransactionRequest
       const rpc = TransactionRequest.toRpc(request)
       const original = structuredClone(rpc)
       expect(rpc.chainId).toBe('0x1fcd')
       expect(rpc.frames?.[0]?.executionGas).toBe('0xc350')
-      expect(rpc.signatures).toEqual([
-        { msg: '0x', scheme: '0x0', signature: '0xaabb' },
-      ])
       expect(rpc.type).toBe('0x6')
       if (stateGas === undefined)
         expect(rpc.frames?.[0]).not.toHaveProperty('stateGas')
