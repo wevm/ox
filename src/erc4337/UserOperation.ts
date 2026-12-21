@@ -577,7 +577,9 @@ export function hash<
 
   if (entryPointVersion === '0.8' || entryPointVersion === '0.9') {
     const typedData = toTypedData(
-      userOperation as UserOperation<'0.8' | '0.9', true>,
+      (entryPointVersion === '0.9'
+        ? splitPaymasterSignature(userOperation as V09<true>)
+        : userOperation) as UserOperation<'0.8' | '0.9', true>,
       { chainId, entryPointAddress },
     )
     return TypedData.getSignPayload(typedData)
@@ -1043,6 +1045,11 @@ export declare namespace toRpc {
 /**
  * Converts a signed {@link ox#UserOperation.UserOperation} to a {@link ox#TypedData.Definition}.
  *
+ * For EntryPoint v0.9, pass the paymaster signature as `paymasterSignature`.
+ * A signature still encoded in `paymasterData` (as returned by
+ * {@link ox#UserOperation.(fromPacked:function)}) is only excluded by
+ * {@link ox#UserOperation.(hash:function)}.
+ *
  * @example
  * ```ts twoslash
  * import { Value } from 'ox'
@@ -1120,4 +1127,30 @@ export namespace toTypedData {
       { type: 'bytes', name: 'paymasterAndData' },
     ],
   } as const
+}
+
+/**
+ * Moves a v0.9 paymaster signature still encoded at the end of `paymasterData`
+ * (`signature || uint16(length) || magic`, as in packed `paymasterAndData`)
+ * into `paymasterSignature`, matching `paymasterDataKeccak` in the EntryPoint.
+ * A zero or out-of-range length is left in place.
+ *
+ * @internal
+ */
+function splitPaymasterSignature(userOperation: V09<true>): V09<true> {
+  const { paymasterData, paymasterSignature } = userOperation
+  if (paymasterSignature || !paymasterData) return userOperation
+  const size = Hex.size(paymasterData)
+  if (size < 10) return userOperation
+  if (
+    Hex.slice(paymasterData, size - 8).toLowerCase() !== paymasterSignatureMagic
+  )
+    return userOperation
+  const length = Hex.toNumber(Hex.slice(paymasterData, size - 10, size - 8))
+  if (length === 0 || length + 10 > size) return userOperation
+  return {
+    ...userOperation,
+    paymasterData: Hex.slice(paymasterData, 0, size - 10 - length),
+    paymasterSignature: Hex.slice(paymasterData, size - 10 - length, size - 10),
+  }
 }
