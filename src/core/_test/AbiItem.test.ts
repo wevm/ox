@@ -736,6 +736,124 @@ describe('fromAbi', () => {
     `)
   })
 
+  test('behavior: overloads: tuple array wider than a field prefix', () => {
+    const wideFirst = Abi.from([
+      'function h((uint256, uint256) x)',
+      'function h((uint256) x)',
+    ])
+    const shortFirst = Abi.from([
+      'function h((uint256) x)',
+      'function h((uint256, uint256) x)',
+    ])
+
+    // A wider array fits only the tuple with the same number of components.
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(wideFirst, 'h', { args: [[1n, 1n]] }),
+      ),
+    ).toBe('h((uint256,uint256))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(shortFirst, 'h', { args: [[1n, 1n]] }),
+      ),
+    ).toBe('h((uint256,uint256))')
+    expect(
+      AbiItem.getSignature(AbiItem.fromAbi(wideFirst, 'h', { args: [[1n]] })),
+    ).toBe('h((uint256))')
+    expect(
+      AbiItem.getSignature(AbiItem.fromAbi(shortFirst, 'h', { args: [[1n]] })),
+    ).toBe('h((uint256))')
+  })
+
+  test('behavior: overloads: nested tuple array wider than a field prefix', () => {
+    const wideFirst = Abi.from([
+      'function nest((uint256, (uint256, uint256), uint256) x)',
+      'function nest((uint256, (uint256, uint256)) x)',
+    ])
+    const shortFirst = Abi.from([
+      'function nest((uint256, (uint256, uint256)) x)',
+      'function nest((uint256, (uint256, uint256), uint256) x)',
+    ])
+
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(wideFirst, 'nest', { args: [[1n, [2n, 3n], 4n]] }),
+      ),
+    ).toBe('nest((uint256,(uint256,uint256),uint256))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(shortFirst, 'nest', { args: [[1n, [2n, 3n], 4n]] }),
+      ),
+    ).toBe('nest((uint256,(uint256,uint256),uint256))')
+  })
+
+  test('behavior: overloads: named tuple object wider than a field prefix', () => {
+    const longFirst = Abi.from([
+      'function foo((uint256 a, uint256 b) x)',
+      'function foo((uint256 a) x)',
+    ])
+    const shortFirst = Abi.from([
+      'function foo((uint256 a) x)',
+      'function foo((uint256 a, uint256 b) x)',
+    ])
+
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(longFirst, 'foo', { args: [{ a: 1n, b: 2n }] }),
+      ),
+    ).toBe('foo((uint256,uint256))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(shortFirst, 'foo', { args: [{ a: 1n, b: 2n }] }),
+      ),
+    ).toBe('foo((uint256,uint256))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(longFirst, 'foo', { args: [{ a: 1n }] }),
+      ),
+    ).toBe('foo((uint256))')
+  })
+
+  test('behavior: overloads: nested tuple object wider than a field prefix', () => {
+    const wideFirst = Abi.from([
+      'function foo((uint256 a, (uint256 x, uint256 y) b) s)',
+      'function foo((uint256 a, (uint256 x) b) s)',
+      'function bar((uint256 a, uint256 b)[] s)',
+      'function bar((uint256 a)[] s)',
+    ])
+    const shortFirst = Abi.from([
+      'function foo((uint256 a, (uint256 x) b) s)',
+      'function foo((uint256 a, (uint256 x, uint256 y) b) s)',
+      'function bar((uint256 a)[] s)',
+      'function bar((uint256 a, uint256 b)[] s)',
+    ])
+
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(wideFirst, 'foo', {
+          args: [{ a: 1n, b: { x: 2n, y: 3n } }],
+        }),
+      ),
+    ).toBe('foo((uint256,(uint256,uint256)))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(shortFirst, 'foo', {
+          args: [{ a: 1n, b: { x: 2n, y: 3n } }],
+        }),
+      ),
+    ).toBe('foo((uint256,(uint256,uint256)))')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(wideFirst, 'bar', { args: [[{ a: 1n, b: 2n }]] }),
+      ),
+    ).toBe('bar((uint256,uint256)[])')
+    expect(
+      AbiItem.getSignature(
+        AbiItem.fromAbi(shortFirst, 'bar', { args: [[{ a: 1n, b: 2n }]] }),
+      ),
+    ).toBe('bar((uint256,uint256)[])')
+  })
+
   test('behavior: overloads: tuple', () => {
     const abi = Abi.from([
       'function foo(uint256 foo, (string a, string b, uint256 c) bar)',
@@ -1786,6 +1904,18 @@ describe('fromAbi', () => {
         components: [
           { name: 'bar', type: 'uint256' },
           { name: 'baz', type: 'uint256' },
+        ],
+      },
+      expected: false,
+    },
+    {
+      arg: [1, 'test', true],
+      abiParameter: {
+        name: 'foo',
+        type: 'tuple',
+        components: [
+          { name: 'bar', type: 'uint256' },
+          { name: 'baz', type: 'string' },
         ],
       },
       expected: false,
