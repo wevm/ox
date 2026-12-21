@@ -1,5 +1,19 @@
 # ox
 
+## 0.16.10
+
+### Patch Changes
+
+- [#862](https://github.com/wevm/ox/pull/862) [`5368f7e`](https://github.com/wevm/ox/commit/5368f7ed63a768d60f053147e84bc42121c6c642) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiParameters.encodePacked` to throw `Hex.IntegerOutOfRangeError` for integer array elements outside their declared width.
+
+- [#859](https://github.com/wevm/ox/pull/859) [`7dff1dc`](https://github.com/wevm/ox/commit/7dff1dcf44b7634f50de657657d6755645564a6d) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiParameters.encodePacked` silently encoding a fixed-size array whose length does not match its type instead of throwing `AbiParameters.ArrayLengthMismatchError`.
+
+- [#858](https://github.com/wevm/ox/pull/858) [`781dfa7`](https://github.com/wevm/ox/commit/781dfa719822c942d172b59c522b5d317b9d2031) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiItem.getSignature` (and `AbiItem.getSelector`, `AbiFunction.getSelector`, `AbiEvent.getSelector`) treating tabs, line breaks, and other whitespace as part of the signature, which produced wrong selectors.
+
+- [#863](https://github.com/wevm/ox/pull/863) [`9f2ff20`](https://github.com/wevm/ox/commit/9f2ff209f5bb9a8e349e3cff9e826e31d27a5feb) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiConstructor.decode` to match `bytecode` regardless of hex letter casing and to throw `AbiConstructor.BytecodeMismatchError` when `data` does not start with `bytecode`, instead of decoding the bytecode as constructor arguments.
+
+- [#856](https://github.com/wevm/ox/pull/856) [`982e1e3`](https://github.com/wevm/ox/commit/982e1e36903f4db85f7596b4aeb6963e26adbed1) Thanks [@jxom](https://github.com/jxom)! - Fixed `Hex.slice` and `Bytes.slice` with `strict: true` skipping the end offset check when `start` is omitted, so an `end` past the value's size now throws `SliceOffsetOutOfBoundsError` instead of returning the value.
+
 ## 0.16.9
 
 ### Patch Changes
