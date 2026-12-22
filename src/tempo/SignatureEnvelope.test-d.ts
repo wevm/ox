@@ -58,3 +58,12 @@ test('preserves ML-DSA-65 envelope and RPC types', () => {
     SignatureEnvelope.GetType<{ publicKey: '0x01'; signature: '0x02' }>
   >().toEqualTypeOf<'mlDsa65' | 'slhDsa128'>()
 })
+
+test('normalization preserves the envelope kind', () => {
+  expectTypeOf(
+    SignatureEnvelope.toLowS(envelope),
+  ).toMatchTypeOf<SignatureEnvelope.Configurable>()
+  expectTypeOf(
+    SignatureEnvelope.toLowS(primitive),
+  ).toMatchTypeOf<SignatureEnvelope.Secp256k1>()
+})
