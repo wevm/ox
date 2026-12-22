@@ -603,6 +603,49 @@ describe('createMessage', () => {
   `)
   })
 
+  test('behavior: empty statement', () => {
+    // EIP-4361 allows an empty statement (`statement = *( reserved / unreserved / " " )`),
+    // which is one more line feed than omitting it.
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      statement: '',
+    })
+    expect(text).toMatchInlineSnapshot(`
+      "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z"
+    `)
+  })
+
+  test('behavior: empty requestId', () => {
+    // EIP-4361 allows an empty request id (`request-id = *pchar`).
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      requestId: '',
+    })
+    expect(text).toMatchInlineSnapshot(`
+      "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z
+      Request ID: "
+    `)
+  })
+
   test.each([
     'example.com',
     'localhost',
@@ -919,6 +962,38 @@ Issued At: 2023-02-01T00:00:00.000Z`
     )
   })
 
+  test('behavior: empty statement', () => {
+    // EIP-4361 allows an empty statement (`statement = *( reserved / unreserved / " " )`).
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.statement).toMatchInlineSnapshot(`""`)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
+  })
+
+  test('behavior: without statement', () => {
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.statement).toBeUndefined()
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
+  })
+
   test('behavior: with expirationTime', () => {
     const message = `https://example.com wants you to sign in with your Ethereum account:
 0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
@@ -1038,6 +1113,23 @@ Request ID: 123e4567-e89b-12d3-a456-426614174000`
     expect(parsed.requestId).toMatchInlineSnapshot(
       `"123e4567-e89b-12d3-a456-426614174000"`,
     )
+  })
+
+  test('behavior: empty requestId', () => {
+    // EIP-4361 allows an empty request id (`request-id = *pchar`).
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z
+Request ID: `
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.requestId).toMatchInlineSnapshot(`""`)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
   test('behavior: with resources', () => {
@@ -1188,11 +1280,13 @@ Issued At: 2023-02-01T00:00:00.000Z
 Request ID: \nResources:
 - https://example.com/foo`
     const parsed = Siwe.parseMessage(message)
+    expect(parsed.requestId).toMatchInlineSnapshot(`""`)
     expect(parsed.resources).toMatchInlineSnapshot(`
       [
         "https://example.com/foo",
       ]
     `)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
   test('behavior: empty resources', () => {
