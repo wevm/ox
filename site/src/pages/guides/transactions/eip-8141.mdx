@@ -134,7 +134,8 @@ Omitting `message` claims the signature hash returned by `getSignPayload`: the 3
 hash, or the 40-byte hash with `wide`, which leanSPHINCS claims by default. Sign the
 40-byte hash with `getSignPayload(envelope, { wide: true })`. Both hashes replace each
 proof with its byte length, so sign with the placeholder and attach the proof afterwards. Changing frames, fees, nonce, a claim, or a proof's length requires
-signing again.
+signing again. The 32-byte signature hash is also the transaction hash, so
+`TxEnvelopeEip8141.hash` is known before any proof exists.
 
 `maxFee` is the total budget, in wei, for the transaction's execution, state, and blob
 gas. `maxPriorityFeePerGas` sets the tip per gas within that budget.
