@@ -74,7 +74,7 @@ export type KeyAuthorization<
    * - `[...]` = only listed contract+selector combinations allowed
    */
   scopes?: readonly Scope[] | undefined
-  /** Key type (secp256k1, P256, WebAuthn, or configurable account). */
+  /** Key type (secp256k1, P256, WebAuthn, SLH-DSA-SHAKE-128s, ML-DSA-65, or configurable account). */
   type: SignatureEnvelope.Type | 'configurable'
   /**
    * Optional 32-byte witness bound into the signing hash.
@@ -685,6 +685,8 @@ export function fromTuple<const tuple extends Tuple>(
         return 'configurable'
       case '0x04':
         return 'slhDsa128'
+      case '0x05':
+        return 'mlDsa65'
       default:
         throw new Error(`Invalid key type: ${keyType_hex}`)
     }
@@ -1133,6 +1135,8 @@ export function toTuple<const authorization extends KeyAuthorization>(
         return '0x03'
       case 'slhDsa128':
         return '0x04'
+      case 'mlDsa65':
+        return '0x05'
       default:
         throw new Error(`Invalid key type: ${authorization.type}`)
     }

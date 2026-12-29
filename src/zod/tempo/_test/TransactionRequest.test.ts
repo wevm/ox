@@ -144,6 +144,17 @@ describe('TransactionRequest', () => {
     ).toBe(false)
   })
 
+  test('mlDsa65 key type round trips', () => {
+    const decoded = z.decode(z_TransactionRequest.TransactionRequest, {
+      ...rpc,
+      keyType: 'mlDsa65',
+    })
+    expect(decoded.keyType).toMatchInlineSnapshot(`"mlDsa65"`)
+    expect(
+      z.encode(z_TransactionRequest.TransactionRequest, decoded).keyType,
+    ).toMatchInlineSnapshot(`"mlDsa65"`)
+  })
+
   test('feeToken is withheld until the fee payer signs (TIP-76)', () => {
     const decoded = z.decode(z_TransactionRequest.TransactionRequest, rpc)
     const pending = z.encode(z_TransactionRequest.TransactionRequest, {

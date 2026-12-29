@@ -383,6 +383,17 @@ describe('slice', () => {
     ).toThrowErrorMatchingInlineSnapshot(
       '[Hex.SliceOffsetOutOfBoundsError: Slice ending at offset `10` is out-of-bounds (size: `5`).]',
     )
+    expect(() =>
+      Hex.slice('0x1234', undefined, 3, { strict: true }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      '[Hex.SliceOffsetOutOfBoundsError: Slice ending at offset `3` is out-of-bounds (size: `2`).]',
+    )
+    expect(
+      Hex.slice('0x1234', undefined, 2, { strict: true }),
+    ).toMatchInlineSnapshot('"0x1234"')
+    expect(
+      Hex.slice('0x1234', undefined, -1, { strict: true }),
+    ).toMatchInlineSnapshot('"0x12"')
   })
 })
 

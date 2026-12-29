@@ -22,6 +22,7 @@ const PrimitiveApprovalRpc = z.strictObject({
       /* @__PURE__ */ z.literal('p256'),
       /* @__PURE__ */ z.literal('webAuthn'),
       /* @__PURE__ */ z.literal('slhDsa128s'),
+      /* @__PURE__ */ z.literal('mlDsa65'),
     ]),
   ),
   owner: z_Address.Address,

@@ -42,9 +42,10 @@ export function assertEndOffset(
   end?: number,
 ) {
   if (
-    typeof start === 'number' &&
     typeof end === 'number' &&
-    Bytes.size(value) !== end - start
+    (start === undefined
+      ? end > Bytes.size(value)
+      : Bytes.size(value) !== end - start)
   ) {
     throw new Bytes.SliceOffsetOutOfBoundsError({
       offset: end,
