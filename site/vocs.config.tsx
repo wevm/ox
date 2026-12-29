@@ -77,6 +77,7 @@ export default defineConfig({
             link: '/guides/frame-transactions',
           },
           { text: 'WebAuthn Signers', link: '/guides/webauthn' },
+          { text: 'Work with ML-DSA', link: '/guides/ml-dsa' },
           { text: 'Work with SLH-DSA', link: '/guides/slh-dsa' },
         ],
       },

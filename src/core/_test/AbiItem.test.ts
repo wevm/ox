@@ -1850,6 +1850,26 @@ describe('getSelector', () => {
     expect(AbiItem.getSelector('function claimed()')).toEqual('0xe834a834')
   })
 
+  test('behavior: whitespace', () => {
+    expect([
+      AbiItem.getSelector('function ownerOf(\n  uint256 tokenId\n)'),
+      AbiItem.getSelector('function\townerOf(uint256\ttokenId)'),
+      AbiItem.getSelector('function ownerOf(\r\n  uint256 tokenId\r\n)'),
+      AbiItem.getSelector('function ownerOf(uint256\u00a0tokenId)'),
+      AbiItem.getSelector(
+        'event Transfer(\n  address indexed from,\n  address indexed to,\n  uint256 value\n)',
+      ),
+    ]).toMatchInlineSnapshot(`
+      [
+        "0x6352211e",
+        "0x6352211e",
+        "0x6352211e",
+        "0x6352211e",
+        "0xddf252ad",
+      ]
+    `)
+  })
+
   test('creates function signature from `AbiFunction`', () => {
     expect(
       AbiItem.getSelector({
@@ -2515,6 +2535,46 @@ describe('getSignature', () => {
       expect(
         normalizeSignature('function foo( ( uint256 a, bool b)[] c)'),
       ).toBe('foo((uint256,bool)[])')
+    })
+
+    test('behavior: whitespace', () => {
+      expect([
+        normalizeSignature('function ownerOf(\n  uint256 tokenId\n)'),
+        normalizeSignature('function\townerOf(uint256 tokenId)'),
+        normalizeSignature('function transfer(address\tto, uint256\tamount)'),
+        normalizeSignature('function ownerOf(\r\n  uint256 tokenId\r\n)'),
+        normalizeSignature(
+          'event Transfer(\n  address indexed from,\n  address indexed to,\n  uint256 value\n)',
+        ),
+        normalizeSignature(`
+          function execute(
+            (address target, (bool x, bytes y)[] inner)[2] calls,
+            uint256 salt
+          )
+        `),
+        ...['\v', '\f', '\u00a0', '\u2003', '\u2028', '\u2029', '\ufeff'].map(
+          (space) =>
+            normalizeSignature(
+              `event Transfer(address${space}indexed${space}from,${space}uint256${space}value)`,
+            ),
+        ),
+      ]).toMatchInlineSnapshot(`
+        [
+          "ownerOf(uint256)",
+          "ownerOf(uint256)",
+          "transfer(address,uint256)",
+          "ownerOf(uint256)",
+          "Transfer(address,address,uint256)",
+          "execute((address,(bool,bytes)[])[2],uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+          "Transfer(address,uint256)",
+        ]
+      `)
     })
 
     test('function bar(uint foo)', () => {

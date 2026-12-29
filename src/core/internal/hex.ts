@@ -82,9 +82,10 @@ export function assertEndOffset(
   end?: number | undefined,
 ) {
   if (
-    typeof start === 'number' &&
     typeof end === 'number' &&
-    Hex.size(value) !== end - start
+    (start === undefined
+      ? end > Hex.size(value)
+      : Hex.size(value) !== end - start)
   ) {
     throw new Hex.SliceOffsetOutOfBoundsError({
       offset: end,

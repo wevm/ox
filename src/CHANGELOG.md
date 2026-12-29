@@ -1,5 +1,31 @@
 # ox
 
+## 0.16.9
+
+### Patch Changes
+
+- [#845](https://github.com/wevm/ox/pull/845) [`f914f33`](https://github.com/wevm/ox/commit/f914f33d6d3159f3fffcbdd5083d8c546ff12084) Thanks [@jxom](https://github.com/jxom)! - Fixed `SignatureErc8010.unwrap` rounding an authorization `chainId` above `Number.MAX_SAFE_INTEGER` instead of throwing `Hex.IntegerOutOfRangeError`.
+
+- [#850](https://github.com/wevm/ox/pull/850) [`4b507b8`](https://github.com/wevm/ox/commit/4b507b8ced20bd7744470f922d63a624769e154b) Thanks [@jxom](https://github.com/jxom)! - Added [TIP-1193](https://tips.sh/1193) ML-DSA-65 (`0x0a`) signatures to `ox/tempo`, accepted wherever SLH-DSA-SHAKE-128s signatures are: as standalone senders, configurable account owner approvals, Keychain V2 access keys (`SignatureType = 5`), key authorization roots, and authorization list entries, with `SignatureEnvelope.deriveMlDsa65Address` for their Tempo addresses.
+
+## 0.16.8
+
+### Patch Changes
+
+- [#830](https://github.com/wevm/ox/pull/830) [`8826805`](https://github.com/wevm/ox/commit/8826805b70e640ac3e2ba3f078adaef3d13baf38) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiEvent.decode` to try each overload sharing the log's selector (such as the ERC-20 and ERC-721 `Transfer`), `AbiEvent.assertArgs` to match `tuple` and array arguments and uppercase indexed `string` and `bytes` topics, selector lookups in `AbiItem.fromAbi`, `AbiError.fromAbi`, and `AbiEvent.decode` to match uppercase hex, and `AbiItem.getSignature` and the `getSelector` functions to drop the `tuple` keyword.
+
+- [#824](https://github.com/wevm/ox/pull/824) [`850ca92`](https://github.com/wevm/ox/commit/850ca92213bf93fbc04867efcdaf4ac9223fdc89) Thanks [@jxom](https://github.com/jxom)! - Updated the experimental `LeanSphincs` to the parameters of ethereum/lean-sphincs#90 (20-byte hashes, FORS 17×10, a top tree of height 20), so public keys and payloads are now 40 bytes, signatures are 6,772 bytes, the signature limits are 130,687 and 33,981,680, and keys and signatures from earlier versions no longer verify.
+
+- [#846](https://github.com/wevm/ox/pull/846) [`e2b8449`](https://github.com/wevm/ox/commit/e2b8449b18e6e2559d0550c4edea39d65c396a8b) Thanks [@jxom](https://github.com/jxom)! - Added `MlDsa44`, `MlDsa65`, and `MlDsa87` (FIPS 204 ML-DSA) with `createKeyPair`, `fromMnemonic`, `fromPrf`, `fromSeed`, `getPublicKey`, `randomPrivateKey`, `sign`, and `verify`, plus WASM implementations of each in `ox/wasm` backed by mldsa-native, all giving the same keys and signatures as Ox 1.x.
+
+- [#831](https://github.com/wevm/ox/pull/831) [`53c5b40`](https://github.com/wevm/ox/commit/53c5b407ccb780c87314d4908b53328408e01088) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.createMessage` to throw for a `chainId` that is negative or not a safe integer, `Siwe.parseMessage` to omit a `Chain ID` above `Number.MAX_SAFE_INTEGER` instead of rounding it, both to keep an empty `statement` and `requestId`, added a `chainId` option to `Siwe.validateMessage`, fixed `Siwe.validateMessage` skipping the `address`, `domain`, `nonce` and `scheme` checks when the expected value was an empty string, fixed `Siwe.createMessage` writing an `issuedAt`, `expirationTime` or `notBefore` outside the years `0000` to `9999` as a date-time that `Siwe.parseMessage` cannot read, and fixed `Siwe.createMessage` accepting a `requestId` with `U+2028` or `U+2029`, which `Siwe.parseMessage` cannot read back.
+
+- [#844](https://github.com/wevm/ox/pull/844) [`aaea7b8`](https://github.com/wevm/ox/commit/aaea7b8e35af56c2b39249dc1a9e4a02fcc7504c) Thanks [@jxom](https://github.com/jxom)! - Added `NonceKey` (in `ox/tempo`) with `from`, `assert` and `validate`. `NonceKey.from` derives a deterministic 192-bit nonce key from a seed, so it never uses the subblock prefix (`0x5b`) that Tempo reserves. `TransactionRequest.toRpc` now throws `NonceKey.ReservedPrefixError` for a nonce key with that prefix.
+
+- [#829](https://github.com/wevm/ox/pull/829) [`929f19f`](https://github.com/wevm/ox/commit/929f19f8513ddcf2a42274ea29ed0ba2f468e2ac) Thanks [@jxom](https://github.com/jxom)! - Fixed the `deserialize` functions of the legacy, EIP-2930, EIP-1559, EIP-4844, and EIP-7702 envelopes to reject a list where a byte string belongs, a malformed access list or authorization entry, an integer with a leading zero byte, and a `nonce` or `value` wider than its type, and their `serialize` functions to reject a `value` above 2^256 - 1.
+
+- [#832](https://github.com/wevm/ox/pull/832) [`a82ca47`](https://github.com/wevm/ox/commit/a82ca4773e0e46340999ca6ca045e2e4a2deee56) Thanks [@jxom](https://github.com/jxom)! - Fixed `TypedData.assert`, `TypedData.validate`, `TypedData.getSignPayload`, and `TypedData.hashStruct` to throw `TypedData.InvalidStringError` for a non-string value in a `string` field instead of hashing the text it converts to.
+
 ## 0.16.7
 
 ### Patch Changes
