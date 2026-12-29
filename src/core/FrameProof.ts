@@ -24,8 +24,8 @@ export type FrameProof<bigintType = bigint> = {
   message?: Hex.Hex | undefined
   /** The witness the verifier checks. */
   proof: Hex.Hex
-  /** The verifier address. */
-  verifier: Address.Address
+  /** The verifier address. Omit to have the transaction's sender verify the claim with its code. */
+  verifier?: Address.Address | undefined
   /**
    * Whether an omitted `message` claims the 40-byte signature hash instead of the 32-byte one.
    * @default false
@@ -85,7 +85,8 @@ export const verifierProofSize = {
  */
 export function assert(proof: FrameProof): void {
   const { executionGas = 0n, key, message } = proof
-  Address.assert(proof.verifier, { strict: false })
+  if (proof.verifier !== undefined)
+    Address.assert(proof.verifier, { strict: false })
   Hex.assert(key, { strict: true })
   if (!sized(key) || /^0x0*$/.test(key))
     throw new InvalidError('key must be a non-zero value of 32 to 64 bytes.')
@@ -195,7 +196,7 @@ export function from(options: from.Options): FrameProof {
   const name = (Object.keys(verifiers) as Verifier[]).find(
     (name) =>
       name === options.verifier ||
-      verifiers[name] === options.verifier.toLowerCase(),
+      verifiers[name] === options.verifier?.toLowerCase(),
   )
   const executionGas =
     options.executionGas ?? (name ? verifierGas[name] : undefined)
@@ -207,7 +208,11 @@ export function from(options: from.Options): FrameProof {
     proof:
       options.proof ??
       (name ? Hex.fromBytes(new Uint8Array(verifierProofSize[name])) : '0x'),
-    verifier: name ? verifiers[name] : (options.verifier as Address.Address),
+    ...(name
+      ? { verifier: verifiers[name] }
+      : options.verifier === undefined
+        ? {}
+        : { verifier: options.verifier as Address.Address }),
     ...(wide ? { wide } : {}),
   }
   assert(proof)
@@ -224,8 +229,8 @@ export declare namespace from {
     message?: Hex.Hex | undefined
     /** The witness. Defaults to a zero placeholder for protocol verifiers. */
     proof?: Hex.Hex | undefined
-    /** A protocol verifier name, or a contract verifier address. */
-    verifier: Verifier | Address.Address
+    /** A protocol verifier name, or a contract verifier address. Omit to have the transaction's sender verify the claim with its code. */
+    verifier?: Verifier | Address.Address | undefined
     /** Whether an omitted `message` claims the 40-byte signature hash. Defaults to `true` for leanSPHINCS. */
     wide?: boolean | undefined
   }
@@ -412,7 +417,7 @@ export function toTuple(proof: FrameProof): Frame.Tuple {
   return [
     Hex.fromBytes(Bytes.fromNumber(mode)),
     '0x',
-    proof.verifier,
+    proof.verifier ?? '0x',
     [executionGas ? Hex.fromBytes(Bytes.fromNumber(executionGas)) : '0x', '0x'],
     '0x',
     toFrame(proof).data,
@@ -482,8 +487,6 @@ function decode(frame: {
     throw new InvalidError('Proof frames cannot have a state gas budget.')
   if (frame.value !== 0n)
     throw new InvalidError('Proof frames cannot transfer value.')
-  if (target === undefined)
-    throw new InvalidError('Proof frames must target a verifier.')
   Hex.assert(data, { strict: true })
   const bytes = Hex.toBytes(data)
   const [k = 0, m = 0] = bytes
@@ -498,7 +501,7 @@ function decode(frame: {
     key: Hex.slice(data, 2, 2 + k),
     ...(sigHash ? {} : { message }),
     proof: bytes.length === 2 + k + m ? '0x' : Hex.slice(data, 2 + k + m),
-    verifier: target,
+    ...(target === undefined ? {} : { verifier: target }),
     ...(sigHash && m === 40 ? { wide: true } : {}),
   }
   assert(proof)

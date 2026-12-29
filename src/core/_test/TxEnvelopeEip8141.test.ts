@@ -440,6 +440,62 @@ describe('assert', () => {
 })
 
 describe('deserialize', () => {
+  test('a proof frame verified by the sender', () => {
+    // A null target resolves the verifier to the sender, whose code checks the claim.
+    const sender = accounts[0].address
+    const key = `0x${'11'.repeat(32)}` as const
+    const serialized = `0x06${encodeRlp([
+      '0x01',
+      [],
+      '0x',
+      sender,
+      [
+        [
+          '0x03',
+          '0x',
+          '0x',
+          ['0x0c1c', '0x'],
+          '0x',
+          `0x2020${key.slice(2)}${'00'.repeat(32)}aabb`,
+        ],
+        ['0x01', '0x03', '0x', ['0xc350', '0x'], '0x', '0x'],
+      ],
+      ['0x', '0x'],
+      [],
+    ]).slice(2)}` as const
+    const envelope = TxEnvelopeEip8141.deserialize(serialized)
+    expect(envelope.proofs).toMatchInlineSnapshot(`
+      [
+        {
+          "executionGas": 3100n,
+          "key": "0x1111111111111111111111111111111111111111111111111111111111111111",
+          "proof": "0xaabb",
+        },
+      ]
+    `)
+    const [proof] = envelope.proofs!
+    expect(FrameProof.toRpc(proof!).target).toBeUndefined()
+    expect(FrameProof.fromRpc(FrameProof.toRpc(proof!))).toEqual(proof)
+    expect(
+      TxEnvelopeEip8141.serialize(
+        TxEnvelopeEip8141.from({
+          chainId: 1,
+          frames: [
+            Frame.from({
+              executionGas: 50_000n,
+              flags: 'approveExecutionAndPayment',
+              mode: 'verify',
+            }),
+          ],
+          proofs: [
+            FrameProof.from({ executionGas: 3_100n, key, proof: '0xaabb' }),
+          ],
+          sender,
+        }),
+      ),
+    ).toBe(serialized)
+  })
+
   test('default', () => {
     expect(
       TxEnvelopeEip8141.deserialize(
