@@ -1229,6 +1229,17 @@ describe('serialize', () => {
     )
   })
 
+  test('behavior: zero validAfter encodes as empty', () => {
+    const transaction = {
+      chainId: 1,
+      calls: [{}],
+      nonce: 0n,
+    } as const
+    expect(TxEnvelopeTempo.serialize({ ...transaction, validAfter: 0 })).toBe(
+      TxEnvelopeTempo.serialize(transaction),
+    )
+  })
+
   test('multiple calls', () => {
     const transaction = TxEnvelopeTempo.from({
       chainId: 1,
