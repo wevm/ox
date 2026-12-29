@@ -163,20 +163,20 @@ describe('assert', () => {
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 256-bit integer.]`,
+      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 128-bit integer.]`,
     )
   })
 
-  test('fee cap exceeds 256 bits', () => {
+  test('fee cap exceeds 128 bits', () => {
     expect(() =>
       TxEnvelopeEip8141.assert({
         chainId: 1,
         frames: [{}],
-        maxFee: 2n ** 256n,
+        maxFee: 2n ** 128n,
         sender: accounts[0].address,
       }),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 256-bit integer.]`,
+      `[TxEnvelopeEip8141.InvalidError: maxFee must be an unsigned 128-bit integer.]`,
     )
   })
 
@@ -241,15 +241,19 @@ describe('assert', () => {
     )
   })
 
-  test('combined gas exceeds 64 bits', () => {
+  test('total gas exceeds transaction cap', () => {
+    // The frame encodes to 13 bytes, a floor of 12,000 + 64 * 13 = 12,832 gas above
+    // the 12,475 intrinsic gas, which leaves 4,294,954,463 gas for state.
+    const envelope = (stateGas: bigint) => ({
+      chainId: 1,
+      frames: [{ stateGas }],
+      sender: accounts[0].address,
+    })
+    expect(TxEnvelopeEip8141.validate(envelope(4_294_954_463n))).toBe(true)
     expect(() =>
-      TxEnvelopeEip8141.assert({
-        chainId: 1,
-        frames: [{ executionGas: 2n ** 64n - 1n }, { stateGas: 1n }],
-        sender: accounts[0].address,
-      }),
+      TxEnvelopeEip8141.assert(envelope(4_294_954_464n)),
     ).toThrowErrorMatchingInlineSnapshot(
-      `[TxEnvelopeEip8141.InvalidError: Combined frame gas must be less than 2^64.]`,
+      `[TxEnvelopeEip8141.InvalidError: Transaction gas exceeds 4294967295.]`,
     )
   })
 
@@ -266,18 +270,18 @@ describe('assert', () => {
   })
 
   test('calldata floor prices each encoded frame byte', () => {
-    // A frame with 261,988 data bytes encodes to 262,003 bytes, a floor of
-    // 9,000 + 64 * 262,003 = 16,777,192 gas. One more byte exceeds the cap.
+    // A frame with 261,941 data bytes encodes to 261,956 bytes, a floor of
+    // 12,000 + 64 * 261,956 = 16,777,184 gas. One more byte exceeds the cap.
     const envelope = (size: number) => ({
       chainId: 1,
       frames: [{ data: Hex.padLeft('0x', size) }],
       sender: accounts[0].address,
     })
-    expect(TxEnvelopeEip8141.validate(envelope(261_988))).toMatchInlineSnapshot(
+    expect(TxEnvelopeEip8141.validate(envelope(261_941))).toMatchInlineSnapshot(
       `true`,
     )
     expect(() =>
-      TxEnvelopeEip8141.assert(envelope(261_989)),
+      TxEnvelopeEip8141.assert(envelope(261_942)),
     ).toThrowErrorMatchingInlineSnapshot(
       `[TxEnvelopeEip8141.InvalidError: Transaction execution gas exceeds 16777216.]`,
     )
@@ -374,9 +378,9 @@ describe('assert', () => {
       ],
       sender: accounts[0].address,
     }
-    // 9000 + 2 * 475 intrinsic; the claim's two length bytes and 40 key bytes cost
+    // 12000 + 2 * 475 intrinsic; the claim's two length bytes and 40 key bytes cost
     // 16 gas each and its 40 zero message bytes 4; every proof byte costs 16.
-    const intrinsic = 9_950n + 42n * 16n + 40n * 4n + 6772n * 16n
+    const intrinsic = 12_950n + 42n * 16n + 40n * 4n + 6772n * 16n
     expect(
       TxEnvelopeEip8141.validate({
         ...envelope,
@@ -388,6 +392,39 @@ describe('assert', () => {
         ...envelope,
         frames: frames(16_777_216n - intrinsic - 23_600n + 1n),
       }),
+    ).toBe(false)
+  })
+
+  test('floors protocol verifier proof bytes at 48 gas', () => {
+    const proof = (verifier: 'leanSphincs' | Address.Address) =>
+      FrameProof.from({
+        executionGas: 23_600n,
+        key: `0x${'11'.repeat(40)}`,
+        proof: Hex.padLeft('0x', 6772),
+        verifier,
+        wide: true,
+      })
+    const envelope = (
+      size: number,
+      verifier: 'leanSphincs' | Address.Address,
+    ) => ({
+      chainId: 1,
+      frames: [{ data: Hex.padLeft('0x', size) }],
+      proofs: [proof(verifier)],
+      sender: accounts[0].address,
+    })
+    // The proof frame encodes to 6,889 bytes, 6,772 of them proof: a floor of
+    // 64 * 117 + 48 * 6,772 = 332,544 gas. A frame with 256,745 data bytes encodes
+    // to 256,760 bytes, so 12,000 + 332,544 + 64 * 256,760 = 16,777,184 gas.
+    expect(TxEnvelopeEip8141.validate(envelope(256_745, 'leanSphincs'))).toBe(
+      true,
+    )
+    expect(TxEnvelopeEip8141.validate(envelope(256_746, 'leanSphincs'))).toBe(
+      false,
+    )
+    // A contract verifier's proof bytes stay at 64 gas.
+    expect(
+      TxEnvelopeEip8141.validate(envelope(256_745, accounts[1].address)),
     ).toBe(false)
   })
 
@@ -562,8 +599,9 @@ describe('from', () => {
 })
 
 describe('getSignPayload', () => {
-  // EIP-8141 and EIP-8250 transaction hash vectors from ethereum/EIPs master
-  // (e20631d0, SHAKE256 signature hashes and variable-length claims).
+  // EIP-8141 and EIP-8250 transaction hash vectors from ethereum/EIPs 19ca3abf, which
+  // hegota-devnet-1 pins: SHAKE256 signature hashes over elided proofs, and the
+  // 32-byte signature hash as the transaction hash.
   const vectors = [
     'transaction-hash-vectors',
     'keyed-transaction-hash-vectors',
@@ -573,67 +611,93 @@ describe('getSignPayload', () => {
         fs.readFileSync(`test/vectors/eip8141/${file}.json`, 'utf8'),
       ) as {
         name: string
-        proofDigests: Hex.Hex[]
+        payloadHash?: Hex.Hex | undefined
+        proofs?: { elidedData: Hex.Hex }[] | undefined
         rawTransaction: TxEnvelopeEip8141.Serialized
         resolvedClaims?: Hex.Hex[] | undefined
-        sigHash: Hex.Hex
-        txHash: Hex.Hex
-        wideSigHash: Hex.Hex
+        sigHash?: Hex.Hex | undefined
+        signingPreimage?: Hex.Hex | undefined
+        txHash?: Hex.Hex | undefined
+        validTransaction?: false | undefined
+        wideSigHash?: Hex.Hex | undefined
       }[]
     ).map((vector) => ({ ...vector, name: `${file}: ${vector.name}` })),
   )
 
-  test.each(vectors)('$name', (vector) => {
-    const envelope = TxEnvelopeEip8141.deserialize(vector.rawTransaction)
-    expect(TxEnvelopeEip8141.serialize(envelope)).toBe(vector.rawTransaction)
-    expect(TxEnvelopeEip8141.getSignPayload(envelope)).toBe(vector.sigHash)
-    expect(TxEnvelopeEip8141.getSignPayload(envelope, { wide: true })).toBe(
-      vector.wideSigHash,
-    )
-    expect(TxEnvelopeEip8141.hash(envelope)).toBe(vector.txHash)
-    const proofs = envelope.proofs ?? []
-    expect(proofs.map((proof) => Hash.keccak256(proof.proof))).toEqual(
-      vector.proofDigests,
-    )
-    // A claim over the signature hash resolves to the hash of its message length.
-    if (vector.resolvedClaims)
+  test.each(vectors.filter((vector) => vector.validTransaction === undefined))(
+    '$name',
+    (vector) => {
+      const envelope = TxEnvelopeEip8141.deserialize(vector.rawTransaction)
+      expect(TxEnvelopeEip8141.serialize(envelope)).toBe(vector.rawTransaction)
+      expect(Hash.keccak256(vector.rawTransaction)).toBe(vector.payloadHash)
+      expect(
+        Hex.fromBytes(
+          shake256(Hex.toBytes(vector.signingPreimage!), { dkLen: 40 }),
+        ),
+      ).toBe(vector.wideSigHash)
+      expect(TxEnvelopeEip8141.getSignPayload(envelope)).toBe(vector.sigHash)
+      expect(TxEnvelopeEip8141.getSignPayload(envelope, { wide: true })).toBe(
+        vector.wideSigHash,
+      )
+      expect(TxEnvelopeEip8141.hash(envelope)).toBe(vector.txHash)
+      const proofs = envelope.proofs ?? []
+      // A proof frame's data is elided to its claim and the proof's uint32 length.
       expect(
         proofs.map((proof) => {
-          const message =
-            proof.message ??
-            Hex.slice(vector.wideSigHash, 0, proof.wide ? 40 : 32)
-          return Hex.concat(
-            Hex.fromNumber(Hex.size(proof.key), { size: 1 }),
-            Hex.fromNumber(Hex.size(message), { size: 1 }),
-            proof.key,
-            message,
-          )
+          const data = FrameProof.toTuple(proof)[5]
+          const size = Hex.size(proof.proof)
+          return {
+            elidedData: Hex.concat(
+              Hex.slice(data, 0, Hex.size(data) - size),
+              Hex.fromNumber(size, { size: 4 }),
+            ),
+          }
         }),
-      ).toEqual(vector.resolvedClaims)
-  })
+      ).toEqual(vector.proofs)
+      // A claim over the signature hash resolves to the hash of its message length.
+      if (vector.resolvedClaims)
+        expect(
+          proofs.map((proof) => {
+            const message =
+              proof.message ??
+              Hex.slice(vector.wideSigHash!, 0, proof.wide ? 40 : 32)
+            return Hex.concat(
+              Hex.fromNumber(Hex.size(proof.key), { size: 1 }),
+              Hex.fromNumber(Hex.size(message), { size: 1 }),
+              proof.key,
+              message,
+            )
+          }),
+        ).toEqual(vector.resolvedClaims)
+    },
+  )
+
+  test.each(vectors.filter((vector) => vector.validTransaction !== undefined))(
+    'rejects $name',
+    (vector) => {
+      expect(() =>
+        TxEnvelopeEip8141.deserialize(vector.rawTransaction),
+      ).toThrow('Proof frames cannot set flags.')
+    },
+  )
 
   test('verifies the secp256k1 and leanSPHINCS proofs of the mixed signature vector', () => {
-    // ethereum/EIPs PR 12932 (ee55b436), which hegota-devnet-1 pins for leanSPHINCS. Its
-    // signature hashes predate SHAKE256, so the proofs are checked against the vector's
-    // hashes, and the elided signing preimage against ox's SHAKE256 signature hash.
+    // ethereum/EIPs 19ca3abf, which hegota-devnet-1 pins.
     const vector = JSON.parse(
       fs.readFileSync('test/vectors/eip8141/mixed-signatures.json', 'utf8'),
     ) as {
-      proofDigests: Hex.Hex[]
       rawTransaction: TxEnvelopeEip8141.Serialized
       sigHash: Hex.Hex
-      signingPreimage: Hex.Hex
-      txHash: Hex.Hex
       wideSigHash: Hex.Hex
     }
     const envelope = TxEnvelopeEip8141.deserialize(vector.rawTransaction)
     expect(TxEnvelopeEip8141.serialize(envelope)).toBe(vector.rawTransaction)
-    expect(Hash.keccak256(vector.signingPreimage)).toBe(vector.sigHash)
-    expect(TxEnvelopeEip8141.getSignPayload(envelope, { wide: true })).toBe(
-      Hex.fromBytes(
-        shake256(Hex.toBytes(vector.signingPreimage), { dkLen: 40 }),
-      ),
-    )
+    const payload = TxEnvelopeEip8141.getSignPayload(envelope)
+    const wide = TxEnvelopeEip8141.getSignPayload(envelope, { wide: true })
+    expect({ payload, wide }).toEqual({
+      payload: vector.sigHash,
+      wide: vector.wideSigHash,
+    })
     const [secp256k1, leanSphincs] = envelope.proofs!
     expect(
       [secp256k1!, leanSphincs!].map((proof) => ({
@@ -667,21 +731,21 @@ describe('getSignPayload', () => {
     expect(
       Address.isEqual(
         Address.fromPublicKey(
-          Secp256k1.recoverPublicKey({ payload: vector.sigHash, signature }),
+          Secp256k1.recoverPublicKey({ payload, signature }),
         ),
         Hex.slice(secp256k1!.key, 12),
       ),
     ).toBe(true)
     expect(
       LeanSphincs.verify({
-        payload: vector.wideSigHash,
+        payload: wide,
         publicKey: leanSphincs!.key,
         signature: leanSphincs!.proof,
       }),
     ).toBe(true)
     expect(
       LeanSphincs.verify({
-        payload: TxEnvelopeEip8141.getSignPayload(envelope, { wide: true }),
+        payload: Hex.padRight(payload, 40),
         publicKey: leanSphincs!.key,
         signature: leanSphincs!.proof,
       }),
@@ -699,7 +763,7 @@ describe('getSignPayload', () => {
     )
   })
 
-  test('commits only the length of an uncommitted proof without mutation', () => {
+  test('commits only the length of a proof without mutation', () => {
     const key = '0x1111111111111111111111111111111111111111' as const
     const proof = (bytes: Hex.Hex) =>
       FrameProof.from({ key, proof: bytes, verifier: key })
@@ -712,8 +776,7 @@ describe('getSignPayload', () => {
     const original = structuredClone(input)
     const expected = TxEnvelopeEip8141.getSignPayload(input)
 
-    expect(TxEnvelopeEip8141.hash(input, { presign: true })).toBe(expected)
-    expect(TxEnvelopeEip8141.hash(input)).not.toBe(expected)
+    expect(TxEnvelopeEip8141.hash(input)).toBe(expected)
     expect(input).toEqual(original)
     expect(
       TxEnvelopeEip8141.getSignPayload({
@@ -723,7 +786,7 @@ describe('getSignPayload', () => {
     ).toBe(expected)
     expect(
       TxEnvelopeEip8141.hash({ ...input, proofs: [proof('0xeeff')] }),
-    ).not.toBe(TxEnvelopeEip8141.hash(input))
+    ).toBe(TxEnvelopeEip8141.hash(input))
     expect(
       TxEnvelopeEip8141.getSignPayload({
         ...input,
@@ -796,7 +859,7 @@ describe('hash', () => {
       sender: '0x1111111111111111111111111111111111111111' as const,
     }
     expect(TxEnvelopeEip8141.hash(envelope)).toMatchInlineSnapshot(
-      `"0x3b594f484ab4b66f40450b79ad74f9cd22ea0087c16d6da125ff67eecba20be3"`,
+      `"0xbba207f5367386bbb338f63a58ade7f47e834f5429a2c9dac8ccf185198f8e67"`,
     )
   })
 
@@ -820,10 +883,7 @@ describe('hash', () => {
 })
 
 describe('serialize', () => {
-  // TODO: run once a hegota-devnet-1 client image exists. The pinned reth image
-  // (hegota-devnet-0) rejects devnet-1 claims and signature hashes, and the
-  // chainspec's leanSPHINCS account calls HASCLAIM with devnet-0 operands.
-  describe.skip('e2e', () => {
+  describe('e2e', () => {
     test('fills, signs, and mines a frame transaction', async () => {
       const sender = accounts[0].address
       const target = accounts[1].address
@@ -1108,19 +1168,9 @@ describe('serialize', () => {
       ).toBe(before + 1n)
     })
 
-    test('charges a separate sponsor', async () => {
-      const senderBefore = BigInt(
-        await rpc.request({
-          method: 'eth_getBalance',
-          params: [accounts[0].address, 'latest'],
-        }),
-      )
-      const payerBefore = BigInt(
-        await rpc.request({
-          method: 'eth_getBalance',
-          params: [accounts[1].address, 'latest'],
-        }),
-      )
+    test('refuses a separate sponsor in the public mempool', async () => {
+      // A sponsored transaction is valid in a block, but the public mempool admits
+      // only a sender that approves execution and payment in one frame.
       const envelope = TxEnvelopeEip8141.from({
         chainId: 8141,
         proofs: [
@@ -1162,47 +1212,14 @@ describe('serialize', () => {
         accounts[1].privateKey,
         1,
       )
-      const serialized = TxEnvelopeEip8141.serialize(signed)
-      const hash = await rpc.request({
-        method: 'eth_sendRawTransaction',
-        params: [serialized],
-      })
-      expect(hash).toBe(TxEnvelopeEip8141.hash(signed))
-      await expect
-        .poll(
-          () =>
-            rpc.request({
-              method: 'eth_getTransactionReceipt',
-              params: [hash],
-            }),
-          { timeout: 30_000 },
-        )
-        .not.toBeNull()
-      const receipt = TransactionReceipt.fromRpc(
-        await rpc.request({
-          method: 'eth_getTransactionReceipt',
-          params: [hash],
+      await expect(
+        rpc.request({
+          method: 'eth_sendRawTransaction',
+          params: [TxEnvelopeEip8141.serialize(signed)],
         }),
-      )!
-      expect(receipt.payer!.toLowerCase()).toBe(
-        accounts[1].address.toLowerCase(),
+      ).rejects.toThrowErrorMatchingInlineSnapshot(
+        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: unrecognized validation prefix]`,
       )
-      expect(
-        BigInt(
-          await rpc.request({
-            method: 'eth_getBalance',
-            params: [accounts[0].address, 'latest'],
-          }),
-        ),
-      ).toBe(senderBefore - 1n)
-      expect(
-        BigInt(
-          await rpc.request({
-            method: 'eth_getBalance',
-            params: [accounts[1].address, 'latest'],
-          }),
-        ),
-      ).toBeLessThan(payerBefore)
     })
 
     test('rolls back an atomic batch and skips its remaining frames', async () => {
@@ -1322,7 +1339,7 @@ describe('serialize', () => {
           ],
         }),
       ).rejects.toThrowErrorMatchingInlineSnapshot(
-        `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+        `[RpcResponse.InvalidInputError: EIP-8141 protocol proof failed]`,
       )
     })
 
@@ -1493,7 +1510,7 @@ describe('serialize', () => {
             params: [TxEnvelopeEip8141.serialize(signed)],
           }),
         ).rejects.toThrowErrorMatchingInlineSnapshot(
-          `[RpcResponse.InvalidInputError: EIP-8141 public mempool policy: validation prefix execution failed]`,
+          `[RpcResponse.InvalidInputError: EIP-8141 protocol proof failed]`,
         )
       })
     })
@@ -1723,12 +1740,12 @@ describe('validate', () => {
     ).toBe(false)
   })
 
-  test('fee cap exceeds 256 bits', () => {
+  test('fee cap exceeds 128 bits', () => {
     expect(
       TxEnvelopeEip8141.validate({
         chainId: 1,
         frames: [{}],
-        maxFee: 2n ** 256n,
+        maxFee: 2n ** 128n,
         sender: accounts[0].address,
       }),
     ).toBe(false)
@@ -1950,14 +1967,13 @@ describe('keyed nonces', () => {
   })
 
   // Generated independently from the literal EIP-8141 and EIP-8250 RLP layouts, with
-  // the SHAKE256/320 signature hash.
+  // the SHAKE256/320 signature hash, which is also the transaction hash.
   const vectors = [
     {
       nonceKeys: [0n],
       nonce: 0n,
       serialized:
         '0x06e701c18080941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
-      hash: '0xd8ea0c243201b25b8f1cc9b7102c0684a84ec2f7a18e2df57c74f92da77a3b64',
       signHash:
         '0x915d0311265693e420858df7b608d49681938b72b8a98c04147d5c7b2f2dc25a',
     },
@@ -1966,7 +1982,6 @@ describe('keyed nonces', () => {
       nonce: 2n ** 64n - 2n,
       serialized:
         '0x06f85201e4018180a0ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff88fffffffffffffffe941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
-      hash: '0x90893b3d587d35dd4fa35b7bd3a6c445b38d64c7f56682e80234f02cb4e63c12',
       signHash:
         '0xe6c354a42ba6313bf40c2813a4bbe0a8ffe26292d44aa85c0588638a87f2090d',
     },
@@ -1975,7 +1990,6 @@ describe('keyed nonces', () => {
       nonce: 0n,
       serialized:
         '0x06e601c080941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
-      hash: '0x6a62201623499f306ae0a282d646d89003b0359b76ff0965aacaa28141f12f6f',
       signHash:
         '0xf0fddf1fffa80ba10977a69977984dbef4bce75a3f82c8dc7f3eb105fc494040',
     },
@@ -1984,7 +1998,6 @@ describe('keyed nonces', () => {
       nonce: 2n ** 64n - 1n,
       serialized:
         '0x06ef01c10188ffffffffffffffff941111111111111111111111111111111111111111c9c8028080c280808080c28080c0',
-      hash: '0xf533c5c36b84ab5b7af5f318563e1263fb8fad3e2a06b78fd71cab7d53bd4824',
       signHash:
         '0x6b255f887ece842e1190179eb5d0cdc5b4012aa22414159735c94cd6a2488932',
     },
@@ -2000,7 +2013,7 @@ describe('keyed nonces', () => {
           nonceKeys: vector.nonceKeys,
         }
         expect(TxEnvelopeEip8141.serialize(value)).toBe(vector.serialized)
-        expect(TxEnvelopeEip8141.hash(value)).toBe(vector.hash)
+        expect(TxEnvelopeEip8141.hash(value)).toBe(vector.signHash)
         expect(TxEnvelopeEip8141.getSignPayload(value)).toBe(vector.signHash)
         const decoded = TxEnvelopeEip8141.deserialize(vector.serialized)
         expect(TxEnvelopeEip8141.serialize(decoded)).toBe(vector.serialized)
@@ -2144,14 +2157,14 @@ describe('keyed nonces', () => {
     test('charges encoded nonce calldata against the transaction gas cap', () => {
       const value = {
         ...envelope,
-        frames: [{ executionGas: 16_767_741n }],
+        frames: [{ executionGas: 16_764_741n }],
       }
       // The reserved empty key list is not priced.
       expect(TxEnvelopeEip8141.validate(value)).toBe(true)
       expect(
         TxEnvelopeEip8141.validate({
           ...value,
-          frames: [{ executionGas: 16_767_742n }],
+          frames: [{ executionGas: 16_764_742n }],
         }),
       ).toBe(false)
       expect(TxEnvelopeEip8141.validate({ ...value, nonceKeys: [0n] })).toBe(
@@ -2163,14 +2176,14 @@ describe('keyed nonces', () => {
         TxEnvelopeEip8141.validate({
           ...value,
           nonceKeys: [0n],
-          frames: [{ executionGas: 16_755_593n }],
+          frames: [{ executionGas: 16_752_593n }],
         }),
       ).toBe(true)
       expect(
         TxEnvelopeEip8141.validate({
           ...value,
           nonceKeys: [0n],
-          frames: [{ executionGas: 16_755_594n }],
+          frames: [{ executionGas: 16_752_594n }],
         }),
       ).toBe(false)
       // A single-use key set prices only rlp([1]) = c1 01, two nonzero bytes,
@@ -2180,7 +2193,7 @@ describe('keyed nonces', () => {
           ...value,
           nonceKeys: [1n],
           nonce: 2n ** 64n - 1n,
-          frames: [{ executionGas: 16_755_609n }],
+          frames: [{ executionGas: 16_752_609n }],
         }),
       ).toBe(true)
       expect(
@@ -2188,7 +2201,7 @@ describe('keyed nonces', () => {
           ...value,
           nonceKeys: [1n],
           nonce: 2n ** 64n - 1n,
-          frames: [{ executionGas: 16_755_610n }],
+          frames: [{ executionGas: 16_752_610n }],
         }),
       ).toBe(false)
     })

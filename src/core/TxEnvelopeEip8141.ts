@@ -5,7 +5,6 @@ import * as Bytes from './Bytes.js'
 import * as Errors from './Errors.js'
 import * as Frame from './Frame.js'
 import * as FrameProof from './FrameProof.js'
-import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
 import * as FrameProofs from './internal/frameProofs.js'
@@ -89,6 +88,9 @@ export type Type = typeof type
 
 const expiryVerifier = '0x81413f0cf12e9b6a49b1d0439e081c577d57ffff'
 
+// Marks an elided proof frame in the signature hash preimage. Invalid in a transaction.
+const elidedFlag = 0x40
+
 /**
  * Asserts that an EIP-8141 envelope satisfies structural transaction constraints.
  *
@@ -133,8 +135,8 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     )
   Address.assert(sender, { strict: false })
   for (const [field, value, bits] of [
-    ['maxFee', maxFee, 256n],
-    ['maxPriorityFeePerGas', maxPriorityFeePerGas, 256n],
+    ['maxFee', maxFee, 128n],
+    ['maxPriorityFeePerGas', maxPriorityFeePerGas, 128n],
     ['nonce', nonce, 64n],
   ] as const)
     if (typeof value !== 'bigint' || value < 0n || value >= 2n ** bits)
@@ -165,9 +167,11 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
   let previousBatch = false
   let expiry = false
   let tokens = 0n
-  // The calldata floor prices every encoded frame byte at 64 gas.
-  let floor = 9_000n
-  let intrinsic = 9_000n + BigInt(frames.length + proofs.length) * 475n
+  // The calldata floor prices every encoded frame byte at 64 gas, except the
+  // proof bytes of a protocol verifier at 48. hegota-devnet-1 keeps the 12,000
+  // gas intrinsic cost; EIP-8141 lowers it to 9,000 for a later devnet.
+  let floor = 12_000n
+  let intrinsic = 12_000n + BigInt(frames.length + proofs.length) * 475n
   const count = (data: Hex.Hex) => {
     for (const byte of Hex.toBytes(data)) tokens += byte === 0 ? 1n : 4n
   }
@@ -195,11 +199,19 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
   }
   for (const proof of proofs as readonly FrameProof.FrameProof[]) {
     const tuple = FrameProof.toTuple(proof)
-    floor += BigInt(Hex.size(Rlp.fromHex(tuple))) * 64n
+    const size = BigInt(Hex.size(proof.proof))
+    // A protocol verifier's proof bytes are floored at 48 gas instead of 64.
+    floor +=
+      BigInt(Hex.size(Rlp.fromHex(tuple))) * 64n -
+      (Object.values(FrameProof.verifiers).includes(
+        proof.verifier.toLowerCase() as never,
+      )
+        ? size * 16n
+        : 0n)
     executionGas += proof.executionGas ?? 0n
     // A proof is elided from the signature hash, so it is priced as if all non-zero.
-    count(Hex.slice(tuple[5], 0, Hex.size(tuple[5]) - Hex.size(proof.proof)))
-    tokens += BigInt(Hex.size(proof.proof)) * 4n
+    count(Hex.slice(tuple[5], 0, Hex.size(tuple[5]) - Number(size)))
+    tokens += size * 4n
   }
   for (const [index, frame] of (frames as readonly Frame.Frame[]).entries()) {
     floor += BigInt(Hex.size(Rlp.fromHex(Frame.toTuple(frame)))) * 64n
@@ -252,13 +264,14 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     )
       intrinsic += 6_000n
   }
-  if (executionGas + stateGas >= 2n ** 64n)
-    throw new InvalidError('Combined frame gas must be less than 2^64.')
-  if (
-    intrinsic + tokens * 4n + executionGas > 16_777_216n ||
-    floor > 16_777_216n
-  )
+  const maxExecutionGas =
+    intrinsic + tokens * 4n + executionGas > floor
+      ? intrinsic + tokens * 4n + executionGas
+      : floor
+  if (maxExecutionGas > 16_777_216n)
     throw new InvalidError('Transaction execution gas exceeds 16777216.')
+  if (maxExecutionGas + stateGas > 4_294_967_295n)
+    throw new InvalidError('Transaction gas exceeds 4294967295.')
 }
 export declare namespace assert {
   type ErrorType =
@@ -545,9 +558,10 @@ export declare namespace toRpc {
  * Returns the canonical signature hash of an EIP-8141 envelope.
  *
  * The 40-byte signature hash is `shake256(0x06 || rlp(tx), 40)`, with every proof
- * elided to its claim and byte length, and the 32-byte signature hash is its first
- * 32 bytes. secp256k1 signs the 32-byte hash and leanSPHINCS the 40-byte hash
- * (`wide`). Sign with placeholder proofs of the final length, then replace them.
+ * frame's data elided to `claim || uint32be(len(proof))` and its `0x40` flag set. The
+ * 32-byte signature hash is its first 32 bytes and is also the transaction hash.
+ * secp256k1 signs the 32-byte hash and leanSPHINCS the 40-byte hash (`wide`). Sign
+ * with placeholder proofs of the final length, then replace them.
  * The envelope is not mutated.
  *
  * @example
@@ -624,10 +638,9 @@ export declare namespace getSignPayload {
 /**
  * Hashes an EIP-8141 transaction, excluding its blob sidecars.
  *
- * The identifying hash binds the 32-byte signature hash to the proofs:
- * `keccak256(0x06 || rlp([sigHash, witnessHash]))`, where `witnessHash` hashes the
- * concatenated digests of every proof. With `presign`, returns the 32-byte
- * signature hash, or the 40-byte one with `presign: 'wide'`.
+ * The transaction hash is the 32-byte signature hash, so transactions that differ
+ * only in proofs of the same length share it. With `presign: 'wide'`, returns the
+ * 40-byte signature hash.
  *
  * @example
  * ### Basic Usage
@@ -654,18 +667,20 @@ export function hash(
   const body = toTuple(envelope)
   const index = body.length - 3
   const frames = body[index] as Frame.Tuple[]
-  const proofs: Hex.Hex[] = []
+  // Each proof frame is elided to `claim || uint32be(len(proof))` with `ELIDED_FLAG` set.
   const elided = frames.map((tuple, i) => {
     if (i >= (envelope.proofs?.length ?? 0)) return tuple
     const data = tuple[5]
-    const { proof } = envelope.proofs![i]!
-    const size = Hex.size(proof)
-    proofs.push(proof)
-    const claim = [
-      Hex.slice(data, 0, Hex.size(data) - size),
-      size ? Hex.fromBytes(Bytes.fromNumber(size)) : '0x',
+    const size = Hex.size(envelope.proofs![i]!.proof)
+    return [
+      tuple[0],
+      Hex.fromBytes(Bytes.fromNumber(elidedFlag)),
+      ...tuple.slice(2, 5),
+      Hex.concat(
+        Hex.slice(data, 0, Hex.size(data) - size),
+        Hex.fromNumber(size, { size: 4 }),
+      ),
     ]
-    return [...tuple.slice(0, 5), claim]
   })
   const wideSigHash = Hex.fromBytes(
     shake256(
@@ -682,24 +697,17 @@ export function hash(
       { dkLen: 40 },
     ),
   )
-  if (options.presign === 'wide') return wideSigHash
-  const sigHash = Hex.slice(wideSigHash, 0, 32)
-  if (options.presign) return sigHash
-  const witnessHash = Hash.keccak256(
-    Hex.concat('0x', ...proofs.map((proof) => Hash.keccak256(proof))),
-  )
-  return Hash.keccak256(
-    Hex.concat(serializedType, Rlp.fromHex([sigHash, witnessHash])),
-  )
+  return options.presign === 'wide'
+    ? wideSigHash
+    : Hex.slice(wideSigHash, 0, 32)
 }
 export declare namespace hash {
   type Options = {
-    /** Whether to compute the 32-byte signature hash, or the 40-byte one with `'wide'`. @default false */
+    /** Pass `'wide'` to compute the 40-byte signature hash. The 32-byte signature hash is also the transaction hash. @default false */
     presign?: boolean | 'wide' | undefined
   }
   type ErrorType =
     | assert.ErrorType
-    | Hash.keccak256.ErrorType
     | Rlp.fromHex.ErrorType
     | Errors.GlobalErrorType
 }
