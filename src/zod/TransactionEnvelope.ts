@@ -19,13 +19,15 @@ import * as z from 'zod/mini'
 
 // A signed frame transaction carries no zero placeholder for a protocol verifier's proof.
 const proved = /* @__PURE__ */ z.refine<{
-  proofs?: readonly { proof: string; verifier: string }[] | undefined
+  proofs?:
+    | readonly { proof: string; verifier?: string | undefined }[]
+    | undefined
 }>(
   (value) =>
     (value.proofs ?? []).every(
       (proof) =>
         !Object.values(core_FrameProof.verifiers).includes(
-          proof.verifier.toLowerCase() as never,
+          proof.verifier?.toLowerCase() as never,
         ) || !/^0x0*$/.test(proof.proof),
     ),
   'Invalid signed frame transaction',

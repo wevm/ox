@@ -128,7 +128,8 @@ when the transaction proves a `secp256k1` claim for its address over the signatu
 address, proof: `v || r || s` over the 32-byte signature hash) or `'leanSphincs'` (key: the
 40-byte public key, proof: the 6772-byte signature of the 40-byte signature hash).
 It defaults `executionGas` to the verifier's cost and `proof` to a zero placeholder of
-the right length. Pass an address to use a contract verifier instead.
+the right length. Pass an address to use a contract verifier instead, or omit
+`verifier` to have the sender's own code verify the claim.
 
 Omitting `message` claims the signature hash returned by `getSignPayload`: the 32-byte
 hash, or the 40-byte hash with `wide`, which leanSPHINCS claims by default. Sign the

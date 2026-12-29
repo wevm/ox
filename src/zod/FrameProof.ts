@@ -76,7 +76,7 @@ function fields<uint extends z.ZodMiniType>(uint: uint) {
     key: z_Hex.Hex,
     message: z.optional(z_Hex.Hex),
     proof: z_Hex.Hex,
-    verifier: z_Address.Address,
+    verifier: z.optional(z_Address.Address),
     wide: z.optional(z.boolean()),
   }
 }

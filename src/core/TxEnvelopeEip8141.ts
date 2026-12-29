@@ -199,7 +199,7 @@ export function assert(envelope: PartialBy<TxEnvelopeEip8141, 'type'>): void {
     floor +=
       BigInt(Hex.size(Rlp.fromHex(tuple))) * 64n -
       (Object.values(FrameProof.verifiers).includes(
-        proof.verifier.toLowerCase() as never,
+        proof.verifier?.toLowerCase() as never,
       )
         ? size * 16n
         : 0n)
