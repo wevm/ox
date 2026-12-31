@@ -83,7 +83,7 @@ test('mode accepts numbers and a strict named union', () => {
   })
   expectTypeOf(frame.mode).toEqualTypeOf<'sender'>()
   expectTypeOf<Frame.Mode>().toEqualTypeOf<
-    number | 'default' | 'verify' | 'sender' | 'assert'
+    number | 'default' | 'verify' | 'sender'
   >()
 })
 

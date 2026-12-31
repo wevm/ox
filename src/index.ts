@@ -1572,6 +1572,33 @@ export * as Filter from './core/Filter.js'
  */
 export * as Frame from './core/Frame.js'
 /**
+ * Utilities for constructing and encoding [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) proofs.
+ *
+ * A {@link ox#FrameProof.FrameProof} proves a claim `(verifier, key, message)`, such
+ * as a signature over the transaction's signature hash, that `VERIFY` frames check
+ * with `HASCLAIM`. Transactions carry proofs in `proofs` and encode them as leading
+ * proof frames.
+ *
+ * @example
+ * ### Creating Proofs
+ *
+ * Use {@link ox#FrameProof.(from:function)} to claim a secp256k1 signature over the
+ * signature hash, with a placeholder proof to sign over.
+ *
+ * ```ts twoslash
+ * import { FrameProof } from 'ox'
+ *
+ * const proof = FrameProof.from({
+ *   key: '0x70997970c51812dc3a010c7d01b50e0d17dc79c8',
+ *   verifier: 'secp256k1'
+ * })
+ * ```
+ *
+ * @category Frames (EIP-8141)
+ */
+export * as FrameProof from './core/FrameProof.js'
+
+/**
  * Utilities for converting EIP-8141 frame receipts between RPC and decoded forms.
  *
  * Frame receipts include execution gas, state gas, logs, and execution status.
@@ -1594,28 +1621,6 @@ export * as FrameReceipt from './core/FrameReceipt.js'
  */
 export * as FrameRequest from './core/FrameRequest.js'
 
-/**
- * Utilities for constructing, validating, and encoding [EIP-8141](https://eips.ethereum.org/EIPS/eip-8141) signature entries.
- *
- * Supports {@link ox#FrameSignature.Arbitrary}, {@link ox#FrameSignature.Secp256k1},
- * and {@link ox#FrameSignature.P256} entries. An empty payload selects the canonical
- * transaction signing hash.
- *
- * @example
- * ### Creating Signature Entries
- *
- * Use {@link ox#FrameSignature.(from:function)} to wrap arbitrary witness bytes.
- *
- * ```ts twoslash
- * import { FrameSignature } from 'ox'
- *
- * const entry = FrameSignature.from('0xaabb')
- * // @log: { payload: '0x', scheme: 'arbitrary', signature: '0xaabb' }
- * ```
- *
- * @category Frames (EIP-8141)
- */
-export * as FrameSignature from './core/FrameSignature.js'
 /**
  * Utility functions for hashing (keccak256, sha256, etc).
  *

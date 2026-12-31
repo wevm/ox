@@ -3,9 +3,10 @@ import type * as Address from './Address.js'
 import * as Authorization from './Authorization.js'
 import type * as Errors from './Errors.js'
 import * as Frame from './Frame.js'
-import * as FrameSignature from './FrameSignature.js'
+import * as FrameProof from './FrameProof.js'
 import * as Hex from './Hex.js'
 import * as FrameNonce from './internal/frameNonce.js'
+import * as FrameProofs from './internal/frameProofs.js'
 import type { Compute, OneOf, UnionCompute } from './internal/types.js'
 import * as Signature from './Signature.js'
 
@@ -203,7 +204,7 @@ export type Eip8141<
     blobVersionedHashes: readonly Hex.Hex[]
     /** Chain ID, retaining bigint precision when needed. */
     chainId: numberType | bigintType
-    /** Frames in execution order. */
+    /** Frames in execution order. RPC frames start with the proof frames. */
     frames: readonly ([bigintType] extends [Hex.Hex]
       ? Frame.Rpc
       : Frame.Frame<bigintType>)[]
@@ -215,11 +216,12 @@ export type Eip8141<
     maxPriorityFeePerGas: bigintType
     /** EIP-8250 domains sharing the transaction's `nonce` sequence. */
     nonceKeys?: readonly bigintType[] | undefined
-    /** Frame signature entries. */
-    signatures: readonly ([bigintType] extends [Hex.Hex]
-      ? FrameSignature.Rpc
-      : FrameSignature.FrameSignature)[]
-  }
+  } & ([bigintType] extends [Hex.Hex]
+      ? {}
+      : {
+          /** Proofs carried by the transaction's leading proof frames. */
+          proofs?: readonly FrameProof.FrameProof<bigintType>[] | undefined
+        })
 >
 
 /** An EIP-8141 RPC transaction. */
@@ -366,10 +368,14 @@ export function fromRpc<
       transaction.nonce,
     )
   }
-  if (transaction.frames)
-    transaction_.frames = transaction.frames.map(Frame.fromRpc)
-  if (transaction.signatures)
-    transaction_.signatures = transaction.signatures.map(FrameSignature.fromRpc)
+  if (transaction.frames) {
+    const [proofs, frames] = FrameProofs.split(
+      transaction.frames,
+      (frame) => frame.mode,
+    )
+    transaction_.frames = frames.map(Frame.fromRpc)
+    if (proofs.length) transaction_.proofs = proofs.map(FrameProof.fromRpc)
+  }
   if (transaction.authorizationList)
     transaction_.authorizationList = Authorization.fromRpcList(
       transaction.authorizationList,
@@ -405,7 +411,7 @@ export declare namespace fromRpc {
   type ErrorType =
     | FrameNonce.InvalidError
     | Frame.fromRpc.ErrorType
-    | FrameSignature.fromRpc.ErrorType
+    | FrameProof.fromRpc.ErrorType
     | Signature.extract.ErrorType
     | Errors.GlobalErrorType
 }
@@ -486,9 +492,11 @@ export function toRpc(
 
   if (transaction.type === 'eip8141' && transaction.nonceKeys !== undefined)
     rpc.nonceKeys = FrameNonce.toRpc(transaction.nonceKeys, transaction.nonce)
-  if (transaction.frames) rpc.frames = transaction.frames.map(Frame.toRpc)
-  if (transaction.signatures)
-    rpc.signatures = transaction.signatures.map(FrameSignature.toRpc)
+  if (transaction.frames)
+    rpc.frames = [
+      ...((transaction as Eip8141).proofs ?? []).map(FrameProof.toRpc),
+      ...transaction.frames.map(Frame.toRpc),
+    ]
   if (transaction.accessList) rpc.accessList = transaction.accessList
   if (transaction.authorizationList)
     rpc.authorizationList = Authorization.toRpcList(
@@ -531,7 +539,7 @@ export declare namespace toRpc {
   type ErrorType =
     | FrameNonce.InvalidError
     | Frame.toRpc.ErrorType
-    | FrameSignature.toRpc.ErrorType
+    | FrameProof.toRpc.ErrorType
     | Signature.extract.ErrorType
     | Errors.GlobalErrorType
 }
