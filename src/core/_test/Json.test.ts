@@ -215,6 +215,13 @@ describe('Json.stringify', () => {
       ],
       [Object.freeze({ a: 1, b: 2 }), ['b']],
       [
+        { a: 1, b: 2 },
+        new Proxy(['a', 'b'], {
+          get: (target, key) =>
+            key === 'length' ? 1.5 : Reflect.get(target, key),
+        }),
+      ],
+      [
         { public: 1, secret: 2, boxed: 3 },
         Object.assign(['public', Object('boxed')], {
           *[Symbol.iterator]() {
@@ -225,9 +232,10 @@ describe('Json.stringify', () => {
       [
         {
           n: Object.assign(Object(7), { [Symbol.toStringTag]: 'CustomNumber' }),
+          b: Object.setPrototypeOf(Object(false), null),
           d: new Date(0),
         },
-        ['n', 'd'],
+        ['n', 'b', 'd'],
       ],
     ]
     for (const [value, replacer] of cases)
