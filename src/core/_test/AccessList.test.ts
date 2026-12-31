@@ -1,4 +1,4 @@
-import { AccessList } from 'ox'
+import { AccessList, type Hex } from 'ox'
 import { describe, expect, test } from 'vp/test'
 
 describe('fromTupleList', () => {
@@ -36,6 +36,30 @@ describe('fromTupleList', () => {
       `[AccessList.InvalidStorageKeySizeError: Size for storage key "0x1234512345123451234512345123451234512345" is invalid. Expected 32 bytes. Got 20 bytes.]`,
     )
   })
+
+  test('error: odd-length storage key', () => {
+    expect(() =>
+      AccessList.fromTupleList([
+        ['0x1234512345123451234512345123451234512345', [`0x${'0'.repeat(63)}`]],
+      ]),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Hex.InvalidLengthError: Hex value \`"0x000000000000000000000000000000000000000000000000000000000000000"\` is an odd length (63 nibbles).
+
+      It must be an even length.]
+    `)
+  })
+
+  test('error: non-hex storage key', () => {
+    expect(() =>
+      AccessList.fromTupleList([
+        ['0x1234512345123451234512345123451234512345', [`0x${'z'.repeat(64)}`]],
+      ]),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Hex.InvalidHexValueError: Value \`0xzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzzz\` is an invalid hex value.
+
+      Hex values must start with \`"0x"\` and contain only hexadecimal characters (0-9, a-f, A-F).]
+    `)
+  })
 })
 
 describe('toTupleList', () => {
@@ -68,6 +92,36 @@ describe('toTupleList', () => {
     ).toThrowErrorMatchingInlineSnapshot(
       `[AccessList.InvalidStorageKeySizeError: Size for storage key "0xI like cheese" is invalid. Expected 32 bytes. Got 7 bytes.]`,
     )
+  })
+
+  test('error: odd-length storage key', () => {
+    expect(() =>
+      AccessList.toTupleList([
+        {
+          address: '0x1234512345123451234512345123451234512345',
+          storageKeys: [`0x${'0'.repeat(63)}`],
+        },
+      ]),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Hex.InvalidLengthError: Hex value \`"0x000000000000000000000000000000000000000000000000000000000000000"\` is an odd length (63 nibbles).
+
+      It must be an even length.]
+    `)
+  })
+
+  test('error: unprefixed storage key', () => {
+    expect(() =>
+      AccessList.toTupleList([
+        {
+          address: '0x1234512345123451234512345123451234512345',
+          storageKeys: ['a'.repeat(66) as Hex.Hex],
+        },
+      ]),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [Hex.InvalidHexValueError: Value \`aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\` is an invalid hex value.
+
+      Hex values must start with \`"0x"\` and contain only hexadecimal characters (0-9, a-f, A-F).]
+    `)
   })
 
   test('with valid accessList', () => {

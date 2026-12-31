@@ -53,11 +53,12 @@ export function fromTupleList(accessList: Tuple): AccessList {
 
     if (address) Address.assert(address, { strict: false })
 
-    for (let j = 0; j < storageKeys.length; j++)
-      if (Hex.size(storageKeys[j]!) !== 32)
-        throw new InvalidStorageKeySizeError({
-          storageKey: storageKeys[j]!,
-        })
+    for (let j = 0; j < storageKeys.length; j++) {
+      const storageKey = storageKeys[j]!
+      if (Hex.size(storageKey) !== 32)
+        throw new InvalidStorageKeySizeError({ storageKey })
+      Hex.assert(storageKey, { even: true, strict: true })
+    }
 
     list.push({
       address: address,
@@ -102,11 +103,12 @@ export function toTupleList(accessList?: AccessList): Compute<Tuple> {
 
   const tuple: Mutable<Tuple> = []
   for (const { address, storageKeys } of accessList) {
-    for (let j = 0; j < storageKeys.length; j++)
-      if (Hex.size(storageKeys[j]!) !== 32)
-        throw new InvalidStorageKeySizeError({
-          storageKey: storageKeys[j]!,
-        })
+    for (let j = 0; j < storageKeys.length; j++) {
+      const storageKey = storageKeys[j]!
+      if (Hex.size(storageKey) !== 32)
+        throw new InvalidStorageKeySizeError({ storageKey })
+      Hex.assert(storageKey, { even: true, strict: true })
+    }
 
     if (address) Address.assert(address, { strict: false })
 
