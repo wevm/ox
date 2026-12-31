@@ -696,6 +696,22 @@ describe('decode', () => {
     )
   })
 
+  test('nested indefinite length byte string chunk throws', () => {
+    // Chunks of an indefinite-length string must be definite-length strings
+    const encoded = Hex.from([0x5f, 0x5f, 0x41, 0x61, 0xff, 0xff]) // (_ (_ h'61'))
+    expect(() => Cbor.decode(encoded)).toThrow(
+      Cbor.InvalidIndefiniteLengthChunkError,
+    )
+  })
+
+  test('nested indefinite length text string chunk throws', () => {
+    // Chunks of an indefinite-length string must be definite-length strings
+    const encoded = Hex.from([0x7f, 0x7f, 0x61, 0x61, 0xff, 0xff]) // (_ (_ 'a'))
+    expect(() => Cbor.decode(encoded)).toThrow(
+      Cbor.InvalidIndefiniteLengthChunkError,
+    )
+  })
+
   test('readLength: additional info < 24', () => {
     const encoded = Hex.from([0x15]) // 21 directly encoded
     const decoded = Cbor.decode(encoded)
