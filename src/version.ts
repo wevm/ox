@@ -1,2 +1,2 @@
 /** @internal */
-export const version = '0.16.9'
+export const version = '0.16.10'
