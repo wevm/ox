@@ -514,7 +514,7 @@ const whitespaceRegex = /\s/
 /** Whitespace before the first `(`, which starts the parameter list. */
 const spacedNameRegex = /\s+\(/
 
-/** Whether whitespace separates a signature's name from its parameters. */
+// Whether whitespace separates a signature's name from its parameters.
 function spacedName(signature: string) {
   const index = signature.indexOf('(')
   const code = signature.charCodeAt(index - 1)
