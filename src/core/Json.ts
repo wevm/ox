@@ -159,7 +159,11 @@ export function stringify(
     // Read like `JSON.stringify` reads its list: by index up to the initial
     // length, keeping strings, numbers, and boxed strings and numbers.
     const keys: string[] = []
-    const length = replacer.length
+    // `ToLength`, as `JSON.stringify` applies to the list's length.
+    const length = Math.min(
+      Math.max(Math.trunc(Number(replacer.length)) || 0, 0),
+      Number.MAX_SAFE_INTEGER,
+    )
     for (let i = 0; i < length; i++) {
       const item: unknown = replacer[i]
       const key =
@@ -228,8 +232,6 @@ export declare namespace stringify {
 function isSerializedAsIs(value: object): boolean {
   if ((JSON as { isRawJSON?: (value: unknown) => boolean }).isRawJSON?.(value))
     return true
-  const prototype = Object.getPrototypeOf(value)
-  if (prototype === Object.prototype || prototype === null) return false
   for (const valueOf of [
     () => Number.prototype.valueOf.call(value),
     () => String.prototype.valueOf.call(value),
