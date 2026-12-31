@@ -616,6 +616,22 @@ describe('encode', () => {
     )
   })
 
+  test('error: missing args', () => {
+    const error: AbiError.AbiError = AbiError.from('error Example(uint256)')
+    const abi: readonly unknown[] = [error]
+    expect(() => AbiError.encode(error)).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 1
+      Given length (values): 0]
+    `)
+    expect(() => AbiError.encode(abi, 'Example'))
+      .toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 1
+      Given length (values): 0]
+    `)
+  })
+
   test('behavior: no hash', () => {
     const error = AbiError.from('error Example()')
     expect(

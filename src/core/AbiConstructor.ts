@@ -254,24 +254,26 @@ export function encode(
 ): encode.ReturnType {
   const [abiConstructor, options] = (() => {
     const options = parameters[1] as encode.Options
-    if (!options.args || options.args.length === 0)
-      return [undefined, options] as [undefined, encode.Options]
-
     if (Array.isArray(parameters[0])) {
       const [abi] = parameters as [Abi.Abi | readonly unknown[], encode.Options]
+      // Without arguments, an ABI without a constructor encodes to the bytecode.
+      if (!options.args?.length)
+        return [
+          (abi as Abi.Abi).find((item) => item.type === 'constructor'),
+          options,
+        ] as [AbiConstructor | undefined, encode.Options]
       return [fromAbi(abi), options] as [AbiConstructor, encode.Options]
     }
 
     return parameters as [AbiConstructor, encode.Options]
   })()
 
-  const { bytecode, args } = options
-  if (!abiConstructor) return bytecode
+  const { bytecode, args = [] } = options
+  // A constructor with inputs needs its arguments, so missing ones throw.
+  if (!abiConstructor?.inputs?.length) return bytecode
   return Hex.concat(
     bytecode,
-    abiConstructor.inputs?.length && args?.length
-      ? AbiParameters.encode(abiConstructor.inputs, args as readonly unknown[])
-      : '0x',
+    AbiParameters.encode(abiConstructor.inputs, args as readonly unknown[]),
   )
 }
 

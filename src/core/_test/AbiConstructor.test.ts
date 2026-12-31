@@ -274,6 +274,39 @@ describe('encode', () => {
     ).toBe('0xdeadbeef')
   })
 
+  test('error: missing args', () => {
+    const abiConstructor = AbiConstructor.from('constructor(uint256 a)')
+
+    expect(() =>
+      AbiConstructor.encode(abiConstructor, {
+        bytecode: '0xdeadbeef',
+      } as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 1
+      Given length (values): 0]
+    `)
+    expect(() =>
+      AbiConstructor.encode([abiConstructor], {
+        bytecode: '0xdeadbeef',
+      } as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 1
+      Given length (values): 0]
+    `)
+    expect(() =>
+      AbiConstructor.encode(abiConstructor, {
+        args: [],
+        bytecode: '0xdeadbeef',
+      } as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 1
+      Given length (values): 0]
+    `)
+  })
+
   test('behavior: args', () => {
     {
       const abiConstructor = AbiConstructor.from(
