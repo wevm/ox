@@ -156,31 +156,44 @@ export function stringify(
   space?: string | number | undefined,
 ) {
   if (Array.isArray(replacer)) {
-    const keys = [...new Set(replacer.map(String))]
+    const keys: string[] = []
+    for (const key of replacer)
+      if (
+        (typeof key === 'string' || typeof key === 'number') &&
+        !keys.includes(String(key))
+      )
+        keys.push(String(key))
+    // Each object is serialized through a view that exposes only the listed
+    // keys, in list order, and reads them only as they are serialized, as with a
+    // native array replacer. One view per object keeps cycle detection.
+    const views = new WeakMap<object, object>()
     return JSON.stringify(
       value,
       (_key, value) => {
         if (typeof value === 'bigint') return value.toString() + bigIntSuffix
-        // Copy only the listed keys before `JSON.stringify` reads the others, so
-        // getters and `toJSON` hooks of excluded properties never run. Like
-        // `JSON.stringify`, this reads every listed key, enumerable or not, in
-        // list order, into an object without a prototype so `__proto__` is kept.
         if (
-          typeof value === 'object' &&
-          value !== null &&
-          !Array.isArray(value) &&
-          !(value instanceof Boolean) &&
-          !(value instanceof Number) &&
-          !(value instanceof String)
-        ) {
-          const filtered = Object.create(null)
-          for (const key of keys) {
-            const item = value[key]
-            if (item !== undefined) filtered[key] = item
-          }
-          return filtered
+          typeof value !== 'object' ||
+          value === null ||
+          Array.isArray(value) ||
+          isBoxedPrimitive(value)
+        )
+          return value
+        let view = views.get(value)
+        if (!view) {
+          view = new Proxy(
+            {},
+            {
+              get: (_, key) => Reflect.get(value, key),
+              getOwnPropertyDescriptor: () => ({
+                configurable: true,
+                enumerable: true,
+              }),
+              ownKeys: () => keys,
+            },
+          )
+          views.set(value, view)
         }
-        return value
+        return view
       },
       space,
     )
@@ -199,4 +212,26 @@ export function stringify(
 
 export declare namespace stringify {
   type ErrorType = Errors.GlobalErrorType
+}
+
+// Whether `value` is a boxed `Number`, `String`, or `Boolean` from any realm,
+// which `JSON.stringify` serializes as a primitive.
+function isBoxedPrimitive(value: object): boolean {
+  try {
+    switch (Object.prototype.toString.call(value)) {
+      case '[object Number]':
+        Number.prototype.valueOf.call(value)
+        return true
+      case '[object String]':
+        String.prototype.valueOf.call(value)
+        return true
+      case '[object Boolean]':
+        Boolean.prototype.valueOf.call(value)
+        return true
+      default:
+        return false
+    }
+  } catch {
+    return false
+  }
 }
