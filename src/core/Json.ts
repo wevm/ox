@@ -142,7 +142,7 @@ export declare namespace parse {
  * ```
  *
  * @param value - The value to stringify.
- * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps the listed keys in the object's own key order (`JSON.stringify` uses the array's order).
+ * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps only the listed object keys, in the array's order, like `JSON.stringify`.
  * @param space - A string or number that determines the indentation of the JSON string. If it is a number, it indicates the number of spaces to use as indentation; if it is a string (e.g. `'\t'`), it uses the string as the indentation character.
  * @returns The JSON string.
  */
@@ -156,13 +156,15 @@ export function stringify(
   space?: string | number | undefined,
 ) {
   if (Array.isArray(replacer)) {
-    const allowed = new Set(replacer.map(String))
+    const keys = [...new Set(replacer.map(String))]
     return JSON.stringify(
       value,
       (_key, value) => {
         if (typeof value === 'bigint') return value.toString() + bigIntSuffix
         // Copy only the listed keys before `JSON.stringify` reads the others, so
-        // getters and `toJSON` hooks of excluded properties never run.
+        // getters and `toJSON` hooks of excluded properties never run. Like
+        // `JSON.stringify`, this reads every listed key, enumerable or not, in
+        // list order, into an object without a prototype so `__proto__` is kept.
         if (
           typeof value === 'object' &&
           value !== null &&
@@ -171,10 +173,11 @@ export function stringify(
           !(value instanceof Number) &&
           !(value instanceof String)
         ) {
-          const filtered: Record<string, unknown> = {}
-          for (const key in value)
-            if (allowed.has(key) && Object.hasOwn(value, key))
-              filtered[key] = value[key]
+          const filtered = Object.create(null)
+          for (const key of keys) {
+            const item = value[key]
+            if (item !== undefined) filtered[key] = item
+          }
           return filtered
         }
         return value

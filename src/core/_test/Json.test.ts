@@ -239,6 +239,24 @@ describe('Json.stringify', () => {
     ).toEqual('{"foo":"bar","baz":{"value":"69!"}}')
   })
 
+  test('args: replacer (array) matches JSON.stringify', () => {
+    const cases: [unknown, (number | string)[]][] = [
+      [{ a: 1, b: 2, c: 3 }, ['c', 'a']],
+      [new Error('request failed'), ['message']],
+      [JSON.parse('{"__proto__":1,"keep":2}'), ['__proto__', 'keep']],
+      [
+        Object.create({ inherited: 1 }, { own: { value: 2 } }),
+        ['own', 'inherited'],
+      ],
+      [{ a: { a: 1, b: 2 }, b: [{ a: 3, b: 4 }] }, ['a', 'a', 'b']],
+      [{ a: undefined, b: () => {}, c: null }, ['a', 'b', 'c', 'missing']],
+    ]
+    for (const [value, replacer] of cases)
+      expect(Json.stringify(value, replacer)).toBe(
+        JSON.stringify(value, replacer),
+      )
+  })
+
   test('args: replacer (array) skips excluded values', () => {
     const value = {
       keep: 1,
