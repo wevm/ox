@@ -149,15 +149,26 @@ export function stringify(
 ) {
   if (Array.isArray(replacer)) {
     const allowed = new Set(replacer.map(String))
-    // `JSON.stringify` calls the replacer for the root value first. Tracking it
-    // keeps the root while still filtering properties named `''`.
-    let root = true
     return JSON.stringify(
       value,
-      function (key, value) {
-        if (root) root = false
-        else if (!Array.isArray(this) && !allowed.has(key)) return undefined
+      (_key, value) => {
         if (typeof value === 'bigint') return value.toString() + bigIntSuffix
+        // Copy only the listed keys before `JSON.stringify` reads the others, so
+        // getters and `toJSON` hooks of excluded properties never run.
+        if (
+          typeof value === 'object' &&
+          value !== null &&
+          !Array.isArray(value) &&
+          !(value instanceof Boolean) &&
+          !(value instanceof Number) &&
+          !(value instanceof String)
+        ) {
+          const filtered: Record<string, unknown> = {}
+          for (const key in value)
+            if (allowed.has(key) && Object.hasOwn(value, key))
+              filtered[key] = value[key]
+          return filtered
+        }
         return value
       },
       space,

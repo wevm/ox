@@ -177,6 +177,30 @@ describe('Json.stringify', () => {
     ).toEqual('{"foo":"bar","baz":{"value":"69!"}}')
   })
 
+  test('args: replacer (array) skips excluded values', () => {
+    const value = {
+      keep: 1,
+      omitted: {
+        toJSON() {
+          throw new Error('unexpected')
+        },
+      },
+      get hidden(): never {
+        throw new Error('unexpected')
+      },
+    }
+    expect(Json.stringify(value, ['keep'])).toMatchInlineSnapshot(
+      `"{"keep":1}"`,
+    )
+    expect(
+      Json.stringify({ n: Object(1), s: Object('a'), b: Object(true), x: 1 }, [
+        'n',
+        's',
+        'b',
+      ]),
+    ).toMatchInlineSnapshot(`"{"n":1,"s":"a","b":true}"`)
+  })
+
   test('args: replacer (array)', () => {
     expect(
       Json.stringify(
