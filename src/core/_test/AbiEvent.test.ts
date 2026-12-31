@@ -3086,7 +3086,7 @@ describe('fromAbi', () => {
       `"event Foo(uint256 a)"`,
     )
     expect(() =>
-      AbiEvent.fromAbi(Abi.from(['function Foo(uint256 a)']), 'Foo'),
+      AbiEvent.fromAbi(Abi.from(['function Foo(uint256 a)']) as Abi.Abi, 'Foo'),
     ).toThrowErrorMatchingInlineSnapshot(
       `[AbiItem.NotFoundError: ABI event with name "Foo" not found.]`,
     )

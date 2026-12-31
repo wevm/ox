@@ -668,7 +668,7 @@ describe('fromAbi', () => {
       AbiItem.format(AbiFunction.fromAbi(abi, 'Foo')),
     ).toMatchInlineSnapshot(`"function Foo(uint256 a)"`)
     expect(() =>
-      AbiFunction.fromAbi(Abi.from(['event Foo(uint256 a)']), 'Foo'),
+      AbiFunction.fromAbi(Abi.from(['event Foo(uint256 a)']) as Abi.Abi, 'Foo'),
     ).toThrowErrorMatchingInlineSnapshot(
       `[AbiItem.NotFoundError: ABI function with name "Foo" not found.]`,
     )

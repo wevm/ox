@@ -773,7 +773,7 @@ describe('fromAbi', () => {
       `"error Foo(uint256 a)"`,
     )
     expect(() =>
-      AbiError.fromAbi(Abi.from(['function Foo(uint256 a)']), 'Foo'),
+      AbiError.fromAbi(Abi.from(['function Foo(uint256 a)']) as Abi.Abi, 'Foo'),
     ).toThrowErrorMatchingInlineSnapshot(
       `[AbiItem.NotFoundError: ABI error with name "Foo" not found.]`,
     )
