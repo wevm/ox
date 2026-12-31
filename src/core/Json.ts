@@ -142,15 +142,46 @@ export declare namespace parse {
  * ```
  *
  * @param value - The value to stringify.
- * @param replacer - A function that transforms the results. It is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string.
+ * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps the listed keys in the object's own key order (`JSON.stringify` uses the array's order).
  * @param space - A string or number that determines the indentation of the JSON string. If it is a number, it indicates the number of spaces to use as indentation; if it is a string (e.g. `'\t'`), it uses the string as the indentation character.
  * @returns The JSON string.
  */
 export function stringify(
   value: any,
-  replacer?: ((this: any, key: string, value: any) => any) | null | undefined,
+  replacer?:
+    | ((this: any, key: string, value: any) => any)
+    | readonly (number | string)[]
+    | null
+    | undefined,
   space?: string | number | undefined,
 ) {
+  if (Array.isArray(replacer)) {
+    const allowed = new Set(replacer.map(String))
+    return JSON.stringify(
+      value,
+      (_key, value) => {
+        if (typeof value === 'bigint') return value.toString() + bigIntSuffix
+        // Copy only the listed keys before `JSON.stringify` reads the others, so
+        // getters and `toJSON` hooks of excluded properties never run.
+        if (
+          typeof value === 'object' &&
+          value !== null &&
+          !Array.isArray(value) &&
+          !(value instanceof Boolean) &&
+          !(value instanceof Number) &&
+          !(value instanceof String)
+        ) {
+          const filtered: Record<string, unknown> = {}
+          for (const key in value)
+            if (allowed.has(key) && Object.hasOwn(value, key))
+              filtered[key] = value[key]
+          return filtered
+        }
+        return value
+      },
+      space,
+    )
+  }
   return JSON.stringify(
     value,
     function (key, value) {

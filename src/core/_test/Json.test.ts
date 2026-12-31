@@ -239,6 +239,63 @@ describe('Json.stringify', () => {
     ).toEqual('{"foo":"bar","baz":{"value":"69!"}}')
   })
 
+  test('args: replacer (array) skips excluded values', () => {
+    const value = {
+      keep: 1,
+      omitted: {
+        toJSON() {
+          throw new Error('unexpected')
+        },
+      },
+      get hidden(): never {
+        throw new Error('unexpected')
+      },
+    }
+    expect(Json.stringify(value, ['keep'])).toMatchInlineSnapshot(`"{"keep":1}"`)
+    expect(
+      Json.stringify(
+        { n: Object(1), s: Object('a'), b: Object(true), x: 1 },
+        ['n', 's', 'b'],
+      ),
+    ).toMatchInlineSnapshot(`"{"n":1,"s":"a","b":true}"`)
+  })
+
+  test('args: replacer (array)', () => {
+    expect(
+      Json.stringify(
+        {
+          foo: 'bar',
+          baz: { value: 69n, secret: 'should-be-omitted' },
+          extra: 123,
+        },
+        ['foo', 'baz', 'value'],
+      ),
+    ).toMatchInlineSnapshot(`"{"foo":"bar","baz":{"value":"69#__bigint"}}"`)
+    expect(
+      Json.stringify(
+        [
+          { a: 1n, b: 2 },
+          { a: 3, c: 4 },
+        ],
+        ['a'],
+      ),
+    ).toMatchInlineSnapshot(`"[{"a":"1#__bigint"},{"a":3}]"`)
+    expect(
+      Json.stringify({ 1: 'one', 2: 'two', 3: 'three' }, [1, 3]),
+    ).toMatchInlineSnapshot(`"{"1":"one","3":"three"}"`)
+    expect(
+      Json.stringify({ '': 'secret', safe: { '': 'secret', a: 1 } }, [
+        'safe',
+        'a',
+      ]),
+    ).toMatchInlineSnapshot(`"{"safe":{"a":1}}"`)
+    expect(Json.stringify({ a: 1, b: 2 }, ['a'], 2)).toMatchInlineSnapshot(`
+      "{
+        "a": 1
+      }"
+    `)
+  })
+
   test('args: replacer reads the holder as `this`', () => {
     expect(
       Json.stringify(
