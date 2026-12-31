@@ -113,3 +113,9 @@ describe('Block.toRpc', () => {
     Block.toRpc(parsedTxs100)
   })
 })
+
+describe('Block.serializeHeader', () => {
+  bench('default', () => {
+    Block.serializeHeader(parsedHashes)
+  })
+})
