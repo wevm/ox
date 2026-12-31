@@ -224,10 +224,11 @@ export function encode(
     return parameters as [AbiConstructor, encode.Options]
   })()
 
-  const { bytecode, args } = options
+  const { bytecode, args = [] } = options
+  // A constructor with inputs needs its arguments, so missing ones throw.
   return Hex.concat(
     bytecode,
-    abiConstructor.inputs?.length && args?.length
+    abiConstructor.inputs?.length
       ? AbiParameters.encode(abiConstructor.inputs, args as readonly unknown[])
       : '0x',
   )
