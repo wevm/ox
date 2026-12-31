@@ -665,9 +665,14 @@ export function fromAbi<
   }
 
   const item = AbiItem.fromAbi(abi, name, options as any)
-  if (item.type !== 'error')
+  if (item.type === 'error') return item as never
+  // An item of another type can share the name, so look among errors only.
+  const items = (abi as Abi.Abi).filter(
+    (item) => item.type === 'error' && item.name === name,
+  )
+  if (items.length === 0)
     throw new AbiItem.NotFoundError({ name, type: 'error' })
-  return item as never
+  return AbiItem.fromAbi(items, name, options as any) as never
 }
 
 export declare namespace fromAbi {

@@ -626,6 +626,18 @@ describe('fromAbi', () => {
     `)
   })
 
+  test('behavior: an item of another type shares the name', () => {
+    const abi = Abi.from(['function Foo(uint256 a)', 'error Foo(uint256 a)'])
+    expect(AbiItem.format(AbiError.fromAbi(abi, 'Foo'))).toMatchInlineSnapshot(
+      `"error Foo(uint256 a)"`,
+    )
+    expect(() =>
+      AbiError.fromAbi(Abi.from(['function Foo(uint256 a)']) as Abi.Abi, 'Foo'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiItem.NotFoundError: ABI error with name "Foo" not found.]`,
+    )
+  })
+
   test('default', () => {
     expect(
       AbiError.fromAbi(seaportContractConfig.abi, 'BadSignatureV'),
