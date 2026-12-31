@@ -236,7 +236,6 @@ test('frame fill responses do not require raw bytes or lookup metadata', () => {
           data: '0x',
         },
       ],
-      signatures: [{ scheme: '0x1' }],
       maxFee: '0x2',
       maxPriorityFeePerGas: '0x1',
       blobVersionedHashes: [],

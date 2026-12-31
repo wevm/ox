@@ -1,6 +1,5 @@
 import {
   type Frame,
-  type FrameSignature,
   TransactionEnvelope,
   type TransactionRequest as TransactionRequestNs,
   TransactionRequest,
@@ -132,9 +131,9 @@ describe('frame generics', () => {
     expectTypeOf<
       TransactionRequest.TransactionRequest['frames']
     >().toEqualTypeOf<readonly Frame.Frame[] | undefined>()
-    expectTypeOf<
-      TransactionRequest.TransactionRequest['signatures']
-    >().toEqualTypeOf<readonly FrameSignature.FrameSignature[] | undefined>()
+    expectTypeOf<TransactionRequest.TransactionRequest>().not.toHaveProperty(
+      'signatures',
+    )
   })
 
   test('RPC types', () => {
@@ -150,24 +149,17 @@ describe('frame generics', () => {
         }[]
       | undefined
     >()
-    expectTypeOf<TransactionRequest.Rpc['signatures']>().toEqualTypeOf<
-      readonly FrameSignature.Rpc[] | undefined
-    >()
   })
 
-  test('custom frame and signature types', () => {
+  test('custom frame types', () => {
     type Request = TransactionRequest.TransactionRequest<
       bigint,
       number,
       string,
-      Frame.Frame & { label: string },
-      FrameSignature.Arbitrary
+      Frame.Frame & { label: string }
     >
     expectTypeOf<Request['frames']>().toEqualTypeOf<
       readonly (Frame.Frame & { label: string })[] | undefined
-    >()
-    expectTypeOf<Request['signatures']>().toEqualTypeOf<
-      readonly FrameSignature.Arbitrary[] | undefined
     >()
   })
 })
