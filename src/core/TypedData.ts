@@ -153,6 +153,10 @@ export function assert<
       })
     }
 
+    // A missing member is left to `encodeField`, which hashes it as "".
+    if (type === 'string' && value !== undefined && typeof value !== 'string')
+      throw new InvalidStringError({ name, type, value })
+
     if (
       type === 'address' &&
       typeof value === 'string' &&
@@ -220,6 +224,7 @@ export declare namespace assert {
     | InvalidArrayError
     | InvalidArrayLengthError
     | InvalidPrimaryTypeError
+    | InvalidStringError
     | InvalidStructTypeError
     | InvalidTypeError
     | Hex.InvalidLengthError
@@ -866,6 +871,27 @@ export class InvalidArrayError extends Errors.BaseError {
   }
 }
 
+/** Thrown when a value for a `string` field is not a string. */
+export class InvalidStringError extends Errors.BaseError {
+  override readonly name = 'TypedData.InvalidStringError'
+
+  constructor({
+    name,
+    type,
+    value,
+  }: {
+    name: string
+    type: string
+    value: unknown
+  }) {
+    const kind =
+      value === null ? 'null' : Array.isArray(value) ? 'array' : typeof value
+    super(
+      `Value for field \`${name}\` of type \`${type}\` is not a string. Got \`${kind}\`.`,
+    )
+  }
+}
+
 /** Thrown when a fixed-length array does not match its declared length. */
 export class InvalidArrayLengthError extends Errors.BaseError {
   override readonly name = 'TypedData.InvalidArrayLengthError'
@@ -984,11 +1010,14 @@ export function encodeField(properties: {
     return [{ type: 'bytes32' }, Hash.keccak256(value, { as: 'Hex' })]
   }
 
-  if (type === 'string')
+  if (type === 'string') {
+    if (value !== undefined && typeof value !== 'string')
+      throw new InvalidStringError({ name, type, value })
     return [
       { type: 'bytes32' },
       Hash.keccak256(Bytes.fromString(value), { as: 'Hex' }),
     ]
+  }
 
   if (type.lastIndexOf(']') === type.length - 1) {
     const arrayMatch = type.match(Solidity.arrayRegex)
@@ -1039,6 +1068,7 @@ export declare namespace encodeField {
     | Bytes.fromString.ErrorType
     | InvalidArrayError
     | InvalidArrayLengthError
+    | InvalidStringError
     | Errors.GlobalErrorType
 }
 
