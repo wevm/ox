@@ -743,9 +743,10 @@ function readByteString(
         cursor.readUint8() // consume the break byte
         break
       }
-      const chunk = decodeCursor(cursor, depth + 1) as Bytes.Bytes
-      if (!(chunk instanceof Uint8Array))
+      // Chunks must be definite-length byte strings (RFC 8949, Section 3.2.3).
+      if (byte >> 5 !== 2 || (byte & 0b00011111) === 31)
         throw new InvalidIndefiniteLengthChunkError({ type: 'byte string' })
+      const chunk = decodeCursor(cursor, depth + 1) as Bytes.Bytes
       chunks.push(chunk)
       totalLength += chunk.length
     }
@@ -788,9 +789,10 @@ function readTextString(
         cursor.readUint8() // consume the break byte
         break
       }
-      const chunk = decodeCursor(cursor, depth + 1)
-      if (typeof chunk !== 'string')
+      // Chunks must be definite-length text strings (RFC 8949, Section 3.2.3).
+      if (byte >> 5 !== 3 || (byte & 0b00011111) === 31)
         throw new InvalidIndefiniteLengthChunkError({ type: 'text string' })
+      const chunk = decodeCursor(cursor, depth + 1) as string
       chunks.push(chunk)
     }
 
