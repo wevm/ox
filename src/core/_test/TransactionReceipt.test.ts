@@ -89,6 +89,36 @@ describe('fromRpc', () => {
   `)
   })
 
+  test('behavior: blockTimestamp', () => {
+    const rpc = {
+      blockHash:
+        '0xc350d807505fb835650f0013632c5515592987ba169bbc6626d9fc54d91f0f0b',
+      blockNumber: '0x12f296f',
+      blockTimestamp: '0x6644a3c3',
+      cumulativeGasUsed: '0x82515',
+      effectiveGasPrice: '0x21c2f6c09',
+      from: '0x814e5e0e31016b9a7f138c76b7e7b2bb5c1ab6a6',
+      gasUsed: '0x2abba',
+      logs: [],
+      logsBloom: '0x00',
+      status: '0x1',
+      to: '0x3fc91a3afd70395cd496c647d5a6cc9d4b2b7fad',
+      transactionHash:
+        '0x353fdfc38a2f26115daadee9f5b8392ce62b84f410957967e2ed56b35338cdd0',
+      transactionIndex: '0x2',
+      type: '0x2',
+    } as const satisfies TransactionReceipt.Rpc
+
+    const receipt = TransactionReceipt.fromRpc(rpc)
+
+    expect(receipt.blockTimestamp).toBe(1715774403n)
+    expect(TransactionReceipt.toRpc(receipt)).toEqual(rpc)
+    expect(
+      TransactionReceipt.toRpc({ ...receipt, blockTimestamp: 1715774403 })
+        .blockTimestamp,
+    ).toBe('0x6644a3c3')
+  })
+
   test('behavior: null', () => {
     const receipt = TransactionReceipt.fromRpc(null)
     expect(receipt).toBeNull()
