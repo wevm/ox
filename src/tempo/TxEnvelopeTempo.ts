@@ -777,7 +777,7 @@ export function serialize(
     nonceKey ? Hex.fromNumber(nonceKey) : '0x',
     nonce ? Hex.fromNumber(nonce) : '0x',
     typeof validBefore === 'number' ? Hex.fromNumber(validBefore) : '0x',
-    typeof validAfter === 'number' ? Hex.fromNumber(validAfter) : '0x',
+    validAfter ? Hex.fromNumber(validAfter) : '0x',
     !skipFeeToken && feeToken ? feeToken : '0x',
     feePayerSignatureOrSender,
     authorizationTupleList,
