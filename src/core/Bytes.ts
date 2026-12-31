@@ -758,6 +758,8 @@ export function toString(bytes: Bytes, options: toString.Options = {}): string {
   if (typeof size !== 'undefined') {
     internal.assertSize(bytes_, size)
     bytes_ = trimRight(bytes_)
+    // `trimRight` keeps one byte, so all-zero padding holds an empty string.
+    if (bytes_.length === 1 && bytes_[0] === 0) return ''
   }
   return internal.toString(bytes_)
 }

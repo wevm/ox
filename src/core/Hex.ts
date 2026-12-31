@@ -744,6 +744,8 @@ export function toString(hex: Hex, options: toString.Options = {}): string {
   if (size) {
     internal_bytes.assertSize(bytes, size)
     bytes = Bytes.trimRight(bytes)
+    // `trimRight` keeps one byte, so all-zero padding holds an empty string.
+    if (bytes.length === 1 && bytes[0] === 0) return ''
   }
   return internal_bytes.toString(bytes)
 }

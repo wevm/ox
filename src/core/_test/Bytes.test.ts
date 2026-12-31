@@ -1655,6 +1655,11 @@ describe('toString', () => {
     ).toMatchInlineSnapshot(`"Hello World!"`)
   })
 
+  test('behavior: size with an empty string', () => {
+    expect(Bytes.toString(new Uint8Array(32), { size: 32 })).toBe('')
+    expect(Bytes.toString(Bytes.fromArray([97, 0, 0]), { size: 3 })).toBe('a')
+  })
+
   test('behavior: keeps a leading U+FEFF', () => {
     // A snapshot would render U+FEFF invisibly.
     expect(Bytes.toString(Bytes.fromArray([0xef, 0xbb, 0xbf, 104, 105]))).toBe(
