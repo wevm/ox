@@ -21,6 +21,8 @@ export type TransactionReceipt<
   blockHash: Hex.Hex
   /** Number of block containing this transaction */
   blockNumber: bigintType
+  /** Timestamp (in seconds) of the block containing this transaction */
+  blockTimestamp?: bigintType | undefined
   /** Address of new contract or `null` if no contract was created */
   contractAddress?: Address.Address | null | undefined
   /** Gas used by this and all preceding transactions in this block */
@@ -250,7 +252,7 @@ export function fromRpc<const receipt extends Rpc | null>(
 ): receipt extends Rpc ? TransactionReceipt : null {
   if (!receipt) return null as never
 
-  return {
+  const result = {
     ...receipt,
     ...(receipt.frameReceipts
       ? {
@@ -275,7 +277,12 @@ export function fromRpc<const receipt extends Rpc | null>(
     type: Object.hasOwn(fromRpcType, receipt.type)
       ? fromRpcType[receipt.type as keyof typeof fromRpcType]
       : receipt.type,
-  } as never
+  } as TransactionReceipt
+  // Assigned after the literal: a conditional spread inside it is slower for
+  // every receipt.
+  if (receipt.blockTimestamp != null)
+    result.blockTimestamp = BigInt(receipt.blockTimestamp)
+  return result as never
 }
 
 export declare namespace fromRpc {
@@ -339,7 +346,7 @@ export declare namespace fromRpc {
  * @returns An RPC receipt.
  */
 export function toRpc(receipt: toRpc.Input): Rpc {
-  return {
+  const rpc: Rpc = {
     blobGasPrice: receipt.blobGasPrice
       ? Quantity.fromNumberish(receipt.blobGasPrice)
       : undefined,
@@ -368,6 +375,9 @@ export function toRpc(receipt: toRpc.Input): Rpc {
     transactionIndex: Quantity.fromNumberish(receipt.transactionIndex),
     type: (toRpcType as any)[receipt.type] ?? receipt.type,
   }
+  if (receipt.blockTimestamp != null)
+    rpc.blockTimestamp = Quantity.fromNumberish(receipt.blockTimestamp)
+  return rpc
 }
 
 export declare namespace toRpc {
