@@ -779,6 +779,10 @@ export declare namespace encodeNumber {
 
 /** @internal */
 export function encodeString(value: string): PreparedParameter {
+  if (typeof value !== 'string')
+    throw new Errors.BaseError(
+      `Invalid string value (type: ${typeof value}). Expected: \`string\`.`,
+    )
   // The length, then the UTF-8 bytes, padded to whole words.
   const hex = Hex.fromString(value).slice(2)
   return {
@@ -791,6 +795,7 @@ export function encodeString(value: string): PreparedParameter {
 /** @internal */
 export declare namespace encodeString {
   type ErrorType =
+    | Errors.BaseError
     | Hex.fromNumber.ErrorType
     | Hex.padRight.ErrorType
     | Hex.slice.ErrorType
@@ -811,6 +816,12 @@ export function encodeTuple<
   },
 ): PreparedParameter {
   const { checksumAddress, parameter } = options
+
+  if (Array.isArray(value) && value.length !== parameter.components.length)
+    throw new AbiParameters.LengthMismatchError({
+      expectedLength: parameter.components.length,
+      givenLength: value.length,
+    })
 
   let dynamic = false
   const preparedParameters: PreparedParameter[] = []
@@ -833,7 +844,10 @@ export function encodeTuple<
 
 /** @internal */
 export declare namespace encodeTuple {
-  type ErrorType = Hex.concat.ErrorType | Errors.GlobalErrorType
+  type ErrorType =
+    | AbiParameters.LengthMismatchError
+    | Hex.concat.ErrorType
+    | Errors.GlobalErrorType
 }
 
 /** @internal */
