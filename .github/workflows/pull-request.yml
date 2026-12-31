@@ -49,7 +49,7 @@ jobs:
 
       # Compares the pull request with its base branch and keeps one comment with the report.
       - name: Run Uphill
-        uses: wevm/uphill@22118526655636b9d51c02030da8cd6ebe4a0029 # v0.0.13
+        uses: wevm/uphill@86db4167606025a07deff65b3059a3f284b2fc7b # v0.0.14
         env:
           VITE_ANVIL_FORK_URL: ${{ secrets.VITE_ANVIL_FORK_URL }}
         with:
