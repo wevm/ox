@@ -251,12 +251,15 @@ describe('Json.stringify', () => {
         throw new Error('unexpected')
       },
     }
-    expect(Json.stringify(value, ['keep'])).toMatchInlineSnapshot(`"{"keep":1}"`)
+    expect(Json.stringify(value, ['keep'])).toMatchInlineSnapshot(
+      `"{"keep":1}"`,
+    )
     expect(
-      Json.stringify(
-        { n: Object(1), s: Object('a'), b: Object(true), x: 1 },
-        ['n', 's', 'b'],
-      ),
+      Json.stringify({ n: Object(1), s: Object('a'), b: Object(true), x: 1 }, [
+        'n',
+        's',
+        'b',
+      ]),
     ).toMatchInlineSnapshot(`"{"n":1,"s":"a","b":true}"`)
   })
 
