@@ -812,6 +812,7 @@ describe('verify', () => {
     rpId?: string
     flag?: number
     fmt?: 'none' | 'packed'
+    highS?: boolean
   }) {
     const challenge = options?.challenge ?? '0xdeadbeef'
     const origin = options?.origin ?? 'https://example.com'
@@ -850,7 +851,13 @@ describe('verify', () => {
         hash: true,
       })
       attStmt.alg = -7
-      attStmt.sig = Signature.toDerBytes(sig)
+      // Authenticators do not normalize `s`: `(r, n - s)` is as valid as `(r, s)`.
+      const n = P256.noble.Point.CURVE().n
+      attStmt.sig = Signature.toDerBytes(
+        options?.highS
+          ? { ...sig, s: Hex.fromNumber(n - BigInt(sig.s), { size: 32 }) }
+          : sig,
+      )
     }
 
     const attestationObject = Hex.toBytes(
@@ -1131,6 +1138,46 @@ describe('verify', () => {
         "deviceType": "multiDevice",
       }
     `)
+  })
+
+  test('behavior: packed self attestation with a high-S signature', async () => {
+    const { credential, challenge, origin, rpId } = await mockCreateCredential({
+      highS: true,
+    })
+
+    const result = Registration.verify({
+      credential,
+      challenge,
+      origin,
+      rpId,
+      attestation: 'required',
+    })
+
+    expect(result.credential).toEqual(credential)
+  })
+
+  test('error: packed self attestation with a high-S signature over other data', async () => {
+    const { credential, challenge, origin, rpId } = await mockCreateCredential({
+      highS: true,
+    })
+
+    // The challenge and origin still match, but the signature no longer covers these bytes.
+    credential.clientDataJSON = Bytes.fromString(
+      Bytes.toString(new Uint8Array(credential.clientDataJSON)).replace(
+        '"crossOrigin":false',
+        '"crossOrigin":true',
+      ),
+    ).buffer
+
+    expect(() =>
+      Registration.verify({
+        credential,
+        challenge,
+        origin,
+        rpId,
+        attestation: 'required',
+      }),
+    ).toThrow('Attestation signature verification failed')
   })
 
   test('error: credential ID mismatch', async () => {
