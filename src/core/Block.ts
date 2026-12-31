@@ -3,6 +3,7 @@ import type * as Errors from './Errors.js'
 import * as Hex from './Hex.js'
 import * as Quantity from './internal/quantity.js'
 import type { Compute, OneOf } from './internal/types.js'
+import * as Rlp from './Rlp.js'
 import * as Transaction from './Transaction.js'
 import * as Withdrawal from './Withdrawal.js'
 
@@ -324,4 +325,133 @@ export declare namespace fromRpc {
   }
 
   type ErrorType = Errors.GlobalErrorType
+}
+
+/**
+ * Serializes a {@link ox#Block.Block} header to its RLP encoding. The keccak256 hash of the result is the block hash.
+ *
+ * Fields added by later forks are included up to the first one the block does not have. A missing
+ * `difficulty` or `extraData` encodes as empty. Only the Ethereum header format is supported: chains
+ * with their own header format do not hash to their block hash.
+ *
+ * @example
+ * ```ts twoslash
+ * import 'ox/window'
+ * import { Block, Hash } from 'ox'
+ *
+ * const block = await window.ethereum!
+ *   .request({
+ *     method: 'eth_getBlockByNumber',
+ *     params: ['latest', false],
+ *   })
+ *   .then(Block.fromRpc)
+ *
+ * const header = Block.serializeHeader(block!)
+ *
+ * Hash.keccak256(header) === block!.hash
+ * // @log: true
+ * ```
+ *
+ * @param block - The block to serialize the header of.
+ * @returns The RLP-encoded block header.
+ */
+export function serializeHeader(block: serializeHeader.Input): Hex.Hex {
+  const {
+    baseFeePerGas,
+    blobGasUsed,
+    blockAccessListHash,
+    difficulty,
+    excessBlobGas,
+    extraData,
+    gasLimit,
+    gasUsed,
+    logsBloom,
+    miner,
+    mixHash,
+    nonce,
+    number,
+    parentBeaconBlockRoot,
+    parentHash,
+    receiptsRoot,
+    requestsHash,
+    sha3Uncles,
+    slotNumber,
+    stateRoot,
+    timestamp,
+    transactionsRoot,
+    withdrawalsRoot,
+  } = block
+
+  // RLP encodes a quantity without leading zeros, so zero is the empty string.
+  const quantity = (value: bigint | undefined) =>
+    value ? Hex.fromNumber(value) : '0x'
+  const header: Hex.Hex[] = [
+    parentHash,
+    sha3Uncles,
+    miner,
+    stateRoot,
+    transactionsRoot,
+    receiptsRoot,
+    logsBloom,
+    quantity(difficulty),
+    quantity(number),
+    quantity(gasLimit),
+    quantity(gasUsed),
+    quantity(timestamp),
+    extraData ?? '0x',
+    mixHash,
+    nonce,
+  ]
+  for (const field of [
+    baseFeePerGas,
+    withdrawalsRoot,
+    blobGasUsed,
+    excessBlobGas,
+    parentBeaconBlockRoot,
+    requestsHash,
+    blockAccessListHash,
+    slotNumber,
+  ]) {
+    if (field === undefined || field === null) break
+    header.push(typeof field === 'bigint' ? quantity(field) : field)
+  }
+
+  return Rlp.fromHex(header)
+}
+
+export declare namespace serializeHeader {
+  /** The header fields of a {@link ox#Block.Block}. */
+  type Input = Compute<
+    Pick<
+      Block,
+      | 'baseFeePerGas'
+      | 'blobGasUsed'
+      | 'blockAccessListHash'
+      | 'difficulty'
+      | 'excessBlobGas'
+      | 'extraData'
+      | 'gasLimit'
+      | 'gasUsed'
+      | 'logsBloom'
+      | 'miner'
+      | 'mixHash'
+      | 'nonce'
+      | 'number'
+      | 'parentBeaconBlockRoot'
+      | 'parentHash'
+      | 'receiptsRoot'
+      | 'requestsHash'
+      | 'sha3Uncles'
+      | 'slotNumber'
+      | 'stateRoot'
+      | 'timestamp'
+      | 'transactionsRoot'
+      | 'withdrawalsRoot'
+    >
+  >
+
+  type ErrorType =
+    | Hex.fromNumber.ErrorType
+    | Rlp.fromHex.ErrorType
+    | Errors.GlobalErrorType
 }
