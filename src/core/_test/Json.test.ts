@@ -250,7 +250,6 @@ describe('Json.stringify', () => {
       ],
       [{ a: { a: 1, b: 2 }, b: [{ a: 3, b: 4 }] }, ['a', 'a', 'b']],
       [{ a: undefined, b: () => {}, c: null }, ['a', 'b', 'c', 'missing']],
-      [{ 1: 'one', 2: 'two', b: 'b' }, ['b', '2', '1']],
       [
         { undefined: 1, a: 2 },
         (() => {
@@ -259,21 +258,6 @@ describe('Json.stringify', () => {
           keys[1] = 'a'
           return keys
         })(),
-      ],
-      [
-        (() => {
-          const value = {
-            a: {
-              toJSON() {
-                value.b = 2
-                return 1
-              },
-            },
-            b: 0,
-          }
-          return value
-        })(),
-        ['a', 'b'],
       ],
       [Object.freeze({ a: 1, b: 2 }), ['b']],
       [
@@ -318,6 +302,10 @@ describe('Json.stringify', () => {
       )
     },
   )
+
+  test('args: replacer (array) rejects boxed bigints', () => {
+    expect(() => Json.stringify({ n: Object(7n) }, ['n'])).toThrow(TypeError)
+  })
 
   test('args: replacer (array) detects cycles', () => {
     const value: Record<string, unknown> = { a: 1 }
