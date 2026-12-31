@@ -2088,3 +2088,104 @@ describe('zero-width types', () => {
     )
   })
 })
+
+describe('tuple length', () => {
+  const components = [{ type: 'uint256' }, { type: 'string' }] as const
+
+  test('missing tuple value', () => {
+    expect(() =>
+      AbiParameters.encode([{ type: 'tuple', components }], [[42n]] as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 2
+      Given length (values): 1]
+    `)
+  })
+
+  test('extra tuple value', () => {
+    expect(() =>
+      AbiParameters.encode([{ type: 'tuple', components }], [
+        [42n, 'hello', 'extra'],
+      ] as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 2
+      Given length (values): 3]
+    `)
+  })
+
+  test('extra value in tuple array element', () => {
+    expect(() =>
+      AbiParameters.encode([{ type: 'tuple[]', components }], [
+        [[42n, 'hello', 'extra']],
+      ] as never),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [AbiParameters.LengthMismatchError: ABI encoding parameters/values length mismatch.
+      Expected length (parameters): 2
+      Given length (values): 3]
+    `)
+  })
+})
+
+describe('string values', () => {
+  test('non-string values', () => {
+    const values = [undefined, null, 42, 42n, false, {}, []]
+
+    const messages = values.map((value) => {
+      try {
+        return AbiParameters.encode([{ type: 'string' }], [value] as never)
+      } catch (error) {
+        return (error as Error).message.split('\n')[0]
+      }
+    })
+
+    expect(messages).toMatchInlineSnapshot(`
+      [
+        "Invalid string value (type: undefined). Expected: \`string\`.",
+        "Invalid string value (type: object). Expected: \`string\`.",
+        "Invalid string value (type: number). Expected: \`string\`.",
+        "Invalid string value (type: bigint). Expected: \`string\`.",
+        "Invalid string value (type: boolean). Expected: \`string\`.",
+        "Invalid string value (type: object). Expected: \`string\`.",
+        "Invalid string value (type: object). Expected: \`string\`.",
+      ]
+    `)
+  })
+
+  test('non-string value in array', () => {
+    expect(() =>
+      AbiParameters.encode([{ type: 'string[]' }], [
+        ['hello', undefined],
+      ] as never),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[BaseError: Invalid string value (type: undefined). Expected: \`string\`.]`,
+    )
+  })
+
+  test('missing string in named tuple', () => {
+    expect(() =>
+      AbiParameters.encode(
+        [
+          {
+            components: [
+              { name: 'id', type: 'uint256' },
+              { name: 'label', type: 'string' },
+            ],
+            type: 'tuple',
+          },
+        ],
+        [{ id: 42n }] as never,
+      ),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[BaseError: Invalid string value (type: undefined). Expected: \`string\`.]`,
+    )
+  })
+
+  test('empty string', () => {
+    expect(
+      AbiParameters.encode([{ type: 'string' }], ['']),
+    ).toMatchInlineSnapshot(
+      `"0x00000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000"`,
+    )
+  })
+})
