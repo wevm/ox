@@ -1,4 +1,4 @@
-import { AbiParameters, ContractAddress, Hash, Hex } from 'ox'
+import { AbiParameters, Bytes, ContractAddress, Hash, Hex } from 'ox'
 import { describe, expect, test } from 'vp/test'
 
 test('exports', () => {
@@ -143,5 +143,24 @@ describe('ContractAddress.fromCreate2', () => {
         ),
       }),
     ).toMatchInlineSnapshot(`"0x88e6a0c2ddd26feeb64f039a2c41296fcb3f5640"`)
+  })
+
+  test('error: bytecode hash is not 32 bytes', () => {
+    const from = '0x1F98431c8aD98523631AE4a59f267346ea31F984'
+    const salt = Hex.fromString('hello world')
+    expect(() =>
+      ContractAddress.fromCreate2({ bytecodeHash: '0xe34f', from, salt }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[BaseError: Bytecode hash must be 32 bytes. Given: 2 bytes.]`,
+    )
+    expect(() =>
+      ContractAddress.fromCreate2({
+        bytecodeHash: Bytes.fromHex(`0x${'00'.repeat(33)}`),
+        from,
+        salt,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[BaseError: Bytecode hash must be 32 bytes. Given: 33 bytes.]`,
+    )
   })
 })
