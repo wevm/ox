@@ -405,6 +405,74 @@ describe('encodeResult', () => {
     )
   })
 
+  test('options: as = Object, behavior: key order', () => {
+    const abiItem = AbiFunction.from('function test() returns (uint a, uint b)')
+    const output = { b: 2n, a: 1n } as const
+    const result = AbiFunction.encodeResult(abiItem, output, { as: 'Object' })
+    expect(result).toEqual(
+      AbiFunction.encodeResult(abiItem, { a: 1n, b: 2n }, { as: 'Object' }),
+    )
+    expect(AbiFunction.decodeResult(abiItem, result, { as: 'Object' })).toEqual(
+      output,
+    )
+    expect(result).toMatchInlineSnapshot(
+      `"0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002"`,
+    )
+    expect(() =>
+      AbiFunction.encodeResult(abiItem, { 0: 1n, b: 2n } as never, {
+        as: 'Object',
+      }),
+    ).toThrow(AbiParameters.LengthMismatchError)
+    expect(() =>
+      AbiFunction.encodeResult(
+        AbiFunction.from('function test() returns (string toString, uint b)'),
+        { b: 1n } as never,
+        { as: 'Object' },
+      ),
+    ).toThrow(AbiParameters.LengthMismatchError)
+  })
+
+  test('options: as = Object, behavior: empty names', () => {
+    const abiItem = AbiFunction.from({
+      type: 'function',
+      name: 'test',
+      inputs: [],
+      outputs: [
+        { type: 'uint256', name: '' },
+        { type: 'uint256', name: '' },
+      ],
+      stateMutability: 'view',
+    })
+    expect(
+      AbiFunction.encodeResult(abiItem, { 1: 2n, 0: 1n } as never, {
+        as: 'Object',
+      }),
+    ).toMatchInlineSnapshot(
+      `"0x00000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000002"`,
+    )
+
+    const single = AbiFunction.from({
+      type: 'function',
+      name: 'test',
+      inputs: [],
+      outputs: [
+        { type: 'uint256', name: '' },
+        { type: 'uint256', name: 'b' },
+      ],
+      stateMutability: 'view',
+    })
+    const encoded = AbiFunction.encodeResult(
+      single,
+      { b: 2n, '': 1n } as never,
+      {
+        as: 'Object',
+      },
+    )
+    expect(AbiFunction.decodeResult(single, encoded, { as: 'Object' })).toEqual(
+      { '': 1n, b: 2n },
+    )
+  })
+
   test('options: as = Object, behavior: single param', () => {
     const abiItem = AbiFunction.from(
       'function test() returns ((uint x, string y) b)',

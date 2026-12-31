@@ -808,7 +808,23 @@ export function encodeResult(
   const values = (() => {
     if (abiFunction.outputs.length === 1) return [output]
     if (Array.isArray(output)) return output
-    if (as === 'Object') return Object.values(output as any)
+    // Read outputs in ABI order by the keys `decodeResult` uses, not object
+    // key order. Empty names (e.g. solc's `''`) may also be keyed by index.
+    if (as === 'Object') {
+      const object = output as Record<PropertyKey, unknown>
+      const keys = abiFunction.outputs.map((parameter, index) =>
+        parameter.name === '' && !Object.hasOwn(object, '')
+          ? index
+          : (parameter.name ?? index),
+      )
+      const given = keys.filter((key) => Object.hasOwn(object, key))
+      if (given.length !== keys.length)
+        throw new AbiParameters.LengthMismatchError({
+          expectedLength: keys.length,
+          givenLength: given.length,
+        })
+      return keys.map((key) => object[key])
+    }
     return [output]
   })()
 
