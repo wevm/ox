@@ -955,28 +955,46 @@ Issued At: 2021-09-30T16:25:24.000Z`
       version: '1',
     } satisfies Siwe.Message
 
-    expect(Siwe.parseMessage(message)).toEqual(fields)
+    expect(Siwe.parseMessage(message)).toMatchInlineSnapshot(`
+      {
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "chainId": 1,
+        "domain": "test@127.0.0.1",
+        "issuedAt": 2021-09-30T16:25:24.000Z,
+        "nonce": "32891757",
+        "statement": "I accept the ServiceOrg Terms of Service: https://service.org/tos",
+        "uri": "https://service.org/login",
+        "version": "1",
+      }
+    `)
     expect(Siwe.createMessage(fields)).toBe(message)
 
     const withPort = message.replace('test@127.0.0.1', 'test@127.0.0.1:8080')
-    expect(Siwe.parseMessage(withPort)).toEqual({
-      ...fields,
-      domain: 'test@127.0.0.1:8080',
-    })
+    expect(Siwe.parseMessage(withPort)).toMatchInlineSnapshot(`
+      {
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "chainId": 1,
+        "domain": "test@127.0.0.1:8080",
+        "issuedAt": 2021-09-30T16:25:24.000Z,
+        "nonce": "32891757",
+        "statement": "I accept the ServiceOrg Terms of Service: https://service.org/tos",
+        "uri": "https://service.org/login",
+        "version": "1",
+      }
+    `)
     expect(
       Siwe.createMessage({ ...fields, domain: 'test@127.0.0.1:8080' }),
     ).toBe(withPort)
   })
 
-  test.each([
-    ['alice@example.com', 'alice@example.com', undefined],
-    ['user@[::1]', 'user@[::1]', undefined],
-    ['https://test@127.0.0.1', 'test@127.0.0.1', 'https'],
-    ['my_host.example.com', 'my_host.example.com', undefined],
-  ] as const)(
-    'behavior: rfc 3986 authority domain `%s`',
-    (origin, domain, scheme) => {
-      const parsed =
+  test('behavior: rfc 3986 authority domains', () => {
+    const results = [
+      'alice@example.com',
+      'user@[::1]',
+      'https://test@127.0.0.1',
+      'my_host.example.com',
+    ].map((origin) => {
+      const { domain, scheme } =
         Siwe.parseMessage(`${origin} wants you to sign in with your Ethereum account:
 0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
 
@@ -985,18 +1003,38 @@ Version: 1
 Chain ID: 1
 Nonce: foobarbaz
 Issued At: 2023-02-01T00:00:00.000Z`)
-      expect({ domain: parsed.domain, scheme: parsed.scheme }).toEqual({
-        domain,
-        scheme,
-      })
-    },
-  )
+      return { origin, domain, scheme }
+    })
 
-  test.each(['[evil.com@[::1]', '[a@[::1]'])(
-    'behavior: disguised ip literal `%s` does not parse',
-    (domain) => {
-      expect(
-        Siwe.parseMessage(`${domain} wants you to sign in with your Ethereum account:
+    expect(results).toMatchInlineSnapshot(`
+      [
+        {
+          "domain": "alice@example.com",
+          "origin": "alice@example.com",
+          "scheme": undefined,
+        },
+        {
+          "domain": "user@[::1]",
+          "origin": "user@[::1]",
+          "scheme": undefined,
+        },
+        {
+          "domain": "test@127.0.0.1",
+          "origin": "https://test@127.0.0.1",
+          "scheme": "https",
+        },
+        {
+          "domain": "my_host.example.com",
+          "origin": "my_host.example.com",
+          "scheme": undefined,
+        },
+      ]
+    `)
+  })
+
+  test('behavior: disguised ip literals do not parse', () => {
+    const results = ['[evil.com@[::1]', '[a@[::1]'].map((domain) =>
+      Siwe.parseMessage(`${domain} wants you to sign in with your Ethereum account:
 0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
 
 URI: https://example.com/path
@@ -1004,9 +1042,15 @@ Version: 1
 Chain ID: 1
 Nonce: foobarbaz
 Issued At: 2023-02-01T00:00:00.000Z`),
-      ).toEqual({})
-    },
-  )
+    )
+
+    expect(results).toMatchInlineSnapshot(`
+      [
+        {},
+        {},
+      ]
+    `)
+  })
 
   test('behavior: with statement', () => {
     const message = `example.com wants you to sign in with your Ethereum account:
