@@ -755,12 +755,18 @@ function measureParameter(
     return size
   }
 
-  if (parameter.kind === 'tuple')
+  if (parameter.kind === 'tuple') {
+    if (Array.isArray(value) && value.length !== parameter.children.length)
+      throw new AbiParameters.LengthMismatchError({
+        expectedLength: parameter.children.length,
+        givenLength: value.length,
+      })
     return measureParameters(
       parameter.children,
       value as object,
       checksumAddress,
     )
+  }
 
   if (parameter.kind === 'address') {
     Address.assert(value as Address.Address, {
@@ -807,7 +813,11 @@ function measureParameter(
   }
 
   if (parameter.kind === 'string') {
-    const size = getUtf8Size(normalizeString(value))
+    if (typeof value !== 'string')
+      throw new Errors.BaseError(
+        `Invalid string value (type: ${typeof value}). Expected: \`string\`.`,
+      )
+    const size = getUtf8Size(value)
     return 32 + Math.ceil(size / 32) * 32
   }
 
@@ -849,11 +859,6 @@ function getUtf8Size(value: string): number {
     } else size += 3
   }
   return size
-}
-
-function normalizeString(value: unknown): string {
-  if (value === undefined) return ''
-  return `${value}`
 }
 
 function encodeList(
@@ -917,7 +922,7 @@ function encodeParameter(parameter: CompiledParameter, value: unknown): string {
   }
 
   if (parameter.kind === 'string') {
-    const bytes = utf8.encode(normalizeString(value))
+    const bytes = utf8.encode(value as string)
     return word(bytes.length) + padRight(Hex.fromBytes(bytes).slice(2))
   }
 
