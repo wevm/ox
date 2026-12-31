@@ -1,4 +1,4 @@
-import { Block } from 'ox'
+import { Block, Hash, Hex, Rlp } from 'ox'
 import { describe, expect, test } from 'vitest'
 import { anvilMainnet } from '../../../test/prool.js'
 
@@ -776,11 +776,184 @@ describe('toRpc', () => {
   })
 })
 
+describe('serializeHeader', () => {
+  test('default', () => {
+    // Mainnet block 19868015 (Cancun). Zero blob gas fields stay in the header.
+    const block = Block.fromRpc({
+      baseFeePerGas: '0x21812a849',
+      blobGasUsed: '0x0',
+      difficulty: '0x0',
+      excessBlobGas: '0x0',
+      extraData: '0x6265617665726275696c642e6f7267',
+      gasLimit: '0x1c9c380',
+      gasUsed: '0xccdc87',
+      logsBloom:
+        '0x1aa391187b6a31b11dc310adcb3947b2358ec9062ed2892402394ac2b4664890548103df874722647a123d51990aa78cefe1c028cd1d2805923b206280ae0891682ec53dd1619b29a99261a8812605309896600994c7fd63ea325d48c4215885476549018a2a637f889cc4dc4c3be8594f01ac6b72bd4e32ca149dd870fa21256bb85b7a083384f99d4686190824e02940378f01cb1881d97f3dddd46e363b1faf64087b1a9ce9426e1750e18a826c106503f6a20a01c80b9e748eea3408255308db333a8491023c0478aabc23a952aee448cc9a444694bd23b9d79f0066e4e41df46d428896c11043459cc1ae72d79083f3b803c9483dd9900968104f057446',
+      miner: '0x95222290dd7278aa3ddd389cc1e1d165cc4bafe5',
+      mixHash:
+        '0xbee8dcf420f704bb8e77de4cbe26eb990d8b995ca20ab640fdf377a6f70b3013',
+      nonce: '0x0000000000000000',
+      number: '0x12f296f',
+      parentBeaconBlockRoot:
+        '0xebcd7abd3312e7312f615baaff13d6eefa8698baca08fda4e7f9ccdd76770266',
+      parentHash:
+        '0x947bfee251bf8ded802567efd4181130b183c738f9630963c8cae70ca720db88',
+      receiptsRoot:
+        '0x0cc67e8599b01c0abc5a769246778a55e157df8906f9bd45690d01d090bd89c6',
+      sha3Uncles:
+        '0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347',
+      stateRoot:
+        '0x5a573a0357a156ab462aa50c26660791de34050e223cc27fca13ebef01305e4f',
+      timestamp: '0x66434e07',
+      transactionsRoot:
+        '0xae6395944ff08413124d7ea6822c5c7c94d441614e165b4eddc53e12955c7ca8',
+      withdrawalsRoot:
+        '0xa84dec0fdffab5fdee920f92c8bddad3f4ccb861ff23689f3db352876aefa110',
+      hash: '0xc350d807505fb835650f0013632c5515592987ba169bbc6626d9fc54d91f0f0b',
+      size: '0x10324',
+      transactions: [],
+      uncles: [],
+    })!
+
+    const header = Block.serializeHeader(block)
+
+    expect({
+      fields: Rlp.toHex(header).length,
+      hash: Hash.keccak256(header),
+    }).toMatchInlineSnapshot(`
+      {
+        "fields": 20,
+        "hash": "0xc350d807505fb835650f0013632c5515592987ba169bbc6626d9fc54d91f0f0b",
+      }
+    `)
+    expect(Hash.keccak256(header)).toBe(block.hash)
+  })
+
+  test('behavior: slot number', () => {
+    // Hoodi block 4238381 (Amsterdam): carries the block access list hash and slot number.
+    const block = Block.fromRpc({
+      baseFeePerGas: '0x34f4db4a',
+      blobGasUsed: '0x140000',
+      blockAccessListHash:
+        '0xe562907b892f0b9c55f6b442611a0457627ce18900f41663cdbcd272d08e17a7',
+      difficulty: '0x0',
+      excessBlobGas: '0xc741f25',
+      extraData: '0x726275696c6465722e6d6967616c6162732e65746820f09f909c',
+      gasLimit: '0xbebc200',
+      gasUsed: '0xbe896e8',
+      logsBloom:
+        '0x00000200000000000000000000000000000000000000000000000000000001000000000000000000000000000000000000000000000000000000000000800000000000000000000000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000000000000000000000000000000010000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000000008000000000000000000000000000000000000000000000000000',
+      miner: '0xc4e4d47058471b307105451671afc559111ae204',
+      mixHash:
+        '0x60aac99fa9781d6d7f94ded9a3164bf893d8b35a4642e94543b045ced8d21c1e',
+      nonce: '0x0000000000000000',
+      number: '0x40ac2d',
+      parentBeaconBlockRoot:
+        '0x9f18ddf03acd25ba771ffff4aedce02c31282d12c6bd3652195969b24455fd22',
+      parentHash:
+        '0x2f98d6cb7c310d962f80707422834a47c0db1a821228c60684ed4b6c9d2f1ad1',
+      receiptsRoot:
+        '0x56102fab70e5033d2792c5824f8c608dd6323d007609da58c9fd13da84f18d5b',
+      requestsHash:
+        '0xe3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
+      sha3Uncles:
+        '0x1dcc4de8dec75d7aab85b567b6ccd41ad312451b948a7413f0a142fd40d49347',
+      slotNumber: '0x466fc6',
+      stateRoot:
+        '0x3b6310b12c54de8e23d1d91f7bb8f6b09ccfb79c4b7fdb20fce44dba59ac7c08',
+      timestamp: '0x6b254e60',
+      transactionsRoot:
+        '0x942c597da9d69f01bfbefa403b3e9e583e49b856564a605897e8928ce6feaa9a',
+      withdrawalsRoot:
+        '0x90e609f353027f02d92bf1460cf5c372ff0db549e85aa772add038e61d37b689',
+      hash: '0xd138c44d68bb0196e1537715845ffd49af6e4ca2a9a4dcfb02ce2f113cb49f9c',
+      size: '0x1e27',
+      transactions: [],
+      uncles: [],
+    })!
+
+    const header = Block.serializeHeader(block)
+
+    expect({
+      fields: Rlp.toHex(header).length,
+      hash: Hash.keccak256(header),
+    }).toMatchInlineSnapshot(`
+      {
+        "fields": 23,
+        "hash": "0xd138c44d68bb0196e1537715845ffd49af6e4ca2a9a4dcfb02ce2f113cb49f9c",
+      }
+    `)
+    expect(Hash.keccak256(header)).toBe(block.hash)
+  })
+
+  test('behavior: network', async () => {
+    const blockNumbers = {
+      frontier: 0n,
+      homestead: 1_150_000n,
+      london: 12_965_000n,
+      paris: 15_537_394n,
+      shanghai: 17_034_870n,
+      cancun: anvilMainnet.config.forkBlockNumber! as bigint,
+    }
+
+    const headers = Object.fromEntries(
+      await Promise.all(
+        Object.entries(blockNumbers).map(async ([hardfork, blockNumber]) => {
+          const block = Block.fromRpc(
+            await anvilMainnet.request({
+              method: 'eth_getBlockByNumber',
+              params: [Hex.fromNumber(blockNumber), false],
+            }),
+          )!
+          const header = Block.serializeHeader(block)
+          return [
+            hardfork,
+            {
+              fields: Rlp.toHex(header).length,
+              matchesHash: Hash.keccak256(header) === block.hash,
+            },
+          ] as const
+        }),
+      ),
+    )
+
+    expect(headers).toMatchInlineSnapshot(`
+      {
+        "cancun": {
+          "fields": 20,
+          "matchesHash": true,
+        },
+        "frontier": {
+          "fields": 15,
+          "matchesHash": true,
+        },
+        "homestead": {
+          "fields": 15,
+          "matchesHash": true,
+        },
+        "london": {
+          "fields": 16,
+          "matchesHash": true,
+        },
+        "paris": {
+          "fields": 16,
+          "matchesHash": true,
+        },
+        "shanghai": {
+          "fields": 17,
+          "matchesHash": true,
+        },
+      }
+    `)
+  })
+})
+
 test('exports', () => {
   expect(Object.keys(Block)).toMatchInlineSnapshot(`
     [
       "toRpc",
       "fromRpc",
+      "serializeHeader",
     ]
   `)
 })
