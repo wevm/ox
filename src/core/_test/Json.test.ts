@@ -307,6 +307,18 @@ describe('Json.stringify', () => {
     expect(() => Json.stringify({ n: Object(7n) }, ['n'])).toThrow(TypeError)
   })
 
+  test('args: replacer (array) reads a shared object again', () => {
+    let count = 0
+    const shared = {
+      get value() {
+        return ++count
+      },
+    }
+    expect(Json.stringify([shared, shared], ['value'])).toMatchInlineSnapshot(
+      `"[{"value":1},{"value":2}]"`,
+    )
+  })
+
   test('args: replacer (array) detects cycles', () => {
     const value: Record<string, unknown> = { a: 1 }
     value.self = value

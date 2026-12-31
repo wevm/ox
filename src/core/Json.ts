@@ -176,7 +176,7 @@ export function stringify(
     }
     // Each object is serialized as a copy holding only the listed keys, read
     // before `JSON.stringify` reads the others, so getters and `toJSON` hooks of
-    // excluded properties never run. One copy per object keeps cycle detection.
+    // excluded properties never run.
     const copies = new WeakMap<object, object>()
     return JSON.stringify(
       value,
@@ -189,16 +189,18 @@ export function stringify(
           isSerializedAsIs(value)
         )
           return value
-        let copy = copies.get(value)
-        if (!copy) {
+        // One copy per object keeps cycle detection; it is refilled on each
+        // occurrence so a shared object's values are read again.
+        let copy = copies.get(value) as Record<string, unknown> | undefined
+        if (copy) for (const key of keys) delete copy[key]
+        else {
           // Without a prototype, so an own `__proto__` key is kept.
-          const filtered = Object.create(null)
-          for (const key of keys) {
-            const item = value[key]
-            if (item !== undefined) filtered[key] = item
-          }
-          copies.set(value, filtered)
-          copy = filtered
+          copy = Object.create(null) as Record<string, unknown>
+          copies.set(value, copy)
+        }
+        for (const key of keys) {
+          const item = value[key]
+          if (item !== undefined) copy[key] = item
         }
         return copy
       },
