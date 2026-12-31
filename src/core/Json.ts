@@ -156,13 +156,20 @@ export function stringify(
   space?: string | number | undefined,
 ) {
   if (Array.isArray(replacer)) {
+    // Read like `JSON.stringify` reads its list: by index up to the initial
+    // length, keeping strings, numbers, and boxed strings and numbers.
     const keys: string[] = []
-    for (const key of replacer)
-      if (
-        (typeof key === 'string' || typeof key === 'number') &&
-        !keys.includes(String(key))
-      )
-        keys.push(String(key))
+    const length = replacer.length
+    for (let i = 0; i < length; i++) {
+      const item: unknown = replacer[i]
+      const key =
+        typeof item === 'string' || typeof item === 'number'
+          ? String(item)
+          : isBoxedKey(item)
+            ? String(item)
+            : undefined
+      if (key !== undefined && !keys.includes(key)) keys.push(key)
+    }
     // Each object is serialized through a view that exposes only the listed
     // keys, in list order, and reads them only as they are serialized, as with a
     // native array replacer. One view per object keeps cycle detection.
@@ -175,7 +182,7 @@ export function stringify(
           typeof value !== 'object' ||
           value === null ||
           Array.isArray(value) ||
-          isBoxedPrimitive(value)
+          isSerializedAsIs(value)
         )
           return value
         let view = views.get(value)
@@ -214,24 +221,38 @@ export declare namespace stringify {
   type ErrorType = Errors.GlobalErrorType
 }
 
-// Whether `value` is a boxed `Number`, `String`, or `Boolean` from any realm,
-// which `JSON.stringify` serializes as a primitive.
-function isBoxedPrimitive(value: object): boolean {
-  try {
-    switch (Object.prototype.toString.call(value)) {
-      case '[object Number]':
-        Number.prototype.valueOf.call(value)
-        return true
-      case '[object String]':
-        String.prototype.valueOf.call(value)
-        return true
-      case '[object Boolean]':
-        Boolean.prototype.valueOf.call(value)
-        return true
-      default:
-        return false
-    }
-  } catch {
-    return false
-  }
+// Whether `JSON.stringify` serializes `value` as is rather than as an object:
+// a raw JSON value, or a boxed `Number`, `String`, or `Boolean` from any realm.
+// Boxed values are recognized by their internal slot, as `JSON.stringify` does,
+// not by `Symbol.toStringTag`.
+function isSerializedAsIs(value: object): boolean {
+  if ((JSON as { isRawJSON?: (value: unknown) => boolean }).isRawJSON?.(value))
+    return true
+  const prototype = Object.getPrototypeOf(value)
+  if (prototype === Object.prototype || prototype === null) return false
+  for (const valueOf of [
+    () => Number.prototype.valueOf.call(value),
+    () => String.prototype.valueOf.call(value),
+    () => Boolean.prototype.valueOf.call(value),
+  ])
+    try {
+      valueOf()
+      return true
+    } catch {}
+  return false
+}
+
+// Whether a replacer list entry is a boxed `String` or `Number`, which
+// `JSON.stringify` accepts as a key.
+function isBoxedKey(item: unknown): boolean {
+  if (typeof item !== 'object' || item === null) return false
+  for (const valueOf of [
+    () => String.prototype.valueOf.call(item),
+    () => Number.prototype.valueOf.call(item),
+  ])
+    try {
+      valueOf()
+      return true
+    } catch {}
+  return false
 }

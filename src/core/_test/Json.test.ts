@@ -276,12 +276,40 @@ describe('Json.stringify', () => {
         ['a', 'b'],
       ],
       [Object.freeze({ a: 1, b: 2 }), ['b']],
+      [
+        { public: 1, secret: 2, boxed: 3 },
+        Object.assign(['public', Object('boxed')], {
+          *[Symbol.iterator]() {
+            yield 'secret'
+          },
+        }),
+      ],
+      [
+        {
+          n: Object.assign(Object(7), { [Symbol.toStringTag]: 'CustomNumber' }),
+          d: new Date(0),
+        },
+        ['n', 'd'],
+      ],
     ]
     for (const [value, replacer] of cases)
       expect(Json.stringify(value, replacer)).toBe(
         JSON.stringify(value, replacer),
       )
   })
+
+  test.runIf('isRawJSON' in JSON)(
+    'args: replacer (array) keeps raw JSON',
+    () => {
+      const rawJSON = (
+        JSON as unknown as { rawJSON: (text: string) => unknown }
+      ).rawJSON
+      const value = { payload: rawJSON('12345678901234567890'), other: 1 }
+      expect(Json.stringify(value, ['payload'])).toMatchInlineSnapshot(
+        `"{"payload":12345678901234567890}"`,
+      )
+    },
+  )
 
   test('args: replacer (array) detects cycles', () => {
     const value: Record<string, unknown> = { a: 1 }
