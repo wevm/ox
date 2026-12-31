@@ -484,9 +484,10 @@ export function encode(
 
   const selector = getSelector(abiError)
 
+  // An error with inputs needs its arguments, so missing ones throw.
   const data =
-    args.length > 0
-      ? AbiParameters.encode(abiError.inputs, (args as any)[0])
+    args.length > 0 || abiError.inputs.length > 0
+      ? AbiParameters.encode(abiError.inputs, (args as any)[0] ?? [])
       : undefined
 
   return data ? Hex.concat(selector, data) : selector
