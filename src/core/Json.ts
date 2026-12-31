@@ -135,15 +135,34 @@ export declare namespace parse {
  * ```
  *
  * @param value - The value to stringify.
- * @param replacer - A function that transforms the results. It is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string.
+ * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps the listed keys in the object's own key order (`JSON.stringify` uses the array's order).
  * @param space - A string or number that determines the indentation of the JSON string. If it is a number, it indicates the number of spaces to use as indentation; if it is a string (e.g. `'\t'`), it uses the string as the indentation character.
  * @returns The JSON string.
  */
 export function stringify(
   value: any,
-  replacer?: ((this: any, key: string, value: any) => any) | null,
+  replacer?:
+    | ((this: any, key: string, value: any) => any)
+    | readonly (number | string)[]
+    | null,
   space?: string | number,
 ) {
+  if (Array.isArray(replacer)) {
+    const allowed = new Set(replacer.map(String))
+    // `JSON.stringify` calls the replacer for the root value first. Tracking it
+    // keeps the root while still filtering properties named `''`.
+    let root = true
+    return JSON.stringify(
+      value,
+      function (key, value) {
+        if (root) root = false
+        else if (!Array.isArray(this) && !allowed.has(key)) return undefined
+        if (typeof value === 'bigint') return value.toString() + bigIntSuffix
+        return value
+      },
+      space,
+    )
+  }
   return JSON.stringify(
     value,
     function (key, value) {
