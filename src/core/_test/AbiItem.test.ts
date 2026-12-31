@@ -2537,6 +2537,32 @@ describe('getSignature', () => {
       ).toBe('foo((uint256,bool)[])')
     })
 
+    test('behavior: whitespace before the parameter list', () => {
+      expect(
+        [
+          'function transfer (address to, uint256 amount)',
+          'function transfer  (address to, uint256 amount)',
+          'function transfer\n(address to, uint256 amount)',
+          'function transfer\u00a0(address to, uint256 amount)',
+          'transfer (address,uint256)',
+          'function totalSupply ()',
+          'event Transfer (address indexed from, address indexed to, uint256 value)',
+          'error Foo (uint256 a)',
+        ].map(normalizeSignature),
+      ).toMatchInlineSnapshot(`
+        [
+          "transfer(address,uint256)",
+          "transfer(address,uint256)",
+          "transfer(address,uint256)",
+          "transfer(address,uint256)",
+          "transfer(address,uint256)",
+          "totalSupply()",
+          "Transfer(address,address,uint256)",
+          "Foo(uint256)",
+        ]
+      `)
+    })
+
     test('behavior: whitespace', () => {
       expect([
         normalizeSignature('function ownerOf(\n  uint256 tokenId\n)'),
