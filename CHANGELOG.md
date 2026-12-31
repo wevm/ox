@@ -1,5 +1,41 @@
 # ox
 
+## 1.10.8
+
+### Patch Changes
+
+- [#861](https://github.com/wevm/ox/pull/861) [`2d509d9`](https://github.com/wevm/ox/commit/2d509d9ef5e6dcdb9d3e1d63ed2150a2af80f483) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiConstructor.decode` to match deployment bytecode regardless of hexadecimal letter casing, and to throw `AbiParameters.ZeroDataError` instead of returning `undefined` when an ABI's constructor has inputs but `data` carries no arguments.
+
+- [#875](https://github.com/wevm/ox/pull/875) [`895d8fd`](https://github.com/wevm/ox/commit/895d8fd990c0cdf5b7bc2e1aaffd053259d2a858) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiParameters.encode` accepting a non-string value for a `string` parameter, which it encoded as its string form (or as an empty string for `undefined`), and accepting a positional tuple value with the wrong number of components, which it truncated or failed on with an unrelated error. Both now throw.
+
+- [#892](https://github.com/wevm/ox/pull/892) [`88d2a39`](https://github.com/wevm/ox/commit/88d2a39e0545cc5476d9e569231fc1f4032c96ff) Thanks [@jxom](https://github.com/jxom)! - Added `Block.serializeHeader`, which RLP-encodes a block header so that its keccak256 hash is the block hash.
+
+- [#879](https://github.com/wevm/ox/pull/879) [`2e06d28`](https://github.com/wevm/ox/commit/2e06d28d8da72bc68ee1abc1a02c47ec4dfc51f7) Thanks [@jxom](https://github.com/jxom)! - Fixed `ContractAddress.fromCreate2` accepting a `bytecodeHash` that is not 32 bytes, which derived an address no CREATE2 deployment can have. It now throws.
+
+- [#877](https://github.com/wevm/ox/pull/877) [`0ce2ed2`](https://github.com/wevm/ox/commit/0ce2ed21ab6311c213f54e05ff37dc6ba127dfba) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiError.encode` returning only the selector, and `AbiConstructor.encode` returning only the bytecode, when the arguments of an error or constructor with inputs were missing. Both now throw.
+
+- [#889](https://github.com/wevm/ox/pull/889) [`62beebd`](https://github.com/wevm/ox/commit/62beebd947d4883abcf3f2577fe8f8d315216542) Thanks [@jxom](https://github.com/jxom)! - Changed `AbiParameters.encodePacked` to left-pad an odd-length `bytesN` value with a zero nibble before checking its width, so `0xabc` encodes as `bytes2` `0x0abc` instead of throwing `AbiParameters.BytesSizeMismatchError`.
+
+- [#884](https://github.com/wevm/ox/pull/884) [`d6c35b3`](https://github.com/wevm/ox/commit/d6c35b327026356af1a6925524dfce2722b066b5) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiEvent.extractLogs` with `strict: false` assigning the wrong values when an indexed input without a topic came after non-indexed inputs. It read such inputs from the start of the data instead of at their position in the ABI.
+
+- [#885](https://github.com/wevm/ox/pull/885) [`f0e8d3a`](https://github.com/wevm/ox/commit/f0e8d3a9ae30311088156784e6d595f058cdb1ff) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiItem.fromAbi` picking a shorter tuple overload when a wider tuple argument, as an array or an object, also fit it.
+
+- [#887](https://github.com/wevm/ox/pull/887) [`d35a732`](https://github.com/wevm/ox/commit/d35a732cce1f1b59c27fcb7f809f64900084beb5) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiFunction.fromAbi`, `AbiEvent.fromAbi`, and `AbiError.fromAbi` throwing `AbiItem.NotFoundError` when an item of another type with the same name came first in the ABI, such as an event and a function both named `Foo`.
+
+- [#890](https://github.com/wevm/ox/pull/890) [`1a30124`](https://github.com/wevm/ox/commit/1a30124ff31e0dece0f298dd03a622ec4942ce06) Thanks [@jxom](https://github.com/jxom)! - Added array replacers to `Json.stringify`, which keep only the listed object keys, in the object's own key order.
+
+- [#881](https://github.com/wevm/ox/pull/881) [`b1ac163`](https://github.com/wevm/ox/commit/b1ac163d8b5d8c6a26bcb3cc5cb70d0933073ad1) Thanks [@jxom](https://github.com/jxom)! - Fixed `Json.stringify` calling the replacer without the holder object as `this`, which `JSON.stringify` passes and the replacer type declares.
+
+- [#857](https://github.com/wevm/ox/pull/857) [`bee8b21`](https://github.com/wevm/ox/commit/bee8b21bf2662a5068b2fb9eca00fef7fbeba813) Thanks [@jxom](https://github.com/jxom)! - Fixed `AbiItem.getSignature` (and `AbiItem.getSelector`, `AbiFunction.getSelector`, `AbiEvent.getSelector`) treating tabs, line breaks, and other whitespace as part of the signature, which produced wrong selectors.
+
+- [#891](https://github.com/wevm/ox/pull/891) [`1bba4ff`](https://github.com/wevm/ox/commit/1bba4ff12846cc1d65bb653c07ecdc9a0efa46a7) Thanks [@jxom](https://github.com/jxom)! - Added `blockTimestamp` to `TransactionReceipt`, which `TransactionReceipt.fromRpc` converts to a `bigint` and `TransactionReceipt.toRpc` converts back.
+
+- [#867](https://github.com/wevm/ox/pull/867) [`67f62c8`](https://github.com/wevm/ox/commit/67f62c8ce8c1c4fbe1fb337964f949f49bde7ea4) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.parseMessage` and `Siwe.createMessage` to keep an empty `statement` and an empty `requestId`, which EIP-4361 allows, so `createMessage` now renders `statement: ''` and `requestId: ''` instead of dropping them.
+
+- [#868](https://github.com/wevm/ox/pull/868) [`93a5470`](https://github.com/wevm/ox/commit/93a54700bfb81304237ba12bcbf5c247930cdc09) Thanks [@jxom](https://github.com/jxom)! - Fixed `Siwe.parseMessage` and `Siwe.createMessage` so an EIP-4361 domain can include RFC 3986 userinfo.
+
+- [#855](https://github.com/wevm/ox/pull/855) [`1b535a0`](https://github.com/wevm/ox/commit/1b535a083f21351e553d14dddbb81f07b754082b) Thanks [@jxom](https://github.com/jxom)! - Fixed `Hex.slice` and `Bytes.slice` with `strict: true` skipping the end offset check when `start` is omitted, so an `end` past the value's size now throws `SliceOffsetOutOfBoundsError` instead of returning the value.
+
 ## 1.10.7
 
 ### Patch Changes
