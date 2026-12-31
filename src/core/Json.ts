@@ -135,7 +135,7 @@ export declare namespace parse {
  * ```
  *
  * @param value - The value to stringify.
- * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps only the listed object keys, in the array's order, like `JSON.stringify`.
+ * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps only the listed object keys, like `JSON.stringify`. Unlike `JSON.stringify`, integer-like keys come out in ascending order, and each object's listed values are read before any of them is serialized.
  * @param space - A string or number that determines the indentation of the JSON string. If it is a number, it indicates the number of spaces to use as indentation; if it is a string (e.g. `'\t'`), it uses the string as the indentation character.
  * @returns The JSON string.
  */
@@ -166,10 +166,10 @@ export function stringify(
             : undefined
       if (key !== undefined && !keys.includes(key)) keys.push(key)
     }
-    // Each object is serialized through a view that exposes only the listed
-    // keys, in list order, and reads them only as they are serialized, as with a
-    // native array replacer. One view per object keeps cycle detection.
-    const views = new WeakMap<object, object>()
+    // Each object is serialized as a copy holding only the listed keys, read
+    // before `JSON.stringify` reads the others, so getters and `toJSON` hooks of
+    // excluded properties never run. One copy per object keeps cycle detection.
+    const copies = new WeakMap<object, object>()
     return JSON.stringify(
       value,
       (_key, value) => {
@@ -181,22 +181,18 @@ export function stringify(
           isSerializedAsIs(value)
         )
           return value
-        let view = views.get(value)
-        if (!view) {
-          view = new Proxy(
-            {},
-            {
-              get: (_, key) => Reflect.get(value, key),
-              getOwnPropertyDescriptor: () => ({
-                configurable: true,
-                enumerable: true,
-              }),
-              ownKeys: () => keys,
-            },
-          )
-          views.set(value, view)
+        let copy = copies.get(value)
+        if (!copy) {
+          // Without a prototype, so an own `__proto__` key is kept.
+          const filtered = Object.create(null)
+          for (const key of keys) {
+            const item = value[key]
+            if (item !== undefined) filtered[key] = item
+          }
+          copies.set(value, filtered)
+          copy = filtered
         }
-        return view
+        return copy
       },
       space,
     )
@@ -218,17 +214,20 @@ export declare namespace stringify {
   type ErrorType = Errors.GlobalErrorType
 }
 
-// Whether `JSON.stringify` serializes `value` as is rather than as an object:
-// a raw JSON value, or a boxed `Number`, `String`, or `Boolean` from any realm.
-// Boxed values are recognized by their internal slot, as `JSON.stringify` does,
-// not by `Symbol.toStringTag`.
+// Whether `JSON.stringify` handles `value` itself rather than as an object: a
+// raw JSON value, or a boxed `Number`, `String`, `Boolean`, or `BigInt` from any
+// realm, recognized by its internal slot as `JSON.stringify` does. Objects whose
+// prototype is `Object.prototype` skip the slot checks, which throw for every
+// other object.
 function isSerializedAsIs(value: object): boolean {
   if ((JSON as { isRawJSON?: (value: unknown) => boolean }).isRawJSON?.(value))
     return true
+  if (Object.getPrototypeOf(value) === Object.prototype) return false
   for (const valueOf of [
     () => Number.prototype.valueOf.call(value),
     () => String.prototype.valueOf.call(value),
     () => Boolean.prototype.valueOf.call(value),
+    () => BigInt.prototype.valueOf.call(value),
   ])
     try {
       valueOf()
