@@ -1,4 +1,4 @@
-import { Abi, AbiFunction, AbiParameters } from 'ox'
+import { Abi, AbiFunction, AbiItem, AbiParameters } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import { erc20Abi, wagmiContractConfig } from '../../../test/constants/abis.js'
 import { address } from '../../../test/constants/addresses.js'
@@ -662,6 +662,18 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: an item of another type shares the name', () => {
+    const abi = Abi.from(['event Foo(uint256 a)', 'function Foo(uint256 a)'])
+    expect(
+      AbiItem.format(AbiFunction.fromAbi(abi, 'Foo')),
+    ).toMatchInlineSnapshot(`"function Foo(uint256 a)"`)
+    expect(() =>
+      AbiFunction.fromAbi(Abi.from(['event Foo(uint256 a)']), 'Foo'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiItem.NotFoundError: ABI function with name "Foo" not found.]`,
+    )
+  })
+
   test('default', () => {
     expect(AbiFunction.fromAbi(wagmiContractConfig.abi, 'balanceOf'))
       .toMatchInlineSnapshot(`

@@ -1,4 +1,4 @@
-import { Abi, AbiEvent, AbiParameters, Address, Hash, Hex } from 'ox'
+import { Abi, AbiEvent, AbiItem, AbiParameters, Address, Hash, Hex } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import { wagmiContractConfig } from '../../../test/constants/abis.js'
 import { address } from '../../../test/constants/addresses.js'
@@ -3080,6 +3080,18 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: an item of another type shares the name', () => {
+    const abi = Abi.from(['function Foo(uint256 a)', 'event Foo(uint256 a)'])
+    expect(AbiItem.format(AbiEvent.fromAbi(abi, 'Foo'))).toMatchInlineSnapshot(
+      `"event Foo(uint256 a)"`,
+    )
+    expect(() =>
+      AbiEvent.fromAbi(Abi.from(['function Foo(uint256 a)']), 'Foo'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiItem.NotFoundError: ABI event with name "Foo" not found.]`,
+    )
+  })
+
   test('default', () => {
     expect(AbiEvent.fromAbi(wagmiContractConfig.abi, 'Approval'))
       .toMatchInlineSnapshot(`
