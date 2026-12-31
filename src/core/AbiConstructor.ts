@@ -102,7 +102,16 @@ export function decode(
         Abi.Abi | readonly unknown[],
         decode.Options,
       ]
-      if (options.data === options.bytecode) return [undefined, options]
+      const { bytecode, data } = options
+      if (
+        data === bytecode ||
+        (data.length === bytecode.length &&
+          data.toLowerCase() === bytecode.toLowerCase())
+      )
+        return [
+          (abi as Abi.Abi).find((item) => item.type === 'constructor'),
+          options,
+        ] as [AbiConstructor | undefined, decode.Options]
       return [fromAbi(abi), options] as [AbiConstructor, decode.Options]
     }
     return parameters as [AbiConstructor, decode.Options]
@@ -111,7 +120,8 @@ export function decode(
   if (!abiConstructor) return undefined
   const { bytecode } = options
   if (abiConstructor.inputs?.length === 0) return undefined
-  if (!options.data.startsWith(bytecode))
+  const prefix = options.data.slice(0, bytecode.length)
+  if (prefix !== bytecode && prefix.toLowerCase() !== bytecode.toLowerCase())
     throw new BytecodeMismatchError({
       bytecode,
       data: options.data,

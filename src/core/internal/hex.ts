@@ -39,9 +39,9 @@ export declare namespace assertStartOffset {
 
 /** @internal */
 export function assertEndOffset(value: Hex.Hex, start?: number, end?: number) {
-  if (typeof start !== 'number' || typeof end !== 'number') return
+  if (typeof end !== 'number') return
   const size = (value.length - 2 + 1) >> 1
-  if (size !== end - start)
+  if (start === undefined ? end > size : size !== end - start)
     throw new Hex.SliceOffsetOutOfBoundsError({
       offset: end,
       position: 'end',
