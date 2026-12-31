@@ -183,6 +183,18 @@ describe('Json.stringify', () => {
     ).toMatchInlineSnapshot(`"{"a":"5#__bigint"}"`)
   })
 
+  test('args: replacer reads the holder as `this`', () => {
+    expect(
+      Json.stringify(
+        { at: new Date(0), id: 1n },
+        function (this: Record<string, unknown>, key, value) {
+          // `value` is the result of `toJSON`, `this[key]` is the original.
+          return this[key] instanceof Date ? 'date' : value
+        },
+      ),
+    ).toMatchInlineSnapshot(`"{"at":"date","id":"1#__bigint"}"`)
+  })
+
   test('args: space', () => {
     expect(
       Json.stringify(
