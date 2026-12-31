@@ -215,6 +215,40 @@ describe('encodePacked', () => {
     },
   )
 
+  test('behavior: integer array elements at range bounds', () => {
+    expect(
+      AbiParameters.encodePacked(
+        ['uint8[]', 'int8[]', 'uint64[]', 'int8[1][]'],
+        [[255], [-128, 127], [2n ** 64n - 1n], [[-1]]],
+      ),
+    ).toMatchInlineSnapshot(
+      `"0x00000000000000000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff80000000000000000000000000000000000000000000000000000000000000007f000000000000000000000000000000000000000000000000ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff"`,
+    )
+  })
+
+  test('error: integer array element out of range', () => {
+    expect(() =>
+      AbiParameters.encodePacked(['uint8[]'], [[256]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`256\` is not in safe 8-bit unsigned integer range (\`0\` to \`255\`)]`,
+    )
+    expect(() =>
+      AbiParameters.encodePacked(['int8[]'], [[-129]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`-129\` is not in safe 8-bit signed integer range (\`-128\` to \`127\`)]`,
+    )
+    expect(() =>
+      AbiParameters.encodePacked(['int8[1][]'], [[[128]]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`128\` is not in safe 8-bit signed integer range (\`-128\` to \`127\`)]`,
+    )
+    expect(() =>
+      AbiParameters.encodePacked(['uint64[]'], [[2n ** 64n]]),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[Hex.IntegerOutOfRangeError: Number \`18446744073709551616n\` is not in safe 64-bit unsigned integer range (\`0n\` to \`18446744073709551615n\`)]`,
+    )
+  })
+
   test('error: invalid address', () => {
     expect(() => AbiParameters.encodePacked(['address'], ['0xdeadbeef']))
       .toThrowErrorMatchingInlineSnapshot(`
