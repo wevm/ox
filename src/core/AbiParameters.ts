@@ -327,13 +327,14 @@ function encodePackedValue(
 
   const bytesMatch = (type as string).match(Solidity.bytesRegex)
   if (bytesMatch) {
-    const [_type, size] = bytesMatch
-    if (Number.parseInt(size!, 10) !== ((value as Hex.Hex).length - 2) / 2)
-      throw new BytesSizeMismatchError({
-        expectedSize: Number.parseInt(size!, 10),
-        value: value as Hex.Hex,
-      })
-    return Hex.padRight(value as Hex.Hex, isArray ? 32 : 0) as Hex.Hex
+    let hex = value as Hex.Hex
+    // A fixed-size value is a number of bytes, so an odd-length value gets a
+    // leading zero nibble before its width is checked.
+    if (hex.length % 2) hex = `0x0${hex.slice(2)}`
+    const expectedSize = Number.parseInt(bytesMatch[1]!, 10)
+    if (hex.length !== expectedSize * 2 + 2)
+      throw new BytesSizeMismatchError({ expectedSize, value: hex })
+    return Hex.padRight(hex, isArray ? 32 : 0)
   }
 
   const arrayMatch = (type as string).match(Solidity.arrayRegex)

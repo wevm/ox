@@ -294,6 +294,25 @@ describe('encodePacked', () => {
     )
   })
 
+  test('behavior: left-pads odd-length bytesN before checking the width', () => {
+    expect(
+      AbiParameters.encodePacked(['bytes1', 'bytes2'], ['0xa', '0xabc']),
+    ).toMatchInlineSnapshot(`"0x0a0abc"`)
+    expect(
+      AbiParameters.encodePacked(['bytes2[]'], [['0xabc']]),
+    ).toMatchInlineSnapshot(
+      `"0x0abc000000000000000000000000000000000000000000000000000000000000"`,
+    )
+  })
+
+  test('error: odd-length bytesN exceeding the declared width', () => {
+    expect(() =>
+      AbiParameters.encodePacked(['bytes2'], ['0x12345']),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiParameters.BytesSizeMismatchError: Size of bytes "0x012345" (bytes3) does not match expected size (bytes2).]`,
+    )
+  })
+
   test('error: odd-length bytes', () => {
     expect(() =>
       AbiParameters.encodePacked(['bytes', 'uint8'], ['0x123', 1]),
