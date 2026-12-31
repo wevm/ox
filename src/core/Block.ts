@@ -349,10 +349,10 @@ export declare namespace fromRpc {
  * import 'ox/window'
  * import { Block, Hash } from 'ox'
  *
- * const block = await window.ethereum!
- *   .request({
+ * const block = await window
+ *   .ethereum!.request({
  *     method: 'eth_getBlockByNumber',
- *     params: ['latest', false],
+ *     params: ['latest', false]
  *   })
  *   .then(Block.fromRpc)
  *
