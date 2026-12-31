@@ -1786,9 +1786,14 @@ export function fromAbi<
   >,
 ): AbiItem.fromAbi.ReturnType<abi, name, args, AbiEvent> {
   const item = AbiItem.fromAbi(abi, name, options as any)
-  if (item.type !== 'event')
+  if (item.type === 'event') return item as never
+  // An item of another type can share the name, so look among events only.
+  const items = (abi as Abi.Abi).filter(
+    (item) => item.type === 'event' && item.name === name,
+  )
+  if (items.length === 0)
     throw new AbiItem.NotFoundError({ name, type: 'event' })
-  return item as never
+  return AbiItem.fromAbi(items, name, options as any) as never
 }
 
 export declare namespace fromAbi {
