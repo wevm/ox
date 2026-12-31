@@ -424,6 +424,24 @@ describe('toRpc', () => {
     // 24 bytes = 48 hex chars + '0x' prefix.
     expect(request.nonceKey).toMatch(/^0x[0-9a-f]{48}$/)
   })
+
+  test('error: nonceKey with the reserved subblock prefix', () => {
+    expect(() =>
+      TransactionRequest.toRpc({
+        calls: [
+          {
+            data: '0xdeadbeef',
+            to: '0xcafebabecafebabecafebabecafebabecafebabe',
+          },
+        ],
+        nonceKey: 0x5bn << 248n,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [NonceKey.ReservedPrefixError: Nonce key 0x5b00000000000000000000000000000000000000000000000000000000000000 uses the subblock prefix (0x5b) that Tempo reserves.
+
+      Tempo rejects these transactions before they reach a block. Use \`NonceKey.from\` to derive a key from a seed.]
+    `)
+  })
 })
 
 describe('roundtrip', () => {
@@ -665,5 +683,20 @@ describe('toEnvelope', () => {
     ).toThrowErrorMatchingInlineSnapshot(
       `[TxEnvelopeTempo.CallsEmptyError: Calls list cannot be empty.]`,
     )
+  })
+
+  test('error: nonceKey with the reserved subblock prefix', () => {
+    expect(() =>
+      TransactionRequest.toEnvelope({
+        calls: [{ to: '0x0000000000000000000000000000000000000000' }],
+        chainId: 1,
+        maxFeePerGas: 1n,
+        nonceKey: 0x5bn << 248n,
+      }),
+    ).toThrowErrorMatchingInlineSnapshot(`
+      [NonceKey.ReservedPrefixError: Nonce key 0x5b00000000000000000000000000000000000000000000000000000000000000 uses the subblock prefix (0x5b) that Tempo reserves.
+
+      Tempo rejects these transactions before they reach a block. Use \`NonceKey.from\` to derive a key from a seed.]
+    `)
   })
 })
