@@ -560,6 +560,9 @@ export function normalizeSignature(signature: string): string {
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
 
+  // Whitespace between the name and its parameters is not part of the name.
+  if (spacedName(signature)) result = result.replace(spacedNameRegex, '(')
+
   // `tuple(...)` is the same type as `(...)`, which signatures and selectors use.
   return result.replace(tupleKeywordRegex, '$1')
 }
@@ -571,6 +574,19 @@ export declare namespace normalizeSignature {
 
 /** A whitespace character, as human-readable ABI parsing accepts it. */
 const whitespaceRegex = /\s/
+
+/** Whitespace before the first `(`, which starts the parameter list. */
+const spacedNameRegex = /\s+\(/
+
+/** Whether whitespace separates a signature's name from its parameters. */
+function spacedName(signature: string) {
+  const index = signature.indexOf('(')
+  const code = signature.charCodeAt(index - 1)
+  return (
+    code === 32 ||
+    ((code < 33 || code > 126) && whitespaceRegex.test(signature[index - 1]!))
+  )
+}
 
 /** A `tuple` keyword before a parenthesized parameter list. */
 const tupleKeywordRegex = /([(,])tuple(?=\()/g
