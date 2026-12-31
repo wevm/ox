@@ -146,8 +146,10 @@ export function stringify(
 ) {
   return JSON.stringify(
     value,
-    (key, value) => {
-      if (typeof replacer === 'function') value = replacer(key, value)
+    function (key, value) {
+      // `JSON.stringify` calls a replacer with the object holding the value as `this`.
+      if (typeof replacer === 'function')
+        value = replacer.call(this, key, value)
       if (typeof value === 'bigint') return value.toString() + bigIntSuffix
       return value
     },
