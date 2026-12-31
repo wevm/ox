@@ -766,6 +766,13 @@ describe('toString', () => {
     ).toEqual('wagmi')
   })
 
+  test('behavior: size with an empty string', () => {
+    expect(Hex.toString(Hex.fromString('', { size: 32 }), { size: 32 })).toBe(
+      '',
+    )
+    expect(Hex.toString('0x00', { size: 1 })).toBe('')
+  })
+
   test('error: size overflow', () => {
     expect(() =>
       Hex.toString(Hex.fromString('wagmi', { size: 64 }), {
