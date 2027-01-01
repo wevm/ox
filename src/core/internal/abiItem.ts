@@ -560,6 +560,9 @@ export function normalizeSignature(signature: string): string {
 
   if (!valid) throw new Errors.BaseError('Unable to normalize signature.')
 
+  // Whitespace between the name and its parameters is not part of the name.
+  if (spacedName(signature)) result = result.replace(spacedNameRegex, '(')
+
   // `tuple(...)` is the same type as `(...)`, and `uint` and `int` are aliases
   // of `uint256` and `int256`: signatures and selectors use the canonical types.
   return result.replace(tupleKeywordRegex, '$1').replace(intAliasRegex, '$&256')
@@ -572,6 +575,19 @@ export declare namespace normalizeSignature {
 
 /** A whitespace character, as human-readable ABI parsing accepts it. */
 const whitespaceRegex = /\s/
+
+/** Whitespace before the first `(`, which starts the parameter list. */
+const spacedNameRegex = /\s+\(/
+
+/** Whether whitespace separates a signature's name from its parameters. */
+function spacedName(signature: string) {
+  const index = signature.indexOf('(')
+  const code = signature.charCodeAt(index - 1)
+  return (
+    code === 32 ||
+    ((code < 33 || code > 126) && whitespaceRegex.test(signature[index - 1]!))
+  )
+}
 
 /** A `tuple` keyword before a parenthesized parameter list. */
 const tupleKeywordRegex = /([(,])tuple(?=\()/g
@@ -613,7 +629,10 @@ export function isArgOfType(
     case 'string':
       return argType === 'string'
     default: {
-      if (abiParameterType === 'tuple' && 'components' in abiParameter)
+      if (abiParameterType === 'tuple' && 'components' in abiParameter) {
+        // An array has one entry per component. A longer one fits a wider tuple.
+        if (Array.isArray(arg) && arg.length !== abiParameter.components.length)
+          return false
         return Object.values(abiParameter.components).every(
           (component, index) => {
             return (
@@ -625,6 +644,7 @@ export function isArgOfType(
             )
           },
         )
+      }
 
       const integerMatch = integerTypeRegex.exec(abiParameterType)
       if (integerMatch) {
@@ -763,6 +783,41 @@ export function getAmbiguousTypes(
   }
 
   return
+}
+
+/**
+ * True when no object in `arg`, at any depth, has keys its tuple does not name.
+ *
+ * @internal
+ */
+export function fitsKeys(
+  arg: unknown,
+  abiParameter: AbiParameters.Parameter,
+): boolean {
+  if (typeof arg !== 'object' || arg === null) return true
+  const arrayComponents = getArrayComponents(abiParameter.type)
+  if (arrayComponents)
+    return (arg as readonly unknown[]).every((item) =>
+      fitsKeys(item, {
+        ...abiParameter,
+        type: arrayComponents[1],
+      } as AbiParameters.Parameter),
+    )
+  if (!('components' in abiParameter)) return true
+  const { components } = abiParameter
+  if (
+    !Array.isArray(arg) &&
+    Object.keys(arg).some(
+      (key) => !components.some((component) => component.name === key),
+    )
+  )
+    return false
+  return components.every((component, index) =>
+    fitsKeys(
+      getComponentValue(arg, component, index),
+      component as AbiParameters.Parameter,
+    ),
+  )
 }
 
 // Reads a tuple component's value by index from arrays and by name from objects, like `AbiParameters.encode`.

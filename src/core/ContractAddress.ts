@@ -1,6 +1,6 @@
 import * as Address from './Address.js'
 import * as Bytes from './Bytes.js'
-import type * as Errors from './Errors.js'
+import * as Errors from './Errors.js'
 import * as Hash from './Hash.js'
 import * as Hex from './Hex.js'
 import type { OneOf } from './internal/types.js'
@@ -129,8 +129,14 @@ export function fromCreate2(options: fromCreate2.Options): Address.Address {
 
   const bytecodeHash = (() => {
     if ('bytecodeHash' in options) {
-      if (Bytes.validate(options.bytecodeHash)) return options.bytecodeHash
-      return Bytes.fromHex(options.bytecodeHash)
+      const hash = Bytes.validate(options.bytecodeHash)
+        ? options.bytecodeHash
+        : Bytes.fromHex(options.bytecodeHash)
+      if (hash.length !== 32)
+        throw new Errors.BaseError(
+          `Bytecode hash must be 32 bytes. Given: ${hash.length} bytes.`,
+        )
+      return hash
     }
     return Hash.keccak256(options.bytecode, { as: 'Bytes' })
   })()
@@ -167,5 +173,6 @@ export declare namespace fromCreate2 {
     | Hash.keccak256.ErrorType
     | Hex.slice.ErrorType
     | Bytes.fromHex.ErrorType
+    | Errors.BaseError
     | Errors.GlobalErrorType
 }

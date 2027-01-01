@@ -1,4 +1,4 @@
-import { Abi, AbiEvent, AbiParameters, Address, Hash, Hex } from 'ox'
+import { Abi, AbiEvent, AbiItem, AbiParameters, Address, Hash, Hex } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import { wagmiContractConfig } from '../../../test/constants/abis.js'
 import { address } from '../../../test/constants/addresses.js'
@@ -1871,6 +1871,48 @@ describe('extractLogs', () => {
     `)
   })
 
+  test('behavior: non-strict mode decodes missing indexed topics in ABI order', () => {
+    const data = AbiParameters.encode(
+      AbiParameters.from(['uint256', 'string', 'address']),
+      [1000n, 'hello', '0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC'],
+    )
+    const topic =
+      '0x000000000000000000000000f39fd6e51aad88f6f4ce6ab8827279cfffb92266'
+
+    const named = AbiEvent.from(
+      'event Withdraw(address indexed sender, uint256 amount, string memo, address indexed recipient)',
+    )
+    const unnamed = AbiEvent.from(
+      'event Withdraw(address indexed, uint256, string, address indexed)',
+    )
+
+    expect(
+      [named, unnamed].map(
+        (event) =>
+          AbiEvent.extractLogs(
+            [event],
+            [{ data, topics: [AbiEvent.getSelector(event), topic] }],
+            { strict: false },
+          )[0]?.args,
+      ),
+    ).toMatchInlineSnapshot(`
+      [
+        {
+          "amount": 1000n,
+          "memo": "hello",
+          "recipient": "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+          "sender": "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+        },
+        [
+          "0xf39Fd6e51aad88F6F4ce6aB8827279cffFb92266",
+          1000n,
+          "hello",
+          "0xa5cc3c03994DB5b0d9A5eEdD10CabaB0813678AC",
+        ],
+      ]
+    `)
+  })
+
   test('behavior: non-strict mode returns partial logs when decoding fails', () => {
     const transfer = AbiEvent.from('event Transfer(address indexed from)')
     const decoded = AbiEvent.extractLogs(
@@ -3080,6 +3122,18 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: an item of another type shares the name', () => {
+    const abi = Abi.from(['function Foo(uint256 a)', 'event Foo(uint256 a)'])
+    expect(AbiItem.format(AbiEvent.fromAbi(abi, 'Foo'))).toMatchInlineSnapshot(
+      `"event Foo(uint256 a)"`,
+    )
+    expect(() =>
+      AbiEvent.fromAbi(Abi.from(['function Foo(uint256 a)']) as Abi.Abi, 'Foo'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiItem.NotFoundError: ABI event with name "Foo" not found.]`,
+    )
+  })
+
   test('default', () => {
     expect(AbiEvent.fromAbi(wagmiContractConfig.abi, 'Approval'))
       .toMatchInlineSnapshot(`

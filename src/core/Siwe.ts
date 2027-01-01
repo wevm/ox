@@ -15,8 +15,10 @@ export const nonceRegex = /^[a-zA-Z0-9]{8,}$/
 
 export const schemeRegex = /^([a-zA-Z][a-zA-Z0-9+\-.]*)$/
 
+// RFC 3986 authority: optional userinfo, reg-name (including pct-encoding),
+// or an IP literal. The literal excludes `@` and `[`.
 export const prefixRegex =
-  /^(?:(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*):\/\/)?(?<domain>(?:\[[^\]\s@[]+\]|[a-zA-Z0-9+-.]*)(?::[0-9]{1,5})?) (?:wants you to sign in with your Ethereum account:\n)(?<address>0x[a-fA-F0-9]{40})\n\n(?:(?<statement>.*)\n\n)?/
+  /^(?:(?<scheme>[a-zA-Z][a-zA-Z0-9+\-.]*):\/\/)?(?<domain>(?:(?:[a-zA-Z0-9\-._~!$&'()*+,;=:]|%[0-9a-fA-F]{2})*@)?(?:\[[a-zA-Z0-9\-._~!$&'()*+,;=:]+\]|(?:[a-zA-Z0-9\-._~!$&'()*+,;=]|%[0-9a-fA-F]{2})+)(?::[0-9]{1,5})?) (?:wants you to sign in with your Ethereum account:\n)(?<address>0x[a-fA-F0-9]{40})\n\n(?:(?<statement>.*)\n\n)?/
 
 // https://regexr.com/80gf9
 export const suffixRegex =
@@ -34,10 +36,13 @@ const siweDateTimeRegex =
 // these.
 const lineBreakRegex = /[\n\r\u2028\u2029]/
 
-// An IP literal (IPv6 or IPvFuture) `domain` with an optional port. The
-// literal itself is checked by `isAuthority`. `@` and `[` are excluded so a
-// userinfo authority such as `[evil.com@[::1]` cannot pass as a literal.
+// An IP literal (IPv6 or IPvFuture) host with an optional port. Checked by
+// `isAuthority` after userinfo is stripped. `@` and `[` are excluded so a
+// disguised literal such as `[evil.com@[::1]` cannot pass.
 const domainIpLiteralRegex = /^\[[^\]\s@[]+\](?::[0-9]{1,5})?$/
+
+// RFC 3986 userinfo (`[ userinfo "@" ]`), stripped before the host checks.
+const userinfoRegex = /^(?:[a-zA-Z0-9\-._~!$&'()*+,;=:]|%[0-9a-fA-F]{2})*@/
 
 // URI validation (see `isUri`).
 const uriIllegalCharacterRegex = /[^a-z0-9:/?#[\]@!$&'()*+,;=.\-_~%]/i
@@ -212,12 +217,13 @@ export function createMessage(value: Message): string {
           `Provided value: ${chainId}`,
         ],
       })
+    const host = domain.replace(userinfoRegex, '')
     if (
       !(
-        domainRegex.test(domain) ||
-        ipRegex.test(domain) ||
-        localhostRegex.test(domain) ||
-        (domainIpLiteralRegex.test(domain) && isAuthority(domain))
+        domainRegex.test(host) ||
+        ipRegex.test(host) ||
+        localhostRegex.test(host) ||
+        (domainIpLiteralRegex.test(host) && isAuthority(host))
       )
     )
       throw new InvalidMessageFieldError({
@@ -298,7 +304,7 @@ export function createMessage(value: Message): string {
     return domain
   })()
   const statement = (() => {
-    if (!value.statement) return ''
+    if (value.statement === undefined) return ''
     return `${value.statement}\n`
   })()
   const prefix = `${origin} wants you to sign in with your Ethereum account:\n${address}\n\n${statement}`
@@ -309,7 +315,7 @@ export function createMessage(value: Message): string {
     suffix += `\nExpiration Time: ${toSiweDateTime('expirationTime', expirationTime)}`
   if (notBefore)
     suffix += `\nNot Before: ${toSiweDateTime('notBefore', notBefore)}`
-  if (requestId) suffix += `\nRequest ID: ${requestId}`
+  if (requestId !== undefined) suffix += `\nRequest ID: ${requestId}`
   if (resources) {
     let content = '\nResources:'
     for (const resource of resources) {
@@ -525,10 +531,13 @@ export function parseMessage(message: string): ExactPartial<Message> {
       : {}),
     ...(issuedAt ? { issuedAt: parseSiweDateTime(issuedAt) } : {}),
     ...(notBefore ? { notBefore: parseSiweDateTime(notBefore) } : {}),
-    ...(requestId ? { requestId } : {}),
+    // EIP-4361 allows an empty `statement` and an empty `request-id`, which are
+    // different messages from omitting them. A group that did not match is
+    // `undefined`; a group that matched empty is `''`.
+    ...(requestId !== undefined ? { requestId } : {}),
     ...(resources ? { resources } : {}),
     ...(scheme ? { scheme } : {}),
-    ...(statement ? { statement } : {}),
+    ...(statement !== undefined ? { statement } : {}),
   }
 }
 

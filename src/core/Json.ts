@@ -135,19 +135,76 @@ export declare namespace parse {
  * ```
  *
  * @param value - The value to stringify.
- * @param replacer - A function that transforms the results. It is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string.
+ * @param replacer - A function that transforms the results, or an array of the object keys to keep. A function is passed the key and value of the property, and must return the value to be used in the JSON string. If this function returns `undefined`, the property is not included in the resulting JSON string. An array keeps only the listed object keys, like `JSON.stringify`. Unlike `JSON.stringify`, integer-like keys come out in ascending order, and each object's listed values are read before any of them is serialized.
  * @param space - A string or number that determines the indentation of the JSON string. If it is a number, it indicates the number of spaces to use as indentation; if it is a string (e.g. `'\t'`), it uses the string as the indentation character.
  * @returns The JSON string.
  */
 export function stringify(
   value: any,
-  replacer?: ((this: any, key: string, value: any) => any) | null,
+  replacer?:
+    | ((this: any, key: string, value: any) => any)
+    | readonly (number | string)[]
+    | null,
   space?: string | number,
 ) {
+  if (Array.isArray(replacer)) {
+    // Read like `JSON.stringify` reads its list: by index up to the initial
+    // length, keeping strings, numbers, and boxed strings and numbers.
+    const keys: string[] = []
+    // `ToLength`, as `JSON.stringify` applies to the list's length.
+    const length = Math.min(
+      Math.max(Math.trunc(Number(replacer.length)) || 0, 0),
+      Number.MAX_SAFE_INTEGER,
+    )
+    for (let i = 0; i < length; i++) {
+      const item: unknown = replacer[i]
+      const key =
+        typeof item === 'string' || typeof item === 'number'
+          ? String(item)
+          : isBoxedKey(item)
+            ? String(item)
+            : undefined
+      if (key !== undefined && !keys.includes(key)) keys.push(key)
+    }
+    // Each object is serialized as a copy holding only the listed keys, read
+    // before `JSON.stringify` reads the others, so getters and `toJSON` hooks of
+    // excluded properties never run.
+    const copies = new WeakMap<object, object>()
+    return JSON.stringify(
+      value,
+      (_key, value) => {
+        if (typeof value === 'bigint') return value.toString() + bigIntSuffix
+        if (
+          typeof value !== 'object' ||
+          value === null ||
+          Array.isArray(value) ||
+          isSerializedAsIs(value)
+        )
+          return value
+        // One copy per object keeps cycle detection; it is refilled on each
+        // occurrence so a shared object's values are read again.
+        let copy = copies.get(value) as Record<string, unknown> | undefined
+        if (copy) for (const key of keys) delete copy[key]
+        else {
+          // Without a prototype, so an own `__proto__` key is kept.
+          copy = Object.create(null) as Record<string, unknown>
+          copies.set(value, copy)
+        }
+        for (const key of keys) {
+          const item = value[key]
+          if (item !== undefined) copy[key] = item
+        }
+        return copy
+      },
+      space,
+    )
+  }
   return JSON.stringify(
     value,
-    (key, value) => {
-      if (typeof replacer === 'function') value = replacer(key, value)
+    function (key, value) {
+      // `JSON.stringify` calls a replacer with the object holding the value as `this`.
+      if (typeof replacer === 'function')
+        value = replacer.call(this, key, value)
       if (typeof value === 'bigint') return value.toString() + bigIntSuffix
       return value
     },
@@ -157,4 +214,41 @@ export function stringify(
 
 export declare namespace stringify {
   type ErrorType = Errors.GlobalErrorType
+}
+
+// Whether `JSON.stringify` handles `value` itself rather than as an object: a
+// raw JSON value, or a boxed `Number`, `String`, `Boolean`, or `BigInt` from any
+// realm, recognized by its internal slot as `JSON.stringify` does. Objects whose
+// prototype is `Object.prototype` skip the slot checks, which throw for every
+// other object.
+function isSerializedAsIs(value: object): boolean {
+  if ((JSON as { isRawJSON?: (value: unknown) => boolean }).isRawJSON?.(value))
+    return true
+  if (Object.getPrototypeOf(value) === Object.prototype) return false
+  for (const valueOf of [
+    () => Number.prototype.valueOf.call(value),
+    () => String.prototype.valueOf.call(value),
+    () => Boolean.prototype.valueOf.call(value),
+    () => BigInt.prototype.valueOf.call(value),
+  ])
+    try {
+      valueOf()
+      return true
+    } catch {}
+  return false
+}
+
+// Whether a replacer list entry is a boxed `String` or `Number`, which
+// `JSON.stringify` accepts as a key.
+function isBoxedKey(item: unknown): boolean {
+  if (typeof item !== 'object' || item === null) return false
+  for (const valueOf of [
+    () => String.prototype.valueOf.call(item),
+    () => Number.prototype.valueOf.call(item),
+  ])
+    try {
+      valueOf()
+      return true
+    } catch {}
+  return false
 }

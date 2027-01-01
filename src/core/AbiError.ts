@@ -484,9 +484,10 @@ export function encode(
 
   const selector = getSelector(abiError)
 
+  // An error with inputs needs its arguments, so missing ones throw.
   const data =
-    args.length > 0
-      ? AbiParameters.encode(abiError.inputs, (args as any)[0])
+    args.length > 0 || abiError.inputs.length > 0
+      ? AbiParameters.encode(abiError.inputs, (args as any)[0] ?? [])
       : undefined
 
   return data ? Hex.concat(selector, data) : selector
@@ -712,9 +713,14 @@ export function fromAbi<
   }
 
   const item = AbiItem.fromAbi(abi, name, options as any)
-  if (item.type !== 'error')
+  if (item.type === 'error') return item as never
+  // An item of another type can share the name, so look among errors only.
+  const items = (abi as Abi.Abi).filter(
+    (item) => item.type === 'error' && item.name === name,
+  )
+  if (items.length === 0)
     throw new AbiItem.NotFoundError({ name, type: 'error' })
-  return item as never
+  return AbiItem.fromAbi(items, name, options as any) as never
 }
 
 export declare namespace fromAbi {

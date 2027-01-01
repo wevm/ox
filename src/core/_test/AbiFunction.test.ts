@@ -1,4 +1,4 @@
-import { Abi, AbiFunction, AbiParameters } from 'ox'
+import { Abi, AbiFunction, AbiItem, AbiParameters } from 'ox'
 import { describe, expect, test } from 'vp/test'
 import { erc20Abi, wagmiContractConfig } from '../../../test/constants/abis.js'
 import { address } from '../../../test/constants/addresses.js'
@@ -364,6 +364,34 @@ describe('encodeData', () => {
       '0x7841536500000000000000000000000000000000000000000000000000000000000000200000000000000000000000000000000000000000000000000000000000000004deadbeef00000000000000000000000000000000000000000000000000000000',
     )
   })
+
+  test('behavior: overloads: tuple array wider than a field prefix', () => {
+    const wideFirst = Abi.from([
+      'function f((uint256, uint256, uint256) x)',
+      'function f((uint256, uint256) x)',
+    ])
+    const shortFirst = Abi.from([
+      'function f((uint256, uint256) x)',
+      'function f((uint256, uint256, uint256) x)',
+    ])
+    const selector = AbiFunction.getSelector(
+      'function f((uint256, uint256, uint256) x)',
+    )
+
+    // A wider array fits only the tuple with the same number of components.
+    // The narrower overload is declared later in `wideFirst`, which is the
+    // order a prefix match would keep.
+    expect(
+      AbiFunction.encodeData(wideFirst, 'f', [[1n, 2n, 3n]]).startsWith(
+        selector,
+      ),
+    ).toBe(true)
+    expect(
+      AbiFunction.encodeData(shortFirst, 'f', [[1n, 2n, 3n]]).startsWith(
+        selector,
+      ),
+    ).toBe(true)
+  })
 })
 
 describe('encodeResult', () => {
@@ -662,6 +690,18 @@ describe('from', () => {
 })
 
 describe('fromAbi', () => {
+  test('behavior: an item of another type shares the name', () => {
+    const abi = Abi.from(['event Foo(uint256 a)', 'function Foo(uint256 a)'])
+    expect(
+      AbiItem.format(AbiFunction.fromAbi(abi, 'Foo')),
+    ).toMatchInlineSnapshot(`"function Foo(uint256 a)"`)
+    expect(() =>
+      AbiFunction.fromAbi(Abi.from(['event Foo(uint256 a)']) as Abi.Abi, 'Foo'),
+    ).toThrowErrorMatchingInlineSnapshot(
+      `[AbiItem.NotFoundError: ABI function with name "Foo" not found.]`,
+    )
+  })
+
   test('default', () => {
     expect(AbiFunction.fromAbi(wagmiContractConfig.abi, 'balanceOf'))
       .toMatchInlineSnapshot(`

@@ -603,6 +603,49 @@ describe('createMessage', () => {
   `)
   })
 
+  test('behavior: empty statement', () => {
+    // EIP-4361 allows an empty statement (`statement = *( reserved / unreserved / " " )`),
+    // which is one more line feed than omitting it.
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      statement: '',
+    })
+    expect(text).toMatchInlineSnapshot(`
+      "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z"
+    `)
+  })
+
+  test('behavior: empty requestId', () => {
+    // EIP-4361 allows an empty request id (`request-id = *pchar`).
+    const text = Siwe.createMessage({
+      ...message,
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+      requestId: '',
+    })
+    expect(text).toMatchInlineSnapshot(`
+      "example.com wants you to sign in with your Ethereum account:
+      0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+      URI: https://example.com/path
+      Version: 1
+      Chain ID: 1
+      Nonce: foobarbaz
+      Issued At: 2023-02-01T00:00:00.000Z
+      Request ID: "
+    `)
+  })
+
   test.each([
     'example.com',
     'localhost',
@@ -620,6 +663,13 @@ describe('createMessage', () => {
     '[::1]:3000',
     '[2001:db8::1]:443',
     '[v1.fe]',
+    // Userinfo is part of an RFC 3986 authority, including userinfo plus an
+    // IP literal (`user@[::1]`).
+    'user@[::1]',
+    'test@127.0.0.1',
+    'test@127.0.0.1:8080',
+    'alice@example.com',
+    'user:p%40ss@example.com',
   ])('valid domain `%s`', (domain) => {
     expect(
       Siwe.createMessage({
@@ -627,6 +677,27 @@ describe('createMessage', () => {
         domain,
       }),
     ).toBeTypeOf('string')
+  })
+
+  test('behavior: userinfo domain round trip', () => {
+    const created = Siwe.createMessage({
+      ...message,
+      domain: 'test@127.0.0.1',
+      issuedAt: new Date(Date.UTC(2023, 1, 1)),
+    })
+    const parsed = Siwe.parseMessage(created)
+    expect(parsed).toMatchInlineSnapshot(`
+      {
+        "address": "0xA0Cf798816D4b9b9866b5330EEa46a18382f251e",
+        "chainId": 1,
+        "domain": "test@127.0.0.1",
+        "issuedAt": 2023-02-01T00:00:00.000Z,
+        "nonce": "foobarbaz",
+        "uri": "https://example.com/path",
+        "version": "1",
+      }
+    `)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(created)
   })
 
   test.each([
@@ -649,8 +720,9 @@ describe('createMessage', () => {
     '[zzz]',
     '[::300.0.0.0]',
     '[::1]:123456',
-    'user@[::1]',
     '[::\t1]',
+    // A bracketed literal must not contain `@` or `[`. Userinfo plus an IP
+    // literal is valid; these disguised forms are not.
     '[evil.com@[::1]',
     '[a@[::1]',
   ])('invalid domain `%s`', (domain) => {
@@ -902,6 +974,127 @@ Issued At: 2021-09-30T16:25:24.000Z`
     expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
+  test('behavior: userinfo authority (spruceid)', () => {
+    // https://github.com/spruceid/siwe/blob/main/test/parsing_positive.json
+    const message = `test@127.0.0.1 wants you to sign in with your Ethereum account:
+0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2
+
+I accept the ServiceOrg Terms of Service: https://service.org/tos
+
+URI: https://service.org/login
+Version: 1
+Chain ID: 1
+Nonce: 32891757
+Issued At: 2021-09-30T16:25:24.000Z`
+    const fields = {
+      address: '0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2',
+      chainId: 1,
+      domain: 'test@127.0.0.1',
+      issuedAt: new Date('2021-09-30T16:25:24.000Z'),
+      nonce: '32891757',
+      statement:
+        'I accept the ServiceOrg Terms of Service: https://service.org/tos',
+      uri: 'https://service.org/login',
+      version: '1',
+    } satisfies Siwe.Message
+
+    expect(Siwe.parseMessage(message)).toMatchInlineSnapshot(`
+      {
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "chainId": 1,
+        "domain": "test@127.0.0.1",
+        "issuedAt": 2021-09-30T16:25:24.000Z,
+        "nonce": "32891757",
+        "statement": "I accept the ServiceOrg Terms of Service: https://service.org/tos",
+        "uri": "https://service.org/login",
+        "version": "1",
+      }
+    `)
+    expect(Siwe.createMessage(fields)).toBe(message)
+
+    const withPort = message.replace('test@127.0.0.1', 'test@127.0.0.1:8080')
+    expect(Siwe.parseMessage(withPort)).toMatchInlineSnapshot(`
+      {
+        "address": "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2",
+        "chainId": 1,
+        "domain": "test@127.0.0.1:8080",
+        "issuedAt": 2021-09-30T16:25:24.000Z,
+        "nonce": "32891757",
+        "statement": "I accept the ServiceOrg Terms of Service: https://service.org/tos",
+        "uri": "https://service.org/login",
+        "version": "1",
+      }
+    `)
+    expect(
+      Siwe.createMessage({ ...fields, domain: 'test@127.0.0.1:8080' }),
+    ).toBe(withPort)
+  })
+
+  test('behavior: rfc 3986 authority domains', () => {
+    const results = [
+      'alice@example.com',
+      'user@[::1]',
+      'https://test@127.0.0.1',
+      'my_host.example.com',
+    ].map((origin) => {
+      const { domain, scheme } =
+        Siwe.parseMessage(`${origin} wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`)
+      return { origin, domain, scheme }
+    })
+
+    expect(results).toMatchInlineSnapshot(`
+      [
+        {
+          "domain": "alice@example.com",
+          "origin": "alice@example.com",
+          "scheme": undefined,
+        },
+        {
+          "domain": "user@[::1]",
+          "origin": "user@[::1]",
+          "scheme": undefined,
+        },
+        {
+          "domain": "test@127.0.0.1",
+          "origin": "https://test@127.0.0.1",
+          "scheme": "https",
+        },
+        {
+          "domain": "my_host.example.com",
+          "origin": "my_host.example.com",
+          "scheme": undefined,
+        },
+      ]
+    `)
+  })
+
+  test('behavior: disguised ip literals do not parse', () => {
+    const results = ['[evil.com@[::1]', '[a@[::1]'].map((domain) =>
+      Siwe.parseMessage(`${domain} wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`),
+    )
+
+    expect(results).toMatchInlineSnapshot(`
+      [
+        {},
+        {},
+      ]
+    `)
+  })
+
   test('behavior: with statement', () => {
     const message = `example.com wants you to sign in with your Ethereum account:
 0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
@@ -917,6 +1110,38 @@ Issued At: 2023-02-01T00:00:00.000Z`
     expect(parsed.statement).toMatchInlineSnapshot(
       `"I accept the ExampleOrg Terms of Service: https://example.com/tos"`,
     )
+  })
+
+  test('behavior: empty statement', () => {
+    // EIP-4361 allows an empty statement (`statement = *( reserved / unreserved / " " )`).
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.statement).toMatchInlineSnapshot(`""`)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
+  })
+
+  test('behavior: without statement', () => {
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z`
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.statement).toBeUndefined()
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
   test('behavior: with expirationTime', () => {
@@ -1038,6 +1263,23 @@ Request ID: 123e4567-e89b-12d3-a456-426614174000`
     expect(parsed.requestId).toMatchInlineSnapshot(
       `"123e4567-e89b-12d3-a456-426614174000"`,
     )
+  })
+
+  test('behavior: empty requestId', () => {
+    // EIP-4361 allows an empty request id (`request-id = *pchar`).
+    const message = `example.com wants you to sign in with your Ethereum account:
+0xA0Cf798816D4b9b9866b5330EEa46a18382f251e
+
+
+URI: https://example.com/path
+Version: 1
+Chain ID: 1
+Nonce: foobarbaz
+Issued At: 2023-02-01T00:00:00.000Z
+Request ID: `
+    const parsed = Siwe.parseMessage(message)
+    expect(parsed.requestId).toMatchInlineSnapshot(`""`)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
   test('behavior: with resources', () => {
@@ -1188,11 +1430,13 @@ Issued At: 2023-02-01T00:00:00.000Z
 Request ID: \nResources:
 - https://example.com/foo`
     const parsed = Siwe.parseMessage(message)
+    expect(parsed.requestId).toMatchInlineSnapshot(`""`)
     expect(parsed.resources).toMatchInlineSnapshot(`
       [
         "https://example.com/foo",
       ]
     `)
+    expect(Siwe.createMessage(parsed as Siwe.Message)).toBe(message)
   })
 
   test('behavior: empty resources', () => {

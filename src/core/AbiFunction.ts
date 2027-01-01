@@ -1046,9 +1046,14 @@ export function fromAbi<
   >,
 ): AbiItem.fromAbi.ReturnType<abi, name, args, AbiFunction> {
   const item = AbiItem.fromAbi(abi, name, options as any)
-  if (item.type !== 'function')
+  if (item.type === 'function') return item as never
+  // An item of another type can share the name, so look among functions only.
+  const items = (abi as Abi.Abi).filter(
+    (item) => item.type === 'function' && item.name === name,
+  )
+  if (items.length === 0)
     throw new AbiItem.NotFoundError({ name, type: 'function' })
-  return item as never
+  return AbiItem.fromAbi(items, name, options as any) as never
 }
 
 export declare namespace fromAbi {

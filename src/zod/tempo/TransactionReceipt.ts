@@ -74,6 +74,7 @@ function fields<
     blobGasUsed: z.optional(uint),
     blockHash: z_Hex.Hex,
     blockNumber: uint,
+    blockTimestamp: z.optional(uint),
     contractAddress: z.optional(z.union([z_Address.Address, z.null()])),
     cumulativeGasUsed: uint,
     effectiveGasPrice: uint,
